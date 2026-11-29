@@ -192,7 +192,7 @@ export default function ERPPortal() {
     const id = Date.now();
     setEmployeeLeave([{ ...request, id }, ...employeeLeave]);
     if (me) {
-      setLeaves([{ id, name: me.name, kind: request.kind, dates: request.dates, initials: me.initials, color: me.color, status: "Pending", late: request.late, reason: request.reason }, ...leaves]);
+      setLeaves([{ id, name: me.name, kind: request.kind, dates: request.dates, initials: me.initials, color: me.color, status: "Pending", late: request.late, reason: request.reason, attachment: request.attachment }, ...leaves]);
       setNotices([{ id, title: request.late ? "Late sick leave submitted" : "New leave request", body: `${me.name} requested ${request.kind.toLowerCase()} for ${request.dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, audience: "admin" }, ...notices]);
     }
     notify(request.late ? "Sick leave submitted (marked as late)" : "Your leave request was submitted");

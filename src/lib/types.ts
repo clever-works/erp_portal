@@ -7,7 +7,9 @@ export type Insurance = { provider: string; insuredCompany: string };
 export type SkillLevel = "Beginner" | "Intermediate" | "Advanced";
 export type Skill = { id: number; name: string; level: SkillLevel };
 /** A certificate can carry a link, an uploaded file (kept as a data URL in this browser), or both. */
-export type Certificate = { id: number; name: string; issuer: string; issued: string; link?: string; file?: { name: string; type: string; dataUrl: string } };
+/** A file kept in this browser as a data URL (certificates, leave attachments). */
+export type StoredFile = { name: string; type: string; dataUrl: string };
+export type Certificate = { id: number; name: string; issuer: string; issued: string; link?: string; file?: StoredFile };
 export type Employee = {
   id: string; name: string; email: string; department: string; role: string; status: string; initials: string; color: string;
   phone: string; extension: string; workMode: WorkMode; salary: SalaryPackage; insurance: Insurance;
@@ -17,8 +19,8 @@ export type Employee = {
 export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance">;
 export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee"; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
-export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string };
-export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string };
+export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile };
+export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile };
 /** Who a notice or announcement is for: admins only, everyone, or a list of departments. */
 export type Audience = "admin" | "everyone" | string[];
 /** `employeeId` targets one employee (e.g. "your WFH request was approved"). */

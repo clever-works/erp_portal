@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarDays } from "lucide-react";
-import type { PersonalLeave } from "@/lib/types";
+import { CalendarDays, Download, Info, Paperclip, X } from "lucide-react";
+import type { PersonalLeave, StoredFile } from "@/lib/types";
 import { localDateKey } from "@/lib/utils";
 import { formatRange, workdaysIn } from "@/lib/wfh";
 import Badge from "@/components/ui/Badge";
@@ -11,7 +11,8 @@ import ListRow from "@/components/ui/ListRow";
 import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
 
 const SICK = "Sick leave";
-const KINDS = ["Annual leave", SICK, "Personal day"];
+const KINDS = ["Annual leave", SICK, "Personal day", "Marriage leave"];
+const MAX_FILE_BYTES = 1024 * 1024; // files are kept in this browser, so keep them small
 
 /**
  * Employee self-service: request time off on a calendar that shows Saudi weekends (Fri, Sat),
@@ -26,6 +27,8 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
   const [dateError, setDateError] = useState("");
+  const [attachment, setAttachment] = useState<StoredFile>();
+  const [fileKey, setFileKey] = useState(0); // bump to clear the file input
 
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [typeFilter, setTypeFilter] = useState("All types");
@@ -41,13 +44,24 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!start) { setDateError("Pick your first day off on the calendar."); return; }
-    if (!sick && start < today) { setDateError("Annual leave and personal days must start today or later. Only sick leave can be for past dates."); return; }
+    if (!sick && start < today) { setDateError("Only sick leave can be for past dates. Other leave must start today or later."); return; }
     if (days === 0) { setDateError("Those dates fall on a weekend (Friday or Saturday)."); return; }
     if (leaves.some((l) => l.status !== "Rejected" && l.start && l.end && l.start <= until && l.end >= start)) { setDateError("You already have a leave request covering some of these days."); return; }
     if (reason.trim().length < 3) { setDateError("Add a short reason so your manager knows why."); return; }
     setDateError("");
-    onSubmit({ kind, dates: formatRange(start, until), start, end: until, status: "Pending", late, reason: reason.trim() });
-    setStart(""); setEnd(""); setReason("");
+    onSubmit({ kind, dates: formatRange(start, until), start, end: until, status: "Pending", late, reason: reason.trim(), attachment });
+    setStart(""); setEnd(""); setReason(""); clearFile();
+  };
+
+  const clearFile = () => { setAttachment(undefined); setFileKey((k) => k + 1); };
+  const pickFile = (input: HTMLInputElement) => {
+    const picked = input.files?.[0];
+    if (!picked) { setAttachment(undefined); return; }
+    if (picked.size > MAX_FILE_BYTES) { setDateError("Please attach a file under 1 MB (PDF or image)."); clearFile(); return; }
+    if (!/^(application\/pdf|image\/)/.test(picked.type)) { setDateError("Attach a PDF or an image file."); clearFile(); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setAttachment({ name: picked.name, type: picked.type, dataUrl: String(reader.result) }); setDateError(""); };
+    reader.readAsDataURL(picked);
   };
 
   const years = [...new Set(leaves.map((l) => l.start?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
@@ -61,6 +75,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
       <PanelHeader title="Request time off" subtitle="Pick your days on the calendar. Weekends (Friday and Saturday) aren't counted." />
       <form className="leave-request-form calendar-layout" onSubmit={submit} noValidate>
         <div className="leave-form-fields">
+          <p className="leave-date-note"><Info size={14} /> Past dates can only be selected for Sick leave.</p>
           <label>Leave type<select value={kind} onChange={(event) => { setKind(event.target.value); setDateError(""); if (event.target.value !== SICK && start && start < today) { setStart(""); setEnd(""); } }}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
           <div className="picked-range">
             <span>Selected</span>
@@ -69,7 +84,12 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
             {late && <span className="late-tag">Late submission</span>}
           </div>
           <label className="leave-reason">Reason<textarea rows={3} maxLength={300} placeholder="e.g. Family wedding in Jeddah" value={reason} onChange={(event) => { setReason(event.target.value); setDateError(""); }} /></label>
-          <p className="form-hint">{sick ? "Sick leave can be for past days if you couldn't request it in time; it will be flagged for your manager." : "Annual leave and personal days must start today or later."}</p>
+          <div className="leave-attachment">
+            <label className="file-field"><span><Paperclip size={14} /> Attachment (optional, PDF or image, under 1 MB)</span>
+              <input key={fileKey} type="file" accept="application/pdf,image/*" onChange={(event) => pickFile(event.target)} /></label>
+            {attachment && <button type="button" className="linkbtn" onClick={clearFile} aria-label={`Remove ${attachment.name}`}><X size={13} /> Remove</button>}
+          </div>
+          <p className="form-hint">{sick ? "Sick leave can be for past days if you couldn't request it in time; it will be flagged for your manager." : "This leave type must start today or later."}</p>
           {dateError && <p id="leave-date-error" className="auth-error" role="alert">{dateError}</p>}
           <button className="primary" type="submit">Submit request</button>
         </div>
@@ -87,6 +107,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
       <div className="leave-summary">{(["Pending", "Approved", "Rejected"] as const).map((s) => <span key={s}><b>{shown.filter((l) => l.status === s).length}</b> {s.toLowerCase()}</span>)}</div>
       {shown.length === 0 && <div className="emptystate">{leaves.length ? "No requests match these filters." : "You haven't requested any leave yet."}</div>}
       <div className="list">{shown.map((leave, index) => <ListRow key={leave.id ?? `${leave.kind}-${leave.dates}-${index}`} leading={<span className="staticon sky small"><CalendarDays size={15} /></span>} title={leave.kind} subtitle={leave.reason ? `${leave.dates} · ${leave.reason}` : leave.dates}>
+        {leave.attachment && <a className="attachment-link" href={leave.attachment.dataUrl} download={leave.attachment.name} title={leave.attachment.name}><Download size={13} /> Attachment</a>}
         {leave.late && <span className="late-tag">Late submission</span>}<Badge value={leave.status} />
       </ListRow>)}</div>
     </Card>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Paperclip, X } from "lucide-react";
 import type { Leave } from "@/lib/types";
 import Badge from "@/components/ui/Badge";
 import { Card, PanelHeader } from "@/components/ui/Card";
@@ -31,6 +31,7 @@ export default function LeaveRequestsPanel({ leaves, onUpdate }: { leaves: Leave
         <strong>{leave.name}</strong>
         <small><span className="nowrap">{leave.kind}</span> · <span className="nowrap">{leave.dates}</span></small>
         {leave.reason && <p className="wfh-reason">{leave.reason}</p>}
+        {leave.attachment && <a className="attachment-link" href={leave.attachment.dataUrl} target="_blank" rel="noopener noreferrer" download={leave.attachment.name}><Paperclip size={13} /> {leave.attachment.name}</a>}
         {leave.late && <span className="late-tag" title="Sick leave filed after the dates had passed">Late submission</span>}
       </div>
       <div className="leave-side">
