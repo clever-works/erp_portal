@@ -844,6 +844,9 @@ h1, h2, h3 { color: var(--text); }
 .leave-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
 .leave-summary span { padding: 4px 12px; border-radius: 999px; background: var(--soft); color: var(--text-2); font-size: 12.5px; }
 .leave-summary b { color: var(--text); }
+.leave-taken { margin: -4px 0 14px; }
+.leave-taken small { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.leave-taken .leave-summary { margin: 0; }
 .panel-tools { flex-wrap: wrap; }
 .leave-request-form textarea { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; resize: vertical; outline: 0; }
 .leave-request-form textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }

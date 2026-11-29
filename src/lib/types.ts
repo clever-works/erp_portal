@@ -19,7 +19,7 @@ export type Employee = {
 export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance">;
 export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee"; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
-export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile };
+export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string };
 export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile };
 /** Who a notice or announcement is for: admins only, everyone, or a list of departments. */
 export type Audience = "admin" | "everyone" | string[];

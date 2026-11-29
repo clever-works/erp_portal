@@ -95,13 +95,13 @@ export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, 
  * so approving one here updates the employee's own history too.
  */
 export const seedLeaves: Leave[] = [
-  { id: 7101, name: "Yahya", kind: "Annual leave", dates: "Dec 7 – 9, 2026", initials: "YA", color: avatarTints[3], status: "Pending", reason: "Family wedding in Jeddah." },
-  { id: 7002, name: "Nawas", kind: "Personal day", dates: "Dec 3, 2026", initials: "NA", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
-  { id: 7102, name: "Ashraf", kind: "Sick leave", dates: "Nov 24, 2026", initials: "AF", color: avatarTints[4], status: "Pending", reason: "Fever; doctor advised one day of rest.", late: true },
-  { id: 7103, name: "Ashik", kind: "Annual leave", dates: "Dec 14 – 17, 2026", initials: "AK", color: avatarTints[0], status: "Pending", reason: "Umrah trip with family." },
-  { id: 7001, name: "Nawas", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "NA", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
-  { id: 7104, name: "Mansoor", kind: "Annual leave", dates: "Nov 2 – 5, 2026", initials: "MA", color: avatarTints[3], status: "Approved", reason: "Visiting family in Riyadh." },
-  { id: 7105, name: "Umar", kind: "Personal day", dates: "Oct 22, 2026", initials: "UM", color: avatarTints[2], status: "Rejected", reason: "Car registration renewal; clashed with the campaign launch." },
+  { id: 7101, start: "2026-12-07", end: "2026-12-09", name: "Yahya", kind: "Annual leave", dates: "Dec 7 – 9, 2026", initials: "YA", color: avatarTints[3], status: "Pending", reason: "Family wedding in Jeddah." },
+  { id: 7002, start: "2026-12-03", end: "2026-12-03", name: "Nawas", kind: "Personal day", dates: "Dec 3, 2026", initials: "NA", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
+  { id: 7102, start: "2026-11-24", end: "2026-11-24", name: "Ashraf", kind: "Sick leave", dates: "Nov 24, 2026", initials: "AF", color: avatarTints[4], status: "Pending", reason: "Fever; doctor advised one day of rest.", late: true },
+  { id: 7103, start: "2026-12-14", end: "2026-12-17", name: "Ashik", kind: "Annual leave", dates: "Dec 14 – 17, 2026", initials: "AK", color: avatarTints[0], status: "Pending", reason: "Umrah trip with family." },
+  { id: 7001, start: "2026-11-17", end: "2026-11-19", name: "Nawas", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "NA", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
+  { id: 7104, start: "2026-11-02", end: "2026-11-05", name: "Mansoor", kind: "Annual leave", dates: "Nov 2 – 5, 2026", initials: "MA", color: avatarTints[3], status: "Approved", reason: "Visiting family in Riyadh." },
+  { id: 7105, start: "2026-10-22", end: "2026-10-22", name: "Umar", kind: "Personal day", dates: "Oct 22, 2026", initials: "UM", color: avatarTints[2], status: "Rejected", reason: "Car registration renewal; clashed with the campaign launch." },
 ];
 
 /** Earlier demo names, so data already saved in the browser is renamed on load. */

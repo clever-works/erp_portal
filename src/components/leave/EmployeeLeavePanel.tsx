@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Download, Info, Paperclip, X } from "lucide-react";
+import { CalendarDays, Info, Paperclip, X } from "lucide-react";
 import type { PersonalLeave, StoredFile } from "@/lib/types";
 import { localDateKey } from "@/lib/utils";
 import { formatRange, workdaysIn } from "@/lib/wfh";
@@ -9,6 +9,7 @@ import Badge from "@/components/ui/Badge";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import ListRow from "@/components/ui/ListRow";
 import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
+import AttachmentLink from "@/components/ui/AttachmentLink";
 
 const SICK = "Sick leave";
 const KINDS = ["Annual leave", SICK, "Personal day", "Marriage leave"];
@@ -107,7 +108,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
       <div className="leave-summary">{(["Pending", "Approved", "Rejected"] as const).map((s) => <span key={s}><b>{shown.filter((l) => l.status === s).length}</b> {s.toLowerCase()}</span>)}</div>
       {shown.length === 0 && <div className="emptystate">{leaves.length ? "No requests match these filters." : "You haven't requested any leave yet."}</div>}
       <div className="list">{shown.map((leave, index) => <ListRow key={leave.id ?? `${leave.kind}-${leave.dates}-${index}`} leading={<span className="staticon sky small"><CalendarDays size={15} /></span>} title={leave.kind} subtitle={leave.reason ? `${leave.dates} · ${leave.reason}` : leave.dates}>
-        {leave.attachment && <a className="attachment-link" href={leave.attachment.dataUrl} download={leave.attachment.name} title={leave.attachment.name}><Download size={13} /> Attachment</a>}
+        {leave.attachment && <AttachmentLink file={leave.attachment}><Paperclip size={13} /> Attachment</AttachmentLink>}
         {leave.late && <span className="late-tag">Late submission</span>}<Badge value={leave.status} />
       </ListRow>)}</div>
     </Card>
