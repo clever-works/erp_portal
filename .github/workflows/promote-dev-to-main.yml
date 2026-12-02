@@ -1,0 +1,67 @@
+# Manual release pipeline: build the dev branch and, only if the build passes,
+# merge dev into main. Run it from GitHub: Actions > "Promote dev to main" > Run workflow.
+name: Promote dev to main
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote-dev-to-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+
+  promote:
+    name: Merge dev into main
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge dev into main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin dev
+          if git merge-base --is-ancestor origin/dev HEAD; then
+            echo "main already contains everything on dev. Nothing to promote."
+            exit 0
+          fi
+          # Fast-forward when possible, otherwise record a merge commit.
+          git merge --ff-only origin/dev || git merge --no-ff origin/dev -m "Promote dev to main"
+          git push origin HEAD:main
+
+      - name: Summary
+        run: |
+          echo "### dev promoted to main" >> "$GITHUB_STEP_SUMMARY"
+          git log --oneline -5 >> "$GITHUB_STEP_SUMMARY"

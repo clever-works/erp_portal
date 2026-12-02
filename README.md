@@ -24,3 +24,11 @@ The employee and leave data in this starter are sample data. Authentication, Pos
 - `src/app/globals.css`: responsive design system and layout styles
 - `src/components/erp-portal.tsx`: interactive portal experience and sample module views
 
+
+## Release pipeline
+
+Work happens on the `dev` branch. `main` only changes when you promote dev:
+
+1. Push your changes to `dev`.
+2. On GitHub, open **Actions → Promote dev to main → Run workflow** and click **Run workflow**.
+3. The pipeline installs dependencies, type checks and builds `dev`. If that passes, it merges `dev` into `main` and pushes it. If the build fails, `main` is left untouched.
