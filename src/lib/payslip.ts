@@ -20,7 +20,7 @@ export function buildPayslip(employee: Employee, period: PayslipPeriod) {
 
   // Header band
   pdf.rect(0, 0, W, 96, BRAND_DEEP).rect(0, 92, W, 4, TEAL);
-  pdf.text(M, 44, "Nexus ERP", { size: 20, bold: true, color: "#ffffff" });
+  pdf.text(M, 44, "Bcore", { size: 20, bold: true, color: "#ffffff" });
   pdf.text(M, 64, company.name, { size: 10, color: "#bbefff" });
   pdf.text(W - M, 44, "PAYSLIP", { size: 20, bold: true, color: "#ffffff", align: "right" });
   pdf.text(W - M, 64, period.label, { size: 10, color: "#bbefff", align: "right" });
