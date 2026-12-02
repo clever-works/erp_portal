@@ -17,7 +17,6 @@ export default function ModulePanel({ page, notify, employeeMode = false, datase
   const [selectedRow, setSelectedRow] = useState<string[] | null>(null);
   const data = dataset ?? (employeeMode ? employeeModuleDatasets[page] : undefined) ?? moduleDatasets[page] ?? moduleDatasets.Tasks;
   const filtered = data.rows.filter((row) => row.join(" ").toLowerCase().includes(term.toLowerCase()));
-  const exportRow = (row: string[]) => downloadCsv(`${fileSlug(page)}-${fileSlug(row[0])}.csv`, data.columns, [row]);
 
   return <>
     <div className="filters">
@@ -30,7 +29,6 @@ export default function ModulePanel({ page, notify, employeeMode = false, datase
     <Card flush>
       <PanelHeader padded title={`${page} overview`} subtitle={`${filtered.length} records in your workspace`} liveSubtitle />
       <DataTable title={page} data={data} rows={filtered} onView={setSelectedRow}
-        onExportRow={page === "Documents" ? undefined : exportRow}
         rowAction={page === "Documents" ? (row) => <button className="outline small-btn" aria-label={`Download ${row[0]} as PDF`} onClick={() => { downloadDocumentPdf(data.columns, row); notify(`${row[0].replace(/\.[a-z0-9]+$/i, "")} downloaded`); }}><Download size={14} aria-hidden="true" /> PDF</button> : undefined} />
       {filtered.length === 0 && <div className="emptystate" role="status">No records match your search.</div>}
     </Card>
