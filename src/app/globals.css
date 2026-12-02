@@ -774,6 +774,16 @@ h1, h2, h3 { color: var(--text); }
 .leave-form-fields .leave-reason { grid-column: auto; }
 .leave-form-fields .form-hint { margin: 0; }
 .leave-form-fields .primary { justify-self: start; }
+.leave-date-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--soft); color: var(--text-2); font-size: 12.5px; }
+.leave-date-note svg { flex: none; color: var(--primary); }
+.leave-attachment { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.leave-attachment .file-field { display: grid; gap: 6px; flex: 1; min-width: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.leave-attachment .file-field span { display: inline-flex; align-items: center; gap: 6px; }
+.leave-attachment input[type="file"] { min-width: 0; max-width: 100%; padding: 8px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 13px; }
+.leave-attachment .linkbtn { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 10px; }
+.attachment-link { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; color: var(--primary); font-size: 12.5px; font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-link:hover { text-decoration: underline; }
+.leave-row .leave-identity .attachment-link { justify-self: start; margin-top: 6px; }
 .picked-range { display: grid; gap: 2px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface-2); }
 .picked-range > span:first-child { color: var(--label); font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .picked-range strong { font-size: 16px; }
@@ -806,7 +816,8 @@ h1, h2, h3 { color: var(--text); }
   .leave-request-form.calendar-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .leave-request-form.calendar-layout .leave-form-fields { display: contents; }
   .leave-request-form.calendar-layout .leave-form-fields > * { order: 3; }
-  .leave-request-form.calendar-layout .leave-form-fields > label:first-child { order: 1; }
+  .leave-request-form.calendar-layout .leave-form-fields > .leave-date-note { order: 0; }
+  .leave-request-form.calendar-layout .leave-form-fields > label:first-of-type { order: 1; }
   /* Keep day cells a comfortable size on tablets instead of stretching across the whole card. */
   .leave-request-form.calendar-layout .range-cal { order: 2; width: 100%; max-width: 440px; justify-self: center; }
   .leave-request-form.calendar-layout .primary { justify-self: stretch; }
@@ -833,6 +844,9 @@ h1, h2, h3 { color: var(--text); }
 .leave-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
 .leave-summary span { padding: 4px 12px; border-radius: 999px; background: var(--soft); color: var(--text-2); font-size: 12.5px; }
 .leave-summary b { color: var(--text); }
+.leave-taken { margin: -4px 0 14px; }
+.leave-taken small { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.leave-taken .leave-summary { margin: 0; }
 .panel-tools { flex-wrap: wrap; }
 .leave-request-form textarea { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; resize: vertical; outline: 0; }
 .leave-request-form textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
