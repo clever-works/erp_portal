@@ -1,4 +1,4 @@
-# Nexus ERP Portal
+# Bcore ERP Portal
 
 A responsive ERP portal starter built with Next.js App Router, TypeScript, Tailwind CSS 4, and Lucide icons.
 

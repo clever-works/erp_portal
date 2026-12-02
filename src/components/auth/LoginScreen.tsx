@@ -32,12 +32,12 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
     <section className="auth-intro-side">
       <Brand className="auth-brand" />
       <div className="auth-headline">
-        <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Nexus ERP · People &amp; operations</p>
+        <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Bcore · People &amp; operations</p>
         <h1>Your whole company, <em>one calm</em> workspace.</h1>
         <p>HR, attendance, leave, projects, inventory and finance, all in one fast, friendly portal.</p>
       </div>
       <LoginShowcase />
-      <p className="auth-foot">© {new Date().getFullYear()} Nexus ERP · Designed by Clever Works</p>
+      <p className="auth-foot">© {new Date().getFullYear()} Bcore · Designed by Clever Works</p>
     </section>
 
     <section className="auth-form-side">
