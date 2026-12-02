@@ -55,6 +55,7 @@ const cert = (name: string, issuer: string, issued: string, link?: string): Cert
 
 /** Demo skills and certificates per employee id. */
 const seedTalent: Record<string, { skills: Skill[]; certificates: Certificate[] }> = {
+  "EMP-1050": { skills: [sk("Logistics", "Intermediate"), sk("Excel", "Intermediate"), sk("Vendor management", "Beginner")], certificates: [] },
   "EMP-1048": { skills: [sk("Accounting", "Advanced"), sk("Excel", "Advanced"), sk("Zakat and VAT", "Intermediate"), sk("Power BI", "Beginner")], certificates: [cert("SOCPA Fellowship", "SOCPA", "2023-06-14")] },
   "EMP-1046": { skills: [sk("Figma", "Advanced"), sk("UI design", "Advanced"), sk("HTML", "Intermediate"), sk("CSS", "Intermediate"), sk("UX research", "Beginner")], certificates: [cert("Google UX Design Certificate", "Google / Coursera", "2025-03-02", "https://www.coursera.org/professional-certificates/google-ux-design")] },
   "EMP-1042": { skills: [sk("Figma", "Advanced"), sk("UX research", "Advanced"), sk("Adobe XD", "Intermediate")], certificates: [] },
@@ -66,6 +67,7 @@ const seedTalent: Record<string, { skills: Skill[]; certificates: Certificate[] 
 const withTalent = (e: Omit<Employee, "skills" | "certificates">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }) });
 
 export const seedEmployees: Employee[] = ([
+  { id: "EMP-1050", name: "Ahmed", email: "ahmed@acme.co", department: "Operations", role: "Operations Coordinator", status: "Active", initials: "AH", color: avatarTints[2], phone: "+966 50 274 5513", extension: "2108", workMode: "Office", salary: pay(9500, 500), insurance: insured("Medgulf") },
   { id: "EMP-1048", name: "Ashik", email: "ashik@acme.co", department: "Finance", role: "Accountant", status: "Active", initials: "AK", color: avatarTints[0], phone: "+966 59 128 6605", extension: "2512", workMode: "Office", salary: pay(10000, 500), insurance: insured("Al Rajhi Takaful") },
   { id: "EMP-1046", name: "Nawas", email: "nawas@acme.co", department: "Design", role: "Product Designer", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(12000, 800), insurance: insured("Tawuniya") },
   { id: "EMP-1042", name: "Riyas", email: "riyas@acme.co", department: "Design", role: "Senior Product Designer", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Office", salary: pay(14000, 600), insurance: insured("Tawuniya") },
@@ -114,6 +116,7 @@ export const legacyPeople: Record<string, { name: string; email: string; initial
   "Demi Wilkinson": { name: "Yahya", email: "yahya@acme.co", initials: "YA" },
   "Candice Wu": { name: "Ashraf", email: "ashraf@acme.co", initials: "AF" },
   "Natali Craig": { name: "Ashik", email: "ashik@acme.co", initials: "AK" },
+  "Adhmed": { name: "Ahmed", email: "ahmed@acme.co", initials: "AH" },
 };
 export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "nawas@acme.co" };
 
