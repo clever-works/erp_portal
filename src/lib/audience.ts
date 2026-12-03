@@ -15,8 +15,8 @@ export function reaches(audience: Audience, department: string) {
  * Whether a notice belongs in this user's bell.
  * Admins see admin and company-wide notices, but not copies of announcements they sent themselves.
  */
-export function noticeVisibleTo(notice: InboxNotice, role: "admin" | "employee", department: string, employeeId?: string) {
-  if (notice.employeeId) return role === "employee" && notice.employeeId === employeeId;
+export function noticeVisibleTo(notice: InboxNotice, role: "admin" | "employee" | "supervisor" | "worker", department: string, employeeId?: string) {
+  if (notice.employeeId) return role !== "admin" && notice.employeeId === employeeId;
   const audience = noticeAudience(notice);
   if (role === "admin") return !notice.fromAnnouncement && (audience === "admin" || audience === "everyone");
   return audience !== "admin" && reaches(audience, department);

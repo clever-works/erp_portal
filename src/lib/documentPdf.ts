@@ -7,7 +7,7 @@ const bodies: Record<string, [string, string[]][]> = {
   "Employee handbook": [
     ["Working hours", ["Sunday to Thursday, 8:00 AM to 5:00 PM, with a one-hour break.", "Check in and out every day from the Attendance page."]],
     ["Leave", ["Annual leave: 21 days a year (30 days after five years of service).", "Sick leave can be requested after the fact and is flagged as a late submission.", "Request all leave from the Leave management page."]],
-    ["Work from home", ["Request remote days in advance from the Work from home page.", "Approved days show as Remote in your attendance."]],
+    ["Work from home", ["Request remote days in advance from the Work from home page.", "Approved days show as Off site in your attendance."]],
     ["Pay", ["Salary is paid on the 27th of each month.", "Payslips can be downloaded from the My salary page."]],
     ["Conduct", ["Treat colleagues with respect and keep company information confidential.", "Report concerns to Human Resources."]],
   ],

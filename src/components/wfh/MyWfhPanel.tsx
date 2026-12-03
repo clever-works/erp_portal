@@ -60,7 +60,7 @@ export default function MyWfhPanel({ requests, onSubmit }: { requests: WfhReques
       </form>
     </Card>
     <Card className="employee-leave-history">
-      <PanelHeader title="My work from home requests" subtitle="Approved days show as Remote in your attendance." />
+      <PanelHeader title="My work from home requests" subtitle="Approved days show as Off site in your attendance." />
       {sorted.length === 0 && <div className="emptystate">You haven't requested any work from home days yet.</div>}
       <div className="list">{sorted.map((r) => {
         const n = workdaysIn(r.start, r.end).length;

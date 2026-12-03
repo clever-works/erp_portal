@@ -1,6 +1,8 @@
-import { BriefcaseBusiness, Building2, CalendarDays, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, CalendarDays, FileWarning, Users } from "lucide-react";
 import { taskData } from "@/lib/data";
-import type { DemoUser, Employee, Leave } from "@/lib/types";
+import type { CrewAssignment, DemoUser, Employee, Leave, Project } from "@/lib/types";
+import { documentRows } from "@/lib/documents";
+import DocumentAlertsCard from "./DocumentAlertsCard";
 import { todayLabel } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
@@ -18,21 +20,33 @@ type AdminDashboardProps = {
   employees: Employee[];
   leaves: Leave[];
   pendingCount: number;
+  projects: Project[];
+  crew: CrewAssignment[];
   onUpdateLeave: (index: number, status: string) => void;
   onNavigate: (page: string) => void;
   onSelectEmployee: (employee: Employee) => void;
 };
 
 /** Admin home as a bento command center. */
-export default function AdminDashboard({ user, employees, leaves, pendingCount, onUpdateLeave, onNavigate, onSelectEmployee }: AdminDashboardProps) {
+export default function AdminDashboard({ user, employees, leaves, pendingCount, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee }: AdminDashboardProps) {
   const headcount = employees.length + 236;
   const onLeaveToday = leaves.filter((leave) => leave.status === "Approved").length + 8;
   const viewAll = (page: string) => <button className="linkbtn" onClick={() => onNavigate(page)}>View all</button>;
+  const docRows = documentRows(employees);
+  const docAlerts = docRows.filter((r) => r.status !== "Valid").length;
+  const activeSites = projects.filter((p) => p.status === "Active");
+  const asks = [
+    pendingCount > 0 && <b key="leave">{pendingCount} leave {pendingCount === 1 ? "request" : "requests"}</b>,
+    docAlerts > 0 && <b key="docs">{docAlerts} worker {docAlerts === 1 ? "document" : "documents"}</b>,
+  ].filter(Boolean);
 
   return <Bento>
     <HeroTile className="span-6 rows-2" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
-      subtitle={<>{pendingCount > 0 ? <><b>{pendingCount} leave {pendingCount === 1 ? "request" : "requests"}</b> and </> : null}<b>2 project milestones</b> need your attention today.</>}
-      actions={pendingCount > 0 ? <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button> : undefined} />
+      subtitle={asks.length ? <>{asks.length === 2 ? <>{asks[0]} and {asks[1]}</> : asks[0]} {asks.length === 1 && pendingCount + docAlerts === 1 ? "needs" : "need"} your attention today. {activeSites.length} sites are active.</> : <>All caught up. {activeSites.length} sites are active today.</>}
+      actions={asks.length === 0 ? undefined : <>
+        {pendingCount > 0 && <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button>}
+        {docAlerts > 0 && <button className="primary" onClick={() => onNavigate("Worker documents")}><FileWarning size={15} /> Check documents</button>}
+      </>} />
 
     <StatCard className="span-3" label="Total employees" value={String(headcount)} change="+12.5%" hint="vs. last month" icon={Users} tone="indigo" />
     <StatCard className="span-3" label="Departments" value="12" change="+2" hint="new this quarter" icon={Building2} tone="sky" />
@@ -41,13 +55,20 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
 
     <WorkforceChart className="span-8" />
     <AttendanceRing className="span-4" total={headcount} onOpen={() => onNavigate("Attendance")}
-      segments={[{ label: "Office", value: headcount - 28 - onLeaveToday, tone: "present" }, { label: "Remote", value: 28, tone: "remote" }, { label: "Leave", value: onLeaveToday, tone: "leave" }]} />
+      segments={[{ label: "On site", value: headcount - 28 - 9 - 4 - onLeaveToday, tone: "present" }, { label: "Off site", value: 28, tone: "remote" }, { label: "Late", value: 9, tone: "late" }, { label: "Absent", value: 4, tone: "absent" }, { label: "On leave", value: onLeaveToday, tone: "leave" }]} />
 
     <Card flush className="span-8">
       <PanelHeader padded title="Recently added employees" subtitle="Your newest team members" action={viewAll("Employees")} />
       <EmployeeTable employees={employees.slice(0, 4)} onSelect={onSelectEmployee} variant="compact" />
     </Card>
     <LeaveRequestsCard className="span-4" leaves={leaves} pendingCount={pendingCount} onUpdate={onUpdateLeave} onViewAll={() => onNavigate("Leave management")} />
+
+    <DocumentAlertsCard className="span-6" rows={docRows} onViewAll={() => onNavigate("Worker documents")} />
+    <Card className="span-6">
+      <PanelHeader title="Active sites" subtitle={`${activeSites.length} projects · ${crew.filter((c) => activeSites.some((p) => p.id === c.projectId)).length} workers on site`} action={viewAll("Projects")} />
+      {activeSites.length === 0 && <p className="form-hint">No active projects right now.</p>}
+      <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.lifts} lifts · ${n} worker${n === 1 ? "" : "s"}`, status: p.status, done: p.progress }; })} />
+    </Card>
 
     <Card className="span-6">
       <PanelHeader title="Team tasks" subtitle="Track your team's progress" action={viewAll("Tasks")} />

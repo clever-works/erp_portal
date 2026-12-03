@@ -23,7 +23,7 @@ export default function AttendanceTable({ records, showDate = true, showEmployee
           <td><Badge value={record.status} /></td>
           <td className="nowrap">{formatClock(record.checkIn)}</td>
           <td className="nowrap">{record.live ? <Badge value="Working" /> : formatClock(record.checkOut)}</td>
-          <td className="num-col"><span className={record.minutes ? "num-cell" : "muted-cell"}>{formatHours(record.minutes)}</span></td>
+          <td className="num-col"><span className={record.minutes || record.live ? "num-cell" : "muted-cell"}>{record.live ? `${Math.floor(record.minutes / 60)}h ${String(record.minutes % 60).padStart(2, "0")}m so far` : formatHours(record.minutes)}</span></td>
         </tr>)}</tbody>
       </table>
     </div>

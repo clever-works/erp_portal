@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
-export type StatTone = "indigo" | "sky" | "amber" | "emerald" | "violet";
+export type StatTone = "indigo" | "sky" | "amber" | "emerald" | "violet" | "coral";
 
 /** KPI tile: label, big value, optional icon, trend chip and hint. */
 export default function StatCard({ label, value, icon: Icon, tone = "indigo", change, hint, className = "", chart }: { label: string; value: string; icon?: LucideIcon; tone?: StatTone; change?: string; hint?: string; className?: string; chart?: ReactNode }) {

@@ -5,7 +5,7 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 export default function WorkforceChart({ current = headcountThisYear, previous = headcountLastYear, className = "" }: { current?: number[]; previous?: number[]; className?: string }) {
   return <Card className={className}>
     <PanelHeader title="Workforce overview" subtitle="Headcount growth throughout the year"
-      action={<div className="panel-tools"><div className="legend"><span><i className="current" /> This year</span><span><i /> Last year</span></div><select className="filterselect" aria-label="Chart period"><option>This year</option><option>Last year</option></select></div>} />
+      action={<div className="panel-tools"><div className="legend"><span><i className="current" /> This year</span><span><i /> Last year</span></div><select className="filterselect chart-select" aria-label="Chart period"><option>This year</option><option>Last year</option></select></div>} />
     <div className="chart-wrap">
       <div className="chart-axis" aria-hidden="true">{[300, 200, 100, 0].map((v) => <span key={v}>{v}</span>)}</div>
       <div className="chart-body">
