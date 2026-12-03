@@ -95,7 +95,7 @@ export function seedClaims(): ExpenseClaim[] {
 }
 
 let mid = 1;
-const mv = (kind: "Received" | "Issued" | "Returned", n: number, qty: number, projectId?: string, note?: string) => ({ id: mid++, kind, date: day(n), qty, projectId, note, by: "Kamar" });
+const mv = (kind: "Received" | "Issued" | "Returned", n: number, qty: number, projectId?: string, note?: string) => ({ id: mid++, kind, date: day(n), qty, projectId, note, by: "CleversAdmin" });
 const mat = (id: string, name: string, category: string, unit: string, inStore: number, minLevel: number, unitCost: number, movements: Material["movements"] = []): Material => ({ id, name, category, unit, inStore, minLevel, unitCost, movements });
 
 export function seedMaterials(): Material[] {

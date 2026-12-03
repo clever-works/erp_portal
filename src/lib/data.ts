@@ -20,14 +20,14 @@ export const seedNotices: InboxNotice[] = [
 ];
 
 export const seedDepartments: Department[] = [
-  { name: "Lifts & Escalators", head: "Faisal", headcount: 38, budget: 1450000, status: "Active" },
+  { name: "Lifts & Escalators", head: "CleversSupervisor", headcount: 38, budget: 1450000, status: "Active" },
   { name: "Electrical", head: "Rashid", headcount: 34, budget: 980000, status: "Active" },
   { name: "Plumbing", head: "Salim", headcount: 26, budget: 640000, status: "Active" },
   { name: "HVAC", head: "Shafeeq", headcount: 30, budget: 920000, status: "Active" },
   { name: "Civil & Finishing", head: "Riyas", headcount: 42, budget: 1100000, status: "Active" },
   { name: "Maintenance", head: "—", headcount: 22, budget: 760000, status: "Active" },
   { name: "Projects", head: "Mansoor", headcount: 11, budget: 620000, status: "Active" },
-  { name: "Operations", head: "Kamar", headcount: 14, budget: 380000, status: "Active" },
+  { name: "Operations", head: "CleversAdmin", headcount: 14, budget: 380000, status: "Active" },
   { name: "Human Resources", head: "Yahya", headcount: 8, budget: 260000, status: "Active" },
   { name: "Finance", head: "Ashik", headcount: 7, budget: 240000, status: "Active" },
   { name: "IT", head: "Ashraf", headcount: 3, budget: 180000, status: "Active" },
@@ -36,9 +36,9 @@ export const seedDepartments: Department[] = [
 export const retiredDepartments = ["Engineering", "Design", "Marketing", "Sales", "Installation"];
 
 export const seedAnnouncements: Announcement[] = [
-  { id: 4, title: "Q4 all-hands meeting", body: "Join us Thursday at 10:00 AM in the main hall. We'll review Q4 results and share plans for next year.", audience: "everyone", priority: "Important", publishedAt: "2026-10-22T09:00:00", author: "Kamar" },
-  { id: 3, title: "Open enrollment starts soon", body: "Benefits and medical insurance enrollment opens next week. Check your family members' details before then.", audience: "everyone", priority: "Normal", publishedAt: "2026-10-18T09:00:00", author: "Kamar" },
-  { id: 2, title: "Toolbox talk: working at height", body: "Sunday 6:45 AM at each site before the shift. Bring your harness for the inspection. Supervisors, send the signed attendance sheet to HR.", audience: ["Lifts & Escalators", "Civil & Finishing"], priority: "Normal", publishedAt: "2026-10-16T09:00:00", author: "Kamar" },
+  { id: 4, title: "Q4 all-hands meeting", body: "Join us Thursday at 10:00 AM in the main hall. We'll review Q4 results and share plans for next year.", audience: "everyone", priority: "Important", publishedAt: "2026-10-22T09:00:00", author: "CleversAdmin" },
+  { id: 3, title: "Open enrollment starts soon", body: "Benefits and medical insurance enrollment opens next week. Check your family members' details before then.", audience: "everyone", priority: "Normal", publishedAt: "2026-10-18T09:00:00", author: "CleversAdmin" },
+  { id: 2, title: "Toolbox talk: working at height", body: "Sunday 6:45 AM at each site before the shift. Bring your harness for the inspection. Supervisors, send the signed attendance sheet to HR.", audience: ["Lifts & Escalators", "Civil & Finishing"], priority: "Normal", publishedAt: "2026-10-16T09:00:00", author: "CleversAdmin" },
 ];
 
 /** Company details used on payslips and as the default insured company. */
@@ -130,19 +130,19 @@ const docsFor = (id: string) => (seedDocs[id] ?? []).map(([type, number, days]) 
  */
 const seedDetailRows: Record<string, [string, string, string, string, string, string, string, string, string, string, string, string, string, string, string]> = {
   "EMP-1060": ["Indian", "Abdul Rahman", "1984-03-12", "Married", "Diploma in Mechanical Engineering", "Al Narjis, Riyadh", "2016-05-10", "Mansoor", "Al Narjis Residential Tower", "Elevator Supervisor", "TAW-4471-0260", "B", "Al Rajhi Bank", "SA03 8000 0000 6080 1016 7519", "CC-110 Lifts"],
-  "EMP-1061": ["Pakistani", "Muhammad Akram", "1991-07-04", "Married", "Technical Diploma (Elevators)", "Al Malaz, Riyadh", "2019-02-17", "Faisal", "Al Narjis Residential Tower", "Elevator Technician", "TAW-4471-0261", "C", "Al Rajhi Bank", "SA44 8000 0000 6080 1023 4410", "CC-110 Lifts"],
-  "EMP-1062": ["Indian", "Abdul Kareem", "1988-11-21", "Married", "ITI Plumbing", "Al Olaya, Riyadh", "2018-09-02", "Faisal", "Olaya Business Centre", "Plumber", "TAW-4471-0262", "C", "Bank Albilad", "SA15 1500 0999 1234 5678 0001", "CC-130 Plumbing"],
-  "EMP-1063": ["Pakistani", "Ghulam Rasool", "1990-01-30", "Single", "Diploma in Electrical", "Al Sulay, Riyadh", "2020-03-15", "Faisal", "Olaya Business Centre", "Electrician", "MED-8820-1063", "C", "Riyad Bank", "SA62 2000 0002 4518 9930 1001", "CC-120 Electrical"],
+  "EMP-1061": ["Pakistani", "Muhammad Akram", "1991-07-04", "Married", "Technical Diploma (Elevators)", "Al Malaz, Riyadh", "2019-02-17", "CleversSupervisor", "Al Narjis Residential Tower", "Elevator Technician", "TAW-4471-0261", "C", "Al Rajhi Bank", "SA44 8000 0000 6080 1023 4410", "CC-110 Lifts"],
+  "EMP-1062": ["Indian", "Abdul Kareem", "1988-11-21", "Married", "ITI Plumbing", "Al Olaya, Riyadh", "2018-09-02", "CleversSupervisor", "Olaya Business Centre", "Plumber", "TAW-4471-0262", "C", "Bank Albilad", "SA15 1500 0999 1234 5678 0001", "CC-130 Plumbing"],
+  "EMP-1063": ["Pakistani", "Ghulam Rasool", "1990-01-30", "Single", "Diploma in Electrical", "Al Sulay, Riyadh", "2020-03-15", "CleversSupervisor", "Olaya Business Centre", "Electrician", "MED-8820-1063", "C", "Riyad Bank", "SA62 2000 0002 4518 9930 1001", "CC-120 Electrical"],
   "EMP-1064": ["Bangladeshi", "Abdul Jalil", "1993-06-18", "Single", "Secondary School", "Al Aziziyah, Riyadh", "2021-08-01", "Riyas", "Al Narjis Residential Tower", "Carpenter", "MED-8820-1064", "C", "Alinma Bank", "SA71 0500 0068 2029 4471 5003", "CC-150 Civil"],
-  "EMP-1065": ["Indian", "Mohammed Basheer", "1987-09-09", "Married", "Diploma in Refrigeration & AC", "Al Rawdah, Jeddah", "2017-11-05", "Faisal", "Al Hamra Mall", "Air Conditioning Technician", "BUP-3390-1065", "C", "Al Rajhi Bank", "SA90 8000 0000 6080 1044 2287", "CC-140 HVAC"],
-  "EMP-1066": ["Indian", "Abdul Majeed", "1992-04-25", "Married", "ITI Fitter", "Al Safa, Jeddah", "2020-06-21", "Faisal", "Al Hamra Mall", "Maintenance Technician", "BUP-3390-1066", "C", "Saudi National Bank (SNB)", "SA27 1000 0000 1234 9876 5402", "CC-160 Maintenance"],
-  "EMP-1050": ["Egyptian", "Mahmoud Hassan", "1985-12-02", "Married", "Bachelor of Commerce", "Al Yasmin, Riyadh", "2015-01-11", "Kamar", "Head office, Riyadh", "Operations Coordinator", "MED-8820-1050", "B", "Saudi National Bank (SNB)", "SA81 1000 0000 4455 2190 0304", "CC-200 Operations"],
-  "EMP-1048": ["Indian", "Abdul Lateef", "1989-08-14", "Married", "Bachelor of Commerce, CMA", "Al Wurud, Riyadh", "2018-04-08", "Kamar", "Head office, Riyadh", "Accountant", "ART-5521-1048", "B", "Al Rajhi Bank", "SA09 8000 0000 6080 1061 7734", "CC-300 Finance"],
+  "EMP-1065": ["Indian", "Mohammed Basheer", "1987-09-09", "Married", "Diploma in Refrigeration & AC", "Al Rawdah, Jeddah", "2017-11-05", "CleversSupervisor", "Al Hamra Mall", "Air Conditioning Technician", "BUP-3390-1065", "C", "Al Rajhi Bank", "SA90 8000 0000 6080 1044 2287", "CC-140 HVAC"],
+  "EMP-1066": ["Indian", "Abdul Majeed", "1992-04-25", "Married", "ITI Fitter", "Al Safa, Jeddah", "2020-06-21", "CleversSupervisor", "Al Hamra Mall", "Maintenance Technician", "BUP-3390-1066", "C", "Saudi National Bank (SNB)", "SA27 1000 0000 1234 9876 5402", "CC-160 Maintenance"],
+  "EMP-1050": ["Egyptian", "Mahmoud Hassan", "1985-12-02", "Married", "Bachelor of Commerce", "Al Yasmin, Riyadh", "2015-01-11", "CleversAdmin", "Head office, Riyadh", "Operations Coordinator", "MED-8820-1050", "B", "Saudi National Bank (SNB)", "SA81 1000 0000 4455 2190 0304", "CC-200 Operations"],
+  "EMP-1048": ["Indian", "Abdul Lateef", "1989-08-14", "Married", "Bachelor of Commerce, CMA", "Al Wurud, Riyadh", "2018-04-08", "CleversAdmin", "Head office, Riyadh", "Accountant", "ART-5521-1048", "B", "Al Rajhi Bank", "SA09 8000 0000 6080 1061 7734", "CC-300 Finance"],
   "EMP-1046": ["Indian", "Abdul Salam", "1994-02-27", "Single", "Diploma in Civil Engineering", "Al Malqa, Riyadh", "2022-01-16", "Mansoor", "Head office, Riyadh", "Document Controller", "TAW-4471-1046", "B", "Riyad Bank", "SA36 2000 0002 4518 7710 2046", "CC-210 Projects"],
-  "EMP-1042": ["Indian", "Abdul Kader", "1986-10-05", "Married", "Diploma in Civil Engineering", "Al Narjis, Riyadh", "2017-03-26", "Faisal", "Al Narjis Residential Tower", "Civil Foreman", "TAW-4471-1042", "B", "Al Rajhi Bank", "SA58 8000 0000 6080 1072 9042", "CC-150 Civil"],
-  "EMP-1038": ["Pakistani", "Tariq Mahmood", "1983-05-19", "Married", "B.Sc. Mechanical Engineering", "Hittin, Riyadh", "2014-09-14", "Kamar", "Head office, Riyadh", "Mechanical Engineer", "BUP-3390-1038", "A", "SABB", "SA13 4500 0000 0071 2290 1038", "CC-210 Projects"],
-  "EMP-1035": ["Pakistani", "Muhammad Iqbal", "1990-12-08", "Single", "Certified Welder (AWS)", "Al Shifa, Riyadh", "2019-10-20", "Faisal", "Olaya Business Centre", "Welder", "MED-8820-1035", "C", "Bank Albilad", "SA47 1500 0999 1290 4471 1035", "CC-110 Lifts"],
-  "EMP-1029": ["Saudi", "Abdullah Al-Qahtani", "1992-08-03", "Married", "Bachelor of Business Administration (HR)", "Al Sahafa, Riyadh", "2019-05-05", "Kamar", "Head office, Riyadh", "Human Resources Specialist", "TAW-4471-1029", "A", "Saudi National Bank (SNB)", "SA70 1000 0000 7781 3390 1029", "CC-400 HR"],
+  "EMP-1042": ["Indian", "Abdul Kader", "1986-10-05", "Married", "Diploma in Civil Engineering", "Al Narjis, Riyadh", "2017-03-26", "CleversSupervisor", "Al Narjis Residential Tower", "Civil Foreman", "TAW-4471-1042", "B", "Al Rajhi Bank", "SA58 8000 0000 6080 1072 9042", "CC-150 Civil"],
+  "EMP-1038": ["Pakistani", "Tariq Mahmood", "1983-05-19", "Married", "B.Sc. Mechanical Engineering", "Hittin, Riyadh", "2014-09-14", "CleversAdmin", "Head office, Riyadh", "Mechanical Engineer", "BUP-3390-1038", "A", "SABB", "SA13 4500 0000 0071 2290 1038", "CC-210 Projects"],
+  "EMP-1035": ["Pakistani", "Muhammad Iqbal", "1990-12-08", "Single", "Certified Welder (AWS)", "Al Shifa, Riyadh", "2019-10-20", "CleversSupervisor", "Olaya Business Centre", "Welder", "MED-8820-1035", "C", "Bank Albilad", "SA47 1500 0999 1290 4471 1035", "CC-110 Lifts"],
+  "EMP-1029": ["Saudi", "Abdullah Al-Qahtani", "1992-08-03", "Married", "Bachelor of Business Administration (HR)", "Al Sahafa, Riyadh", "2019-05-05", "CleversAdmin", "Head office, Riyadh", "Human Resources Specialist", "TAW-4471-1029", "A", "Saudi National Bank (SNB)", "SA70 1000 0000 7781 3390 1029", "CC-400 HR"],
   "EMP-1024": ["Indian", "Abdul Hameed", "1995-03-16", "Single", "B.Sc. Computer Science", "Al Malaz, Riyadh", "2021-02-07", "Ahmed", "Head office, Riyadh", "Computer Technician", "BUP-3390-1024", "B", "Alinma Bank", "SA22 0500 0068 2033 1104 1024", "CC-500 IT"],
 };
 const addYears = (iso: string, years: number) => `${Number(iso.slice(0, 4)) + years}${iso.slice(4)}`;
@@ -181,8 +181,8 @@ const dependentsFor = (id: string): Dependent[] => (seedDependentRows[id] ?? [])
 const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id), details: detailsFor(e.id), dependents: dependentsFor(e.id) });
 
 export const seedEmployees: Employee[] = ([
-  { id: "EMP-1060", name: "Faisal", email: "cleverfaisal@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "FA", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
-  { id: "EMP-1061", name: "Imran", email: "cleverimran@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "IM", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
+  { id: "EMP-1060", name: "CleversSupervisor", email: "cleverssupervisor@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "SV", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
+  { id: "EMP-1061", name: "CleversSiteWorker", email: "cleverssiteworker@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "SW", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
   { id: "EMP-1062", name: "Salim", email: "cleversalim@acme.co", department: "Plumbing", role: "Plumber", status: "Active", initials: "SA", color: avatarTints[2], phone: "+966 54 771 0382", extension: "—", workMode: "Site", salary: pay(4800, 400), insurance: insured("Tawuniya") },
   { id: "EMP-1063", name: "Rashid", email: "cleverrashid@acme.co", department: "Electrical", role: "Electrician", status: "Active", initials: "RA", color: avatarTints[3], phone: "+966 55 390 6624", extension: "—", workMode: "Site", salary: pay(5200, 400), insurance: insured("Medgulf") },
   { id: "EMP-1064", name: "Junaid", email: "cleverjunaid@acme.co", department: "Civil & Finishing", role: "Carpenter", status: "Active", initials: "JU", color: avatarTints[4], phone: "+966 56 118 4053", extension: "—", workMode: "Site", salary: pay(3000, 300), insurance: insured("Medgulf") },
@@ -190,7 +190,7 @@ export const seedEmployees: Employee[] = ([
   { id: "EMP-1066", name: "Noufal", email: "clevernoufal@acme.co", department: "Maintenance", role: "Maintenance Technician", status: "On leave", initials: "NO", color: avatarTints[1], phone: "+966 50 933 1460", extension: "—", workMode: "Site", salary: pay(4500, 300), insurance: insured("Bupa Arabia") },
   { id: "EMP-1050", name: "Ahmed", email: "cleverahmed@acme.co", department: "Operations", role: "Operations Coordinator", status: "Active", initials: "AH", color: avatarTints[2], phone: "+966 50 274 5513", extension: "2108", workMode: "Office", salary: pay(9500, 500), insurance: insured("Medgulf") },
   { id: "EMP-1048", name: "Ashik", email: "cleverashik@acme.co", department: "Finance", role: "Accountant", status: "Active", initials: "AK", color: avatarTints[0], phone: "+966 59 128 6605", extension: "2512", workMode: "Office", salary: pay(10000, 500), insurance: insured("Al Rajhi Takaful") },
-  { id: "EMP-1046", name: "Nawas", email: "clevernawas@acme.co", department: "Projects", role: "Document Controller", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(9000, 600), insurance: insured("Tawuniya") },
+  { id: "EMP-1046", name: "CleversStaff", email: "cleversstaff@acme.co", department: "Projects", role: "Document Controller", status: "Active", initials: "ST", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(9000, 600), insurance: insured("Tawuniya") },
   { id: "EMP-1042", name: "Riyas", email: "cleverriyas@acme.co", department: "Civil & Finishing", role: "Civil Foreman", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Site", salary: pay(7500, 600), insurance: insured("Tawuniya") },
   { id: "EMP-1038", name: "Mansoor", email: "clevermansoor@acme.co", department: "Projects", role: "Project Engineer (MEP)", status: "Active", initials: "MA", color: avatarTints[3], phone: "+966 50 381 2264", extension: "2310", workMode: "Office", salary: pay(16000, 1200), insurance: insured("Bupa Arabia") },
   { id: "EMP-1035", name: "Umar", email: "cleverumar@acme.co", department: "Lifts & Escalators", role: "Welder", status: "Active", initials: "UM", color: avatarTints[4], phone: "+966 54 902 1187", extension: "2420", workMode: "Site", salary: pay(5000, 400), insurance: insured("Medgulf") },
@@ -240,8 +240,8 @@ export const seedTools: Tool[] = [
 
 export const incidentTypes: Incident["type"][] = ["Accident", "Near miss", "Unsafe condition", "First aid", "Missing tool", "Site issue"];
 export const seedIncidents: Incident[] = [
-  { id: 8001, date: dayOffset(-3), time: "10:20", projectId: "PRJ-201", type: "Near miss", severity: "High", employeeIds: ["EMP-1064"], description: "A bracket slipped from the 5th floor landing and fell down the shaft. No one was below.", action: "Stopped work in the shaft; toolbox talk on securing parts; added a toe board at landings.", status: "Open", reportedBy: "Faisal" },
-  { id: 8002, date: dayOffset(-12), time: "14:05", projectId: "PRJ-202", type: "First aid", severity: "Low", employeeIds: ["EMP-1062"], description: "Small cut on the hand while cutting guide rail brackets.", action: "Cleaned and dressed on site. Reminded crew to wear cut-resistant gloves.", status: "Closed", reportedBy: "Faisal", closedOn: dayOffset(-12) },
+  { id: 8001, date: dayOffset(-3), time: "10:20", projectId: "PRJ-201", type: "Near miss", severity: "High", employeeIds: ["EMP-1064"], description: "A bracket slipped from the 5th floor landing and fell down the shaft. No one was below.", action: "Stopped work in the shaft; toolbox talk on securing parts; added a toe board at landings.", status: "Open", reportedBy: "CleversSupervisor" },
+  { id: 8002, date: dayOffset(-12), time: "14:05", projectId: "PRJ-202", type: "First aid", severity: "Low", employeeIds: ["EMP-1062"], description: "Small cut on the hand while cutting guide rail brackets.", action: "Cleaned and dressed on site. Reminded crew to wear cut-resistant gloves.", status: "Closed", reportedBy: "CleversSupervisor", closedOn: dayOffset(-12) },
   { id: 8003, date: dayOffset(-26), time: "09:40", projectId: "PRJ-203", type: "Unsafe condition", severity: "Medium", employeeIds: [], description: "Machine room door left unlocked and no warning sign.", action: "Lock fitted, sign posted, mall facilities team informed.", status: "Closed", reportedBy: "Shafeeq", closedOn: dayOffset(-24) },
   { id: 8004, date: dayOffset(-47), time: "11:15", projectId: "PRJ-205", type: "Accident", severity: "Medium", employeeIds: ["EMP-1061"], description: "Twisted ankle stepping off the car top during a repair.", action: "Clinic visit, 2 days rest. Added a step to the car-top access routine.", status: "Closed", reportedBy: "Ahmed", closedOn: dayOffset(-44) },
 ];
@@ -282,33 +282,47 @@ export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, 
 }
 
 /**
- * Every leave request the admin sees. Nawas's requests share their id with seedPersonalLeave,
+ * Every leave request the admin sees. CleversStaff's requests share their id with seedPersonalLeave,
  * so approving one here updates the employee's own history too.
  */
 export const seedLeaves: Leave[] = [
   { id: 7101, start: "2026-12-07", end: "2026-12-09", name: "Yahya", kind: "Annual leave", dates: "Dec 7 – 9, 2026", initials: "YA", color: avatarTints[3], status: "Pending", reason: "Family wedding in Jeddah." },
-  { id: 7002, start: "2026-12-03", end: "2026-12-03", name: "Nawas", kind: "Personal day", dates: "Dec 3, 2026", initials: "NA", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
+  { id: 7002, start: "2026-12-03", end: "2026-12-03", name: "CleversStaff", kind: "Personal day", dates: "Dec 3, 2026", initials: "ST", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
   { id: 7102, start: "2026-11-24", end: "2026-11-24", name: "Ashraf", kind: "Sick leave", dates: "Nov 24, 2026", initials: "AF", color: avatarTints[4], status: "Pending", reason: "Fever; doctor advised one day of rest.", late: true },
   { id: 7103, start: "2026-12-14", end: "2026-12-17", name: "Ashik", kind: "Annual leave", dates: "Dec 14 – 17, 2026", initials: "AK", color: avatarTints[0], status: "Pending", reason: "Umrah trip with family." },
-  { id: 7001, start: "2026-11-17", end: "2026-11-19", name: "Nawas", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "NA", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
+  { id: 7001, start: "2026-11-17", end: "2026-11-19", name: "CleversStaff", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "ST", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
   { id: 7104, start: "2026-11-02", end: "2026-11-05", name: "Mansoor", kind: "Annual leave", dates: "Nov 2 – 5, 2026", initials: "MA", color: avatarTints[3], status: "Approved", reason: "Visiting family in Riyadh." },
   { id: 7105, start: "2026-10-22", end: "2026-10-22", name: "Umar", kind: "Personal day", dates: "Oct 22, 2026", initials: "UM", color: avatarTints[2], status: "Rejected", reason: "Car registration renewal; clashed with the campaign launch." },
 ];
 
 /** Earlier demo names, so data already saved in the browser is renamed on load. */
 export const legacyPeople: Record<string, { name: string; email: string; initials: string }> = {
-  "Alex Rivera": { name: "Kamar", email: "cleveradmin@acme.co", initials: "KA" },
-  "Jamie Chen": { name: "Nawas", email: "clevernawas@acme.co", initials: "NA" },
+  "Alex Rivera": { name: "CleversAdmin", email: "cleversadmin@acme.co", initials: "AD" },
+  "Jamie Chen": { name: "CleversStaff", email: "cleversstaff@acme.co", initials: "ST" },
   "Olivia Rhye": { name: "Riyas", email: "cleverriyas@acme.co", initials: "RI" },
   "Phoenix Baker": { name: "Mansoor", email: "clevermansoor@acme.co", initials: "MA" },
   "Lana Steiner": { name: "Umar", email: "cleverumar@acme.co", initials: "UM" },
   "Demi Wilkinson": { name: "Yahya", email: "cleveryahya@acme.co", initials: "YA" },
   "Candice Wu": { name: "Ashraf", email: "cleverashraf@acme.co", initials: "AF" },
   "Natali Craig": { name: "Ashik", email: "cleverashik@acme.co", initials: "AK" },
+  "Kamar": { name: "CleversAdmin", email: "cleversadmin@acme.co", initials: "AD" },
+  "Nawas": { name: "CleversStaff", email: "cleversstaff@acme.co", initials: "ST" },
+  "Faisal": { name: "CleversSupervisor", email: "cleverssupervisor@acme.co", initials: "SV" },
+  "Imran": { name: "CleversSiteWorker", email: "cleverssiteworker@acme.co", initials: "SW" },
+  "CleversAdmin": { name: "CleversAdmin", email: "cleversadmin@acme.co", initials: "AD" }, // saved data renamed before migratePerson runs: fixes the initials
+  "CleversStaff": { name: "CleversStaff", email: "cleversstaff@acme.co", initials: "ST" }, // saved data renamed before migratePerson runs: fixes the initials
+  "CleversSupervisor": { name: "CleversSupervisor", email: "cleverssupervisor@acme.co", initials: "SV" }, // saved data renamed before migratePerson runs: fixes the initials
+  "CleversSiteWorker": { name: "CleversSiteWorker", email: "cleverssiteworker@acme.co", initials: "SW" }, // saved data renamed before migratePerson runs: fixes the initials
   "Adhmed": { name: "Ahmed", email: "cleverahmed@acme.co", initials: "AH" },
 };
-/** Old demo sign-ins → current ones, so someone already signed in stays signed in. Logins gained a "clever" prefix on 2026-12-03 (R). */
-export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "clevernawas@acme.co", "admin@acme.co": "cleveradmin@acme.co", "nawas@acme.co": "clevernawas@acme.co", "faisal@acme.co": "cleverfaisal@acme.co", "imran@acme.co": "cleverimran@acme.co" };
+/** Exact saved values to rename once (names, sign-in emails, initials stay with migratePerson). */
+export const renamedDemoPeople: [string, string][] = [
+  ["Kamar", "CleversAdmin"], ["Nawas", "CleversStaff"], ["Faisal", "CleversSupervisor"], ["Imran", "CleversSiteWorker"],
+  ["cleveradmin@acme.co", "cleversadmin@acme.co"], ["clevernawas@acme.co", "cleversstaff@acme.co"], ["cleverfaisal@acme.co", "cleverssupervisor@acme.co"], ["cleverimran@acme.co", "cleverssiteworker@acme.co"],
+];
+/** Old demo sign-ins → current ones, so someone already signed in stays signed in. Logins gained a "clever" prefix, then the four demo accounts became CleversAdmin / Staff / Supervisor / SiteWorker (R, 2026-12-03). */
+export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "cleversstaff@acme.co", "admin@acme.co": "cleversadmin@acme.co", "nawas@acme.co": "cleversstaff@acme.co", "faisal@acme.co": "cleverssupervisor@acme.co", "imran@acme.co": "cleverssiteworker@acme.co",
+  "cleveradmin@acme.co": "cleversadmin@acme.co", "clevernawas@acme.co": "cleversstaff@acme.co", "cleverfaisal@acme.co": "cleverssupervisor@acme.co", "cleverimran@acme.co": "cleverssiteworker@acme.co" };
 
 /** Demo work-from-home requests (dates relative to today so they always look current). */
 /** yyyy-mm-dd for the n-th Sun–Thu workday from today (negative = in the past). */
@@ -322,7 +336,7 @@ export function seedWfhRequests(): WfhRequest[] {
     { id: 9001, employeeId: "EMP-1050", name: "Ahmed", initials: "AH", color: avatarTints[2], start: workday(2), end: workday(3), reason: "Waiting for a furniture delivery at home.", status: "Pending", requestedAt: new Date().toISOString() },
     { id: 9002, employeeId: "EMP-1048", name: "Ashik", initials: "AK", color: avatarTints[0], start: workday(5), end: workday(5), reason: "Focus day to close the month-end reports.", status: "Pending", requestedAt: new Date().toISOString() },
     { id: 9003, employeeId: "EMP-1038", name: "Mansoor", initials: "MA", color: avatarTints[3], start: workday(-7), end: workday(-6), reason: "Car in for service.", status: "Approved", requestedAt: new Date(Date.now() - 12 * 86400000).toISOString() },
-    { id: 9004, employeeId: "EMP-1046", name: "Nawas", initials: "NA", color: avatarTints[1], start: workday(-11), end: workday(-11), reason: "Doctor's appointment in the morning.", status: "Approved", requestedAt: new Date(Date.now() - 18 * 86400000).toISOString() },
+    { id: 9004, employeeId: "EMP-1046", name: "CleversStaff", initials: "ST", color: avatarTints[1], start: workday(-11), end: workday(-11), reason: "Doctor's appointment in the morning.", status: "Approved", requestedAt: new Date(Date.now() - 18 * 86400000).toISOString() },
   ];
 }
 
@@ -334,10 +348,10 @@ export const seedPersonalLeave: PersonalLeave[] = [
 ];
 
 export const demoUsers: DemoUser[] = [
-  { email: "cleveradmin@acme.co", password: "CleverAdmin123!", name: "Kamar", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "KA", employeeId: "EMP-1001" },
-  { email: "clevernawas@acme.co", password: "CleverEmployee123!", name: "Nawas", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "NA", employeeId: "EMP-1046" },
-  { email: "cleverfaisal@acme.co", password: "CleverSupervisor123!", name: "Faisal", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "FA", employeeId: "EMP-1060" },
-  { email: "cleverimran@acme.co", password: "CleverWorker123!", name: "Imran", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "IM", employeeId: "EMP-1061" },
+  { email: "cleversadmin@acme.co", password: "CleversAdmin123!", name: "CleversAdmin", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "AD", employeeId: "EMP-1001" },
+  { email: "cleversstaff@acme.co", password: "CleversStaff123!", name: "CleversStaff", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "ST", employeeId: "EMP-1046" },
+  { email: "cleverssupervisor@acme.co", password: "CleversSupervisor123!", name: "CleversSupervisor", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "SV", employeeId: "EMP-1060" },
+  { email: "cleverssiteworker@acme.co", password: "CleversSiteWorker123!", name: "CleversSiteWorker", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "SW", employeeId: "EMP-1061" },
 ];
 
 
@@ -419,11 +433,11 @@ export const moduleDatasets: Record<string, Dataset> = {
   Departments: { columns: ["Department", "Department head", "Employees", "Annual budget", "Status"], rows: [["Engineering", "Mansoor", "48", "$1,240,000", "Active"], ["Design", "Riyas", "16", "$420,000", "Active"], ["Marketing", "Umar", "23", "$680,000", "Active"], ["Human Resources", "Yahya", "12", "$320,000", "Active"]] },
   Tasks: { columns: ["Task", "Team", "Due date", "Priority", "Status"], rows: [["Q4 brand guidelines", "Design team", "Oct 28, 2024", "High", "In progress"], ["Mobile app redesign", "Product team", "Nov 04, 2024", "Medium", "In progress"], ["October payroll review", "Finance team", "Oct 24, 2024", "High", "Completed"], ["Website accessibility audit", "Engineering", "Nov 08, 2024", "Low", "In progress"]] },
   Projects: { columns: ["Project", "Owner", "Members", "Deadline", "Progress"], rows: [["Website redesign", "Riyas", "8 members", "Nov 15, 2024", "72%"], ["Mobile app v2", "Mansoor", "12 members", "Dec 04, 2024", "48%"], ["Q4 growth campaign", "Umar", "6 members", "Nov 01, 2024", "85%"]] },
-  Documents: { columns: ["Document", "Category", "Last updated", "Owner", "Access"], rows: [["Employee handbook.pdf", "Company", "Oct 18, 2024", "Kamar", "Everyone"], ["Brand guidelines v3.fig", "Design", "Oct 17, 2024", "Riyas", "Department"], ["Q4 budget forecast.xlsx", "Finance", "Oct 16, 2024", "Kamar", "Restricted"]] },
+  Documents: { columns: ["Document", "Category", "Last updated", "Owner", "Access"], rows: [["Employee handbook.pdf", "Company", "Oct 18, 2024", "CleversAdmin", "Everyone"], ["Brand guidelines v3.fig", "Design", "Oct 17, 2024", "Riyas", "Department"], ["Q4 budget forecast.xlsx", "Finance", "Oct 16, 2024", "CleversAdmin", "Restricted"]] },
   Inventory: { columns: ["Item", "Category", "Warehouse", "In stock", "Status"], rows: [["MacBook Pro 14-inch", "Electronics", "Main office", "12", "In stock"], ["Wireless keyboard", "Accessories", "Main office", "04", "Low stock"], ["USB-C docking station", "Accessories", "Warehouse A", "28", "In stock"]] },
   Finance: { columns: ["Expense", "Category", "Requested by", "Date", "Amount"], rows: [["Design software licenses", "Software", "Riyas", "Oct 22, 2024", "$2,480"], ["Team offsite travel", "Travel", "Mansoor", "Oct 21, 2024", "$1,250"], ["Office supplies", "Operations", "Umar", "Oct 20, 2024", "$384"]] },
   Announcements: { columns: ["Announcement", "Audience", "Published", "Priority", "Status"], rows: [["Q4 all-hands meeting", "Everyone", "Oct 22, 2024", "Important", "Published"], ["Open enrollment starts soon", "Everyone", "Oct 18, 2024", "Normal", "Published"], ["Design team showcase", "Design", "Oct 16, 2024", "Normal", "Published"]] },
-  Reports: { columns: ["Report", "Category", "Last generated", "Owner"], rows: [["Headcount overview", "People", "Oct 23, 2024", "Kamar"], ["Attendance summary", "People", "Oct 22, 2024", "Kamar"], ["Department expenses", "Finance", "Oct 20, 2024", "Kamar"]] },
+  Reports: { columns: ["Report", "Category", "Last generated", "Owner"], rows: [["Headcount overview", "People", "Oct 23, 2024", "CleversAdmin"], ["Attendance summary", "People", "Oct 22, 2024", "CleversAdmin"], ["Department expenses", "Finance", "Oct 20, 2024", "CleversAdmin"]] },
 };
 
 export const employeeModuleDatasets: Record<string, Dataset> = {
