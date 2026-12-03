@@ -1,7 +1,6 @@
-import type { CrewAssignment, Employee, ExpenseClaim, Material, PayrollEntry, PayrollRecords, Project, StoredFile } from "./types";
+import type { Employee, ExpenseClaim, Material, PayrollEntry, PayrollRecords, StoredFile } from "./types";
 import { company } from "./data";
 import { breakdown } from "./payroll";
-import { timesheetRows } from "./site";
 import { localDateKey } from "./utils";
 
 /* ---------- months ---------- */
@@ -38,19 +37,17 @@ export function claimStatus(claim: ExpenseClaim, records: PayrollRecords) {
   return claim.status;
 }
 
-export type PayrollLine = { employee: Employee; gross: number; deductions: number; overtime: number; claims: number; net: number; entry: PayrollEntry; timesheetApproved: boolean; siteHours: boolean };
+export type PayrollLine = { employee: Employee; gross: number; deductions: number; claims: number; net: number; entry: PayrollEntry };
 
-/** One line per employee for a month: package, GOSI, overtime from approved timesheets, approved expense claims, net pay and status. */
-export function payrollLines(employees: Employee[], projects: Project[], crew: CrewAssignment[], claims: ExpenseClaim[], records: PayrollRecords, approvals: Record<string, string>, month: string): PayrollLine[] {
-  const { start, end } = monthRange(month);
-  const sheet = timesheetRows(employees, projects, crew, start, end);
+/**
+ * One line per employee for a month: package, GOSI, approved expense claims, net pay and status.
+ * Overtime is left out of pay for now (R, 2026-12-03): there is no overtime approval step yet.
+ */
+export function payrollLines(employees: Employee[], claims: ExpenseClaim[], records: PayrollRecords, month: string): PayrollLine[] {
   return employees.filter((e) => e.status !== "Inactive").map((employee) => {
     const b = breakdown(employee.salary);
-    const lines = sheet.filter((r) => r.employee.id === employee.id);
-    const timesheetApproved = !!approvals[timesheetKey(month, employee.id)];
-    const overtime = timesheetApproved ? Math.round(lines.reduce((sum, r) => sum + r.overtimePay, 0) * 100) / 100 : 0;
     const claimTotal = claims.filter((c) => c.employeeId === employee.id && c.status === "Approved" && c.payMonth === month).reduce((sum, c) => sum + c.amount, 0);
-    return { employee, gross: b.gross, deductions: b.totalDeductions, overtime, claims: claimTotal, net: Math.round((b.gross - b.totalDeductions + overtime + claimTotal) * 100) / 100, entry: payrollEntry(records, month, employee.id), timesheetApproved, siteHours: lines.length > 0 };
+    return { employee, gross: b.gross, deductions: b.totalDeductions, claims: claimTotal, net: Math.round((b.gross - b.totalDeductions + claimTotal) * 100) / 100, entry: payrollEntry(records, month, employee.id) };
   });
 }
 

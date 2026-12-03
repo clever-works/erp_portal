@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Megaphone, Plus } from "lucide-react";
-import { avatarTints, demoUsers, employeeNavLabels, legacyLogins, legacyPeople, nav, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
+import { adminHiddenPages, avatarTints, demoUsers, employeeNavLabels, legacyLogins, legacyPeople, nav, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
 import type { Announcement, CrewAssignment, Department, DemoUser, Employee, EmployeeAttendance, ExpenseClaim, FieldMark, Material, PayrollRecords, Incident, InboxNotice, Leave, NewEmployee, PersonalLeave, ProfileTarget, Project, SkillCategory, Tool, WfhRequest, WorkerDocument } from "@/lib/types";
-import SiteAttendancePanel from "@/components/site/SiteAttendancePanel";
-import TimesheetsPanel from "@/components/site/TimesheetsPanel";
 import SkillsTradesPanel from "@/components/site/SkillsTradesPanel";
 import ToolsPanel from "@/components/site/ToolsPanel";
 import SafetyPanel from "@/components/site/SafetyPanel";
@@ -13,7 +11,7 @@ import SiteReportsPanel from "@/components/site/SiteReportsPanel";
 import InventoryPanel from "@/components/inventory/InventoryPanel";
 import FinancePanel from "@/components/finance/FinancePanel";
 import PayrollPanel from "@/components/finance/PayrollPanel";
-import { monthLabel, payMonthFor, seedClaims, seedMaterials, timesheetKey } from "@/lib/finance";
+import { monthLabel, payMonthFor, seedClaims, seedMaterials } from "@/lib/finance";
 import { documentAlertCount } from "@/lib/documents";
 import ProjectsPanel from "@/components/projects/ProjectsPanel";
 import AddProjectModal, { type NewProject } from "@/components/projects/AddProjectModal";
@@ -23,6 +21,7 @@ import DocumentModal, { type DocumentTarget } from "@/components/documents/Docum
 import { formatRange, remoteOverrides } from "@/lib/wfh";
 import { setFieldMarks, setRemoteDays } from "@/lib/attendance";
 import FieldPortal from "@/components/field/FieldPortal";
+import { pushPage, replacePage, setPageHandler, useBackLayer } from "@/lib/backStack";
 import type { ClaimDraft, LeaveDraft, ReportDraft } from "@/components/field/WorkerViews";
 import { upsertMarks } from "@/components/field/fieldLib";
 import WfhRequestsPanel from "@/components/wfh/WfhRequestsPanel";
@@ -55,7 +54,7 @@ import SettingsPanel from "@/components/settings/SettingsPanel";
 import ResetDataModal from "@/components/settings/ResetDataModal";
 import ModulePanel from "@/components/modules/ModulePanel";
 
-type SavedState = { employees?: Employee[]; leaves?: Leave[]; dark?: boolean; checkedIn?: boolean; employeeCheckedIn?: boolean; employeeAttendance?: EmployeeAttendance | null; employeeLeave?: PersonalLeave[]; notices?: InboxNotice[]; departments?: Department[]; announcements?: Announcement[]; wfhRequests?: WfhRequest[]; projects?: Project[]; crew?: CrewAssignment[]; tools?: Tool[]; incidents?: Incident[]; timesheetApprovals?: Record<string, string>; workModeV2?: boolean; sampleV5?: boolean; backupV1?: boolean; fieldMarks?: FieldMark[]; skillCatalog?: SkillCategory[]; claims?: ExpenseClaim[]; materials?: Material[]; payroll?: PayrollRecords };
+type SavedState = { employees?: Employee[]; leaves?: Leave[]; dark?: boolean; checkedIn?: boolean; employeeCheckedIn?: boolean; employeeAttendance?: EmployeeAttendance | null; employeeLeave?: PersonalLeave[]; notices?: InboxNotice[]; departments?: Department[]; announcements?: Announcement[]; wfhRequests?: WfhRequest[]; projects?: Project[]; crew?: CrewAssignment[]; tools?: Tool[]; incidents?: Incident[]; timesheetApprovals?: Record<string, string>; workModeV2?: boolean; sampleV5?: boolean; backupV1?: boolean; quoteV1?: boolean; typesV1?: boolean; fieldMarks?: FieldMark[]; skillCatalog?: SkillCategory[]; claims?: ExpenseClaim[]; materials?: Material[]; payroll?: PayrollRecords };
 
 /**
  * App shell: holds the portal state (saved to localStorage), handles sign-in,
@@ -152,7 +151,11 @@ export default function ERPPortal() {
           setDepartments([...kept, ...seedDepartments.filter((seed) => !kept.some((dept) => dept.name === seed.name))]);
         }
         // Backup supervisors arrived with the site portals: copy them onto saved demo projects once.
-        if (state.projects) setProjects(state.backupV1 ? state.projects : state.projects.map((p) => ({ ...p, backupSupervisorId: p.backupSupervisorId ?? seedProjects.find((seed) => seed.id === p.id)?.backupSupervisorId })));
+        if (state.projects) setProjects((state.backupV1 ? state.projects : state.projects.map((p) => ({ ...p, backupSupervisorId: p.backupSupervisorId ?? seedProjects.find((seed) => seed.id === p.id)?.backupSupervisorId })))
+          // Quotes were added later: sample projects get their sample quote once (quoteV1).
+          .map((p) => { const seed = seedProjects.find((s) => s.id === p.id); return !state.quoteV1 && seed ? { ...p, quote: seed.quote } : p; })
+          // Projects are no longer lift-only (R): sample projects get their new type of work once (typesV1).
+          .map((p) => { const seed = seedProjects.find((s) => s.id === p.id); return !state.typesV1 && seed ? { ...p, type: seed.type, notes: seed.notes } : p; }));
         if (state.fieldMarks) setFieldMarksState(state.fieldMarks);
         if (state.skillCatalog) setSkillCatalog(state.skillCatalog);
         if (state.crew) setCrew(state.crew);
@@ -171,16 +174,20 @@ export default function ERPPortal() {
       }
       const savedEmail = localStorage.getItem("nexus-auth");
       const signedInEmail = savedEmail ? legacyLogins[savedEmail] ?? savedEmail : null;
-      if (signedInEmail) { setAuthUser(demoUsers.find((user) => user.email === signedInEmail) ?? null); localStorage.setItem("nexus-auth", signedInEmail); }
+      if (signedInEmail) { setAuthUser(demoUsers.find((user) => user.email === signedInEmail) ?? null); localStorage.setItem("nexus-auth", signedInEmail); replacePage("Dashboard"); }
     } catch { /* use demo defaults */ } finally { setHydrated(true); }
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     // Uploaded certificate files live here too; if the browser's storage is full, keep working and say so.
-    try { localStorage.setItem("nexus-erp", JSON.stringify({ employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, projects, crew, tools, incidents, timesheetApprovals, workModeV2: true, sampleV5: true, backupV1: true, fieldMarks, skillCatalog, claims, materials, payroll })); }
+    try { localStorage.setItem("nexus-erp", JSON.stringify({ employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, projects, crew, tools, incidents, timesheetApprovals, workModeV2: true, sampleV5: true, backupV1: true, quoteV1: true, typesV1: true, fieldMarks, skillCatalog, claims, materials, payroll })); }
     catch { setToast("Browser storage is full: remove a large certificate file so changes can be saved"); }
   }, [employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, projects, crew, tools, incidents, timesheetApprovals, fieldMarks, skillCatalog, claims, materials, payroll, hydrated]);
+
+  // Phone back swipe: go to the previous page instead of leaving the site; the open mobile menu closes first.
+  useEffect(() => { setPageHandler((previous) => { setPage(previous); setMenu(false); }); return () => setPageHandler(null); }, []);
+  useBackLayer(menu, () => setMenu(false));
 
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 2600); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => { if (!addingEmployee && !addingDepartment && !addingProject && !documentTarget && !addingTool && !addingMaterial && !loggingIncident && !composing && !profileView && returnFocusRef.current) { returnFocusRef.current.focus(); returnFocusRef.current = null; } }, [addingEmployee, addingDepartment, addingProject, documentTarget, addingTool, addingMaterial, loggingIncident, composing, profileView]);
@@ -203,7 +210,7 @@ export default function ERPPortal() {
     event.preventDefault();
     const account = demoUsers.find((user) => user.email.toLowerCase() === loginEmail.trim().toLowerCase() && user.password === loginPassword);
     if (!account) { setLoginError("Email or password is incorrect."); return; }
-    setAuthUser(account); setPage("Dashboard"); setLoginError(""); setLoginPassword("");
+    setAuthUser(account); setPage("Dashboard"); setLoginError(""); setLoginPassword(""); replacePage("Dashboard");
     localStorage.setItem("nexus-auth", account.email);
   };
   const signOut = () => { localStorage.removeItem("nexus-auth"); setAuthUser(null); setProfileView(null); setPage("Dashboard"); setLoginPassword(""); };
@@ -211,7 +218,8 @@ export default function ERPPortal() {
   const saveTheme = (nextDark: boolean) => { try { localStorage.setItem("nexus-theme", nextDark ? "dark" : "light"); } catch { /* theme still changes for this session */ } setDark(nextDark); };
 
   const switchPage = (value: string) => {
-    if (employeeMode ? !employeeNavLabels.includes(value) : nav.find((item) => item.label === value)?.employeeOnly) return;
+    if (employeeMode ? !employeeNavLabels.includes(value) : nav.find((item) => item.label === value)?.employeeOnly || adminHiddenPages.includes(value)) return;
+    if (value !== page) pushPage(value);
     setPage(value); setMenu(false);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(".content h1")?.focus());
   };
@@ -386,7 +394,7 @@ export default function ERPPortal() {
   const title = page === "Leave management" ? "Leave Management" : page === "My salary" ? "My Salary" : page === "My skills" ? "My Skills" : page;
   const myRecord = employees.find((person) => person.id === authUser.employeeId) ?? withEmployeeDefaults({ id: authUser.employeeId, name: authUser.name });
   // Work from home is only for office staff.
-  const allowed = (item: { label: string; employeeOnly?: boolean }) => employeeMode ? employeeNavLabels.includes(item.label) && (item.label !== "Work from home" || myRecord.workMode === "Office") : !item.employeeOnly;
+  const allowed = (item: { label: string; employeeOnly?: boolean }) => employeeMode ? employeeNavLabels.includes(item.label) && (item.label !== "Work from home" || myRecord.workMode === "Office") : !item.employeeOnly && !adminHiddenPages.includes(item.label);
   const officeWfh = wfhRequests.filter((r) => employees.find((e) => e.id === r.employeeId)?.workMode !== "Site");
   const navItems = nav.filter(allowed);
   const visibleGroups = navGroups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length);
@@ -411,7 +419,7 @@ export default function ERPPortal() {
       case "Leave management": return employeeMode
         ? <EmployeeLeavePanel leaves={employeeLeave} onSubmit={submitLeave} />
         : <LeaveRequestsPanel leaves={leaves} onUpdate={updateLeave} />;
-      case "Attendance": return <TeamAttendancePanel employees={employees.filter((e) => e.status !== "Inactive")} />;
+      case "Attendance": return <TeamAttendancePanel employees={employees.filter((e) => e.status !== "Inactive")} projects={projects} crew={crew} notify={notify} />;
       case "My salary": return <SalaryPanel employee={myRecord} notify={notify} />;
       case "My skills": return <MySkillsPanel employee={myRecord} notify={notify}
         onChange={(skills, certificates) => setEmployees(employees.map((e) => (e.id === myRecord.id ? { ...e, skills, certificates } : e)))} />;
@@ -420,18 +428,11 @@ export default function ERPPortal() {
         ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <ProjectsPanel projects={projects} crew={activeCrew} employees={employees} onUpdate={updateProject} onAssign={assignWorker} notify={notify} />;
       case "Crew assignment": return <CrewPanel employees={employees} projects={projects} crew={activeCrew} onAssign={assignWorker} onOpenProject={() => switchPage("Projects")} notify={notify} />;
-      case "Site attendance": return <SiteAttendancePanel employees={employees} projects={projects} crew={crew} notify={notify} />;
-      case "Timesheets": return <TimesheetsPanel employees={employees} projects={projects} crew={crew} approvals={timesheetApprovals} notify={notify}
-        onApprove={(month, employeeId, approved) => {
-          const key = timesheetKey(month, employeeId); const name = employees.find((e) => e.id === employeeId)?.name;
-          const next = { ...timesheetApprovals }; if (approved) next[key] = new Date().toISOString(); else delete next[key];
-          setTimesheetApprovals(next); notify(approved ? `${name}'s timesheet approved for payroll` : `${name}'s timesheet reopened`);
-        }} />;
       case "Inventory": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <InventoryPanel materials={materials} projects={projects} by={authUser.name} adding={addingMaterial} onCloseAdd={() => setAddingMaterial(false)} onChange={setMaterials} notify={notify} />;
       case "Finance": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
-        : <FinancePanel employees={employees} projects={projects} crew={crew} claims={claims} materials={materials} records={payroll} approvals={timesheetApprovals} onDecide={decideClaim} onOpenPayroll={() => switchPage("Payroll")} notify={notify} />;
-      case "Payroll": return <PayrollPanel employees={employees} projects={projects} crew={crew} claims={claims} records={payroll} approvals={timesheetApprovals} notify={notify}
+        : <FinancePanel employees={employees} projects={projects} crew={crew} claims={claims} materials={materials} records={payroll} onDecide={decideClaim} onOpenPayroll={() => switchPage("Payroll")} notify={notify} />;
+      case "Payroll": return <PayrollPanel employees={employees} claims={claims} records={payroll} notify={notify}
         onSet={(month, ids, entry) => setPayroll((all) => ({ ...all, [month]: { ...all[month], ...Object.fromEntries(ids.map((id) => [id, entry])) } }))} />;
       case "Skills": return <SkillsTradesPanel employees={employees} projects={projects} crew={activeCrew} catalog={skillCatalog} notify={notify}
         onAddSkill={(category, name) => { setSkillCatalog(skillCatalog.map((c) => (c.name === category ? { ...c, skills: [...c.skills, name] } : c))); notify(`${name} added to ${category}`); }}

@@ -91,7 +91,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
               <td><Badge value={r.status} /></td>
               <td className="nowrap">{formatClock(r.checkIn)}</td>
               <td className="nowrap">{r.live ? <span className="live-tag">On site now</span> : formatClock(r.checkOut)}</td>
-              <td className="nowrap">{r.live ? `${hoursLabel(r.minutes)} so far` : r.minutes ? hoursLabel(r.minutes) : "—"}</td>
+              <td className="nowrap">{r.live || r.minutes ? hoursLabel(r.minutes) : "—"}</td>
               <td className={r.status === "Late" ? "warning-cell" : "muted-cell"}>{r.status === "Late" ? `${lateBy(r)} min` : "—"}</td>
             </tr>;
           })}</tbody>

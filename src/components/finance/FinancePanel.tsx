@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Building2, Check, CircleDollarSign, Download, FileImage, HandCoins, Receipt, X } from "lucide-react";
 import type { CrewAssignment, Employee, ExpenseClaim, Material, PayrollRecords, Project } from "@/lib/types";
 import { claimStatus, materialCostBySite, monthLabel, monthRange, paydayOf, payrollLines, payrollMonths } from "@/lib/finance";
 import { formatDate } from "@/lib/documents";
 import { formatSAR } from "@/lib/payroll";
 import { timesheetRows } from "@/lib/site";
-import { downloadCsv } from "@/lib/utils";
+import { downloadCsv, localDateKey } from "@/lib/utils";
+import ProgressBar from "@/components/ui/ProgressBar";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
@@ -18,15 +19,17 @@ import Modal, { ModalActions } from "@/components/ui/Modal";
 
 type Props = {
   employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; claims: ExpenseClaim[]; materials: Material[];
-  records: PayrollRecords; approvals: Record<string, string>;
+  records: PayrollRecords;
   onDecide: (id: number, status: "Approved" | "Rejected", note?: string) => void; onOpenPayroll: () => void; notify: (message: string) => void;
 };
 type Tab = "claims" | "salaries" | "projects";
 
+/** Plain amount for tables whose heading already says SAR. */
+const num = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sar = (n: number) => formatSAR(Math.round(n * 100) / 100).replace(/\.00$/, "");
 
 /** Admin Finance: expense claims to approve, salary payments by month, and what each project cost. */
-export default function FinancePanel({ employees, projects, crew, claims, materials, records, approvals, onDecide, onOpenPayroll, notify }: Props) {
+export default function FinancePanel({ employees, projects, crew, claims, materials, records, onDecide, onOpenPayroll, notify }: Props) {
   const [tab, setTab] = useState<Tab>("claims");
   const months = payrollMonths();
   const [month, setMonth] = useState(months[0]);
@@ -38,7 +41,7 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
   const person = (id: string) => employees.find((e) => e.id === id);
   const site = (id?: string) => projects.find((p) => p.id === id)?.name ?? "—";
   const pending = claims.filter((c) => c.status === "Pending");
-  const salaries = months.map((m) => { const lines = payrollLines(employees, projects, crew, claims, records, approvals, m); return { month: m, lines, net: lines.reduce((s, l) => s + l.net, 0), paid: lines.filter((l) => l.entry.status === "Paid"), approved: lines.filter((l) => l.entry.status === "Approved").length }; });
+  const salaries = months.map((m) => { const lines = payrollLines(employees, claims, records, m); return { month: m, lines, net: lines.reduce((s, l) => s + l.net, 0), paid: lines.filter((l) => l.entry.status === "Paid"), approved: lines.filter((l) => l.entry.status === "Approved").length }; });
   const current = salaries[0];
 
   // Project costs for the chosen month: labour from timesheets, approved site claims, materials sent to the site.
@@ -53,6 +56,22 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
   }).filter((c) => c.total > 0 || c.project.status === "Active");
   const costTotal = costs.reduce((s, c) => s + c.total, 0);
 
+  // Whole job: everything spent since each project started, against what the client was quoted.
+  const allLabour = useMemo(() => {
+    const first = projects.reduce((min, p) => (p.start < min ? p.start : min), localDateKey(new Date()));
+    const [y, m, d] = first.split("-").map(Number);
+    return timesheetRows(employees, projects, crew, new Date(y, m - 1, d), new Date());
+  }, [employees, projects, crew]);
+  const allMaterials = materialCostBySite(materials, ""); // "" matches every month
+  const budgets = projects.filter((p) => p.status !== "Planned" || p.quote).map((p) => {
+    const labour = allLabour.filter((r) => r.projectId === p.id).reduce((s, r) => s + r.labourCost, 0);
+    const claimTotal = claims.filter((c) => c.projectId === p.id && c.status === "Approved").reduce((s, c) => s + c.amount, 0);
+    const spent = labour + claimTotal + (allMaterials.get(p.id) ?? 0);
+    const quote = p.quote ?? 0;
+    // Remaining = quote − everything spent so far; zero or more is a profit, below zero a loss.
+    return { project: p, quote, spent, remaining: quote - spent, used: quote ? Math.round((spent / quote) * 100) : 0 };
+  });
+
   const claimRows = claims.filter((c) => (claimFilter === "All" || claimStatus(c, records) === claimFilter)
     && `${person(c.employeeId)?.name ?? ""} ${c.category} ${c.description} ${site(c.projectId)}`.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => Number(b.status === "Pending") - Number(a.status === "Pending") || b.date.localeCompare(a.date));
@@ -66,6 +85,11 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
     downloadCsv("salary-payments.csv", ["Month", "Payday", "People", "Net pay (SAR)", "Paid", "Approved", "Pending"],
       salaries.map((s) => [monthLabel(s.month), paydayOf(s.month), String(s.lines.length), s.net.toFixed(2), String(s.paid.length), String(s.approved), String(s.lines.length - s.paid.length - s.approved)]));
     notify("Salary payments exported");
+  };
+  const exportBudgets = () => {
+    downloadCsv("project-profit.csv", ["Project", "Client", "Status", "Quoted (SAR)", "Spent (SAR)", "Remaining (SAR)", "Used %", "Profit / Loss"],
+      budgets.map((b) => [b.project.name, b.project.client, b.project.status, b.quote ? b.quote.toFixed(2) : "", b.spent.toFixed(2), b.quote ? b.remaining.toFixed(2) : "", b.quote ? String(b.used) : "", !b.quote ? "No quote" : b.remaining >= 0 ? "Profit" : "Loss"]));
+    notify("Project profit exported");
   };
   const exportCosts = () => {
     downloadCsv(`project-costs-${month}.csv`, ["Project", "Client", "Status", "Labour (SAR)", "Expense claims (SAR)", "Materials (SAR)", "Total (SAR)"],
@@ -136,24 +160,45 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
     </Card>}
 
     {tab === "projects" && <Card flush>
+      <PanelHeader padded title="Quote vs spent" subtitle="Each whole job so far: what the client was quoted, what has been spent (labour, claims and materials) and what is left. Remaining below zero is a loss."
+        action={<button className="outline small-btn" onClick={exportBudgets}><Download size={14} aria-hidden="true" /> CSV</button>} />
+      <div className="tablewrap" role="region" aria-label="Quote vs spent" tabIndex={0}>
+        <table className="table" aria-label="Quote vs spent">
+          <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col" className="num-col">Quoted (SAR)</th><th scope="col" className="num-col">Spent (SAR)</th><th scope="col">Used</th><th scope="col" className="num-col">Remaining (SAR)</th><th scope="col">Profit / Loss</th></tr></thead>
+          <tbody>{budgets.map((b) => <tr key={b.project.id}>
+            <td><strong className="strong-cell">{b.project.name}</strong><span className="person-sub">{b.project.client}</span></td>
+            <td><Badge value={b.project.status} /></td>
+            <td className="num-col nowrap">{b.quote ? num(b.quote) : <span className="muted-cell">No quote</span>}</td>
+            <td className="num-col nowrap">{num(b.spent)}</td>
+            <td className="used-cell">{b.quote ? <><ProgressBar value={Math.min(100, b.used)} /><span className={b.used > 100 ? "warning-cell" : "muted-cell"}>{b.used}%</span></> : <span className="muted-cell">—</span>}</td>
+            <td className={`num-col nowrap${b.quote && b.remaining < 0 ? " pl-cell loss" : ""}`}>{b.quote ? num(b.remaining) : "—"}</td>
+            <td>{!b.quote ? <span className="muted-cell">Add a quote</span> : <span className={`pl-cell ${b.remaining >= 0 ? "profit" : "loss"}`}>{b.remaining >= 0 ? "Profit" : "Loss"}</span>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {budgets.length === 0 && <div className="emptystate">No projects yet.</div>}
+    </Card>}
+
+    {tab === "projects" && <div className="section-gap" />}
+    {tab === "projects" && <Card flush>
       <PanelHeader padded title={`Project costs · ${monthLabel(month)}`} subtitle="Labour (days worked plus overtime), approved expense claims and materials sent to each site."
         action={<div className="row-actions"><select className="filterselect" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select><button className="outline small-btn" onClick={exportCosts}><Download size={14} aria-hidden="true" /> CSV</button></div>} />
       <div className="tablewrap" role="region" aria-label="Project costs" tabIndex={0}>
         <table className="table" aria-label="Project costs">
-          <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col" className="num-col">Labour</th><th scope="col" className="num-col">Claims</th><th scope="col" className="num-col">Materials</th><th scope="col" className="num-col">Total</th></tr></thead>
+          <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col" className="num-col">Labour (SAR)</th><th scope="col" className="num-col">Claims (SAR)</th><th scope="col" className="num-col">Materials (SAR)</th><th scope="col" className="num-col">Total (SAR)</th></tr></thead>
           <tbody>{costs.map((c) => <tr key={c.project.id}>
             <td><strong className="strong-cell">{c.project.name}</strong><span className="person-sub">{c.project.client}</span></td>
             <td><Badge value={c.project.status} /></td>
-            <td className="num-col nowrap">{sar(c.labour)}</td>
-            <td className="num-col nowrap">{sar(c.claims)}</td>
-            <td className="num-col nowrap">{sar(c.materials)}</td>
-            <td className="num-col nowrap"><span className="num-cell">{sar(c.total)}</span></td>
+            <td className="num-col nowrap">{num(c.labour)}</td>
+            <td className="num-col nowrap">{num(c.claims)}</td>
+            <td className="num-col nowrap">{num(c.materials)}</td>
+            <td className="num-col nowrap"><span className="num-cell">{num(c.total)}</span></td>
           </tr>)}</tbody>
           {costs.length > 0 && <tfoot><tr><td colSpan={2}><strong>Total</strong></td>
-            <td className="num-col nowrap"><strong>{sar(costs.reduce((s, c) => s + c.labour, 0))}</strong></td>
-            <td className="num-col nowrap"><strong>{sar(costs.reduce((s, c) => s + c.claims, 0))}</strong></td>
-            <td className="num-col nowrap"><strong>{sar(costs.reduce((s, c) => s + c.materials, 0))}</strong></td>
-            <td className="num-col nowrap"><strong>{sar(costTotal)}</strong></td></tr></tfoot>}
+            <td className="num-col nowrap"><strong>{num(costs.reduce((s, c) => s + c.labour, 0))}</strong></td>
+            <td className="num-col nowrap"><strong>{num(costs.reduce((s, c) => s + c.claims, 0))}</strong></td>
+            <td className="num-col nowrap"><strong>{num(costs.reduce((s, c) => s + c.materials, 0))}</strong></td>
+            <td className="num-col nowrap"><strong>{num(costTotal)}</strong></td></tr></tfoot>}
         </table>
       </div>
       {costs.length === 0 && <div className="emptystate">No project costs in {monthLabel(month)}.</div>}

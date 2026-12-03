@@ -11,6 +11,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import { levelRank } from "@/components/skills/SkillsView";
 import EmployeeTable from "./EmployeeTable";
 import DependentsPanel from "./DependentsPanel";
+import { useBackLayer } from "@/lib/backStack";
 
 /**
  * Employees page body: search (also matches skills), employment status (Active / On leave / Inactive),
@@ -19,6 +20,7 @@ import DependentsPanel from "./DependentsPanel";
  */
 export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void }) {
   const [showDependents, setShowDependents] = useState(false);
+  useBackLayer(showDependents, () => setShowDependents(false));
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
   const [mode, setMode] = useState("All work modes");

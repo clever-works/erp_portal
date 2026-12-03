@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BadgeCheck, CircleDollarSign, Clock3, Download, HandCoins, Users } from "lucide-react";
-import type { CrewAssignment, Employee, ExpenseClaim, PayrollEntry, PayrollRecords, Project } from "@/lib/types";
+import type { Employee, ExpenseClaim, PayrollEntry, PayrollRecords } from "@/lib/types";
 import { monthLabel, paydayOf, payrollLines, payrollMonths } from "@/lib/finance";
 import { formatDate } from "@/lib/documents";
 import { formatSAR } from "@/lib/payroll";
@@ -16,33 +16,33 @@ import { MiniAvatar } from "@/components/ui/Avatar";
 import TableActionMenu from "@/components/ui/TableActionMenu";
 
 type Props = {
-  employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; claims: ExpenseClaim[]; records: PayrollRecords; approvals: Record<string, string>;
-  onSet: (month: string, employeeIds: string[], entry: PayrollEntry) => void; notify: (message: string) => void;
+  employees: Employee[]; claims: ExpenseClaim[]; records: PayrollRecords;
+  onSet: (month: string, employeeIds: string[], entry: PayrollEntry) => void;
+  notify: (message: string) => void;
 };
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Admin page: every person's salary for a month, approved one by one and then marked paid. */
-export default function PayrollPanel({ employees, projects, crew, claims, records, approvals, onSet, notify }: Props) {
+export default function PayrollPanel({ employees, claims, records, onSet, notify }: Props) {
   const months = payrollMonths();
   const [month, setMonth] = useState(months[0]);
   const [status, setStatus] = useState("All");
   const [query, setQuery] = useState("");
-  const all = payrollLines(employees, projects, crew, claims, records, approvals, month);
+  const all = payrollLines(employees, claims, records, month);
   const rows = all.filter((l) => (status === "All" || l.entry.status === status) && `${l.employee.id} ${l.employee.name} ${l.employee.role} ${l.employee.department}`.toLowerCase().includes(query.toLowerCase()));
   const count = (s: PayrollEntry["status"]) => all.filter((l) => l.entry.status === s).length;
   const total = all.reduce((sum, l) => sum + l.net, 0);
   const today = localDateKey(new Date());
   const name = monthLabel(month);
-
   const approve = (ids: string[]) => onSet(month, ids, { status: "Approved", approvedOn: today });
   const pay = (ids: string[]) => onSet(month, ids, { status: "Paid", approvedOn: today, paidOn: today });
   const reset = (ids: string[]) => onSet(month, ids, { status: "Pending" });
   const approvedIds = all.filter((l) => l.entry.status === "Approved").map((l) => l.employee.id);
 
   const exportCsv = () => {
-    downloadCsv(`payroll-${month}.csv`, ["Month", "Employee ID", "Employee Name", "Position", "Division", "Gross Salary (SAR)", "GOSI (SAR)", "Overtime (SAR)", "Expense claims (SAR)", "Net pay (SAR)", "Status", "Approved on", "Paid on", "Bank", "IBAN"],
-      rows.map((l) => [month, l.employee.id, l.employee.name, l.employee.role, l.employee.department, money(l.gross), money(l.deductions), money(l.overtime), money(l.claims), money(l.net), l.entry.status, l.entry.approvedOn ?? "", l.entry.paidOn ?? "", l.employee.details?.bankName ?? "", l.employee.details?.iban ?? ""]));
+    downloadCsv(`payroll-${month}.csv`, ["Month", "Employee ID", "Employee Name", "Position", "Division", "Gross Salary (SAR)", "GOSI (SAR)", "Expense claims (SAR)", "Net pay (SAR)", "Status", "Approved on", "Paid on", "Bank", "IBAN"],
+      rows.map((l) => [month, l.employee.id, l.employee.name, l.employee.role, l.employee.department, money(l.gross), money(l.deductions), money(l.claims), money(l.net), l.entry.status, l.entry.approvedOn ?? "", l.entry.paidOn ?? "", l.employee.details?.bankName ?? "", l.employee.details?.iban ?? ""]));
     notify(`Payroll for ${name} exported`);
   };
 
@@ -64,16 +64,15 @@ export default function PayrollPanel({ employees, projects, crew, claims, record
     </div>
 
     <Card flush>
-      <PanelHeader padded title={`Payroll · ${name}`} subtitle="Approve each person once their pay is right, then mark it paid when the bank transfer goes out. Overtime counts once the timesheet is approved." />
+      <PanelHeader padded title={`Payroll · ${name}`} subtitle="Approve each person once their pay is right, then mark it paid when the bank transfer goes out." />
       <div className="tablewrap" role="region" aria-label="Payroll" tabIndex={0}>
         <table className="table" aria-label={`Payroll for ${name}`}>
-          <thead><tr><th scope="col">Employee</th><th scope="col">Work mode</th><th scope="col" className="num-col">Gross</th><th scope="col" className="num-col">GOSI</th><th scope="col" className="num-col">Overtime</th><th scope="col" className="num-col">Claims</th><th scope="col" className="num-col">Net pay</th><th scope="col">Status</th><th scope="col">Paid on</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Employee</th><th scope="col">Work mode</th><th scope="col" className="num-col">Gross</th><th scope="col" className="num-col">GOSI</th><th scope="col" className="num-col">Claims</th><th scope="col" className="num-col">Net pay</th><th scope="col">Status</th><th scope="col">Paid on</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((l) => <tr key={l.employee.id}>
             <td><div className="person"><MiniAvatar initials={l.employee.initials} color={l.employee.color} /><div><strong className="strong-cell">{l.employee.name}</strong><span className="person-sub">{l.employee.id} · {l.employee.role}</span></div></div></td>
             <td><Badge value={l.employee.workMode} /></td>
             <td className="num-col nowrap">{money(l.gross)}</td>
             <td className="num-col nowrap muted-cell">−{money(l.deductions)}</td>
-            <td className="num-col nowrap">{l.siteHours && !l.timesheetApproved ? <span className="muted-cell" title="Approve this person's timesheet to add overtime">Timesheet not approved</span> : l.overtime ? money(l.overtime) : <span className="muted-cell">—</span>}</td>
             <td className="num-col nowrap">{l.claims ? money(l.claims) : <span className="muted-cell">—</span>}</td>
             <td className="num-col nowrap"><span className="num-cell">{money(l.net)}</span></td>
             <td><Badge value={l.entry.status} /></td>
@@ -91,7 +90,6 @@ export default function PayrollPanel({ employees, projects, crew, claims, record
             <td colSpan={2}><strong>Total</strong></td>
             <td className="num-col nowrap"><strong>{money(rows.reduce((s, l) => s + l.gross, 0))}</strong></td>
             <td className="num-col nowrap">−{money(rows.reduce((s, l) => s + l.deductions, 0))}</td>
-            <td className="num-col nowrap">{money(rows.reduce((s, l) => s + l.overtime, 0))}</td>
             <td className="num-col nowrap">{money(rows.reduce((s, l) => s + l.claims, 0))}</td>
             <td className="num-col nowrap"><strong>{money(rows.reduce((s, l) => s + l.net, 0))}</strong></td>
             <td colSpan={3} />

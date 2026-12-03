@@ -11,10 +11,10 @@ const saudiCities = ["Riyadh", "Jeddah", "Makkah", "Madinah", "Dammam", "Al Khob
 
 export type NewProject = Omit<Project, "id">;
 
-/** Dialog to open a new project at a site: client, address, lifts, dates and supervisor. */
+/** Dialog to open a new project at a site: client, address, type of work, quote, dates and supervisor. */
 export default function AddProjectModal({ employees, onCreate, onClose }: { employees: Employee[]; onCreate: (project: NewProject) => void; onClose: () => void }) {
   const today = localDateKey(new Date());
-  const [form, setForm] = useState({ name: "", client: "", site: "", city: "Riyadh", type: projectTypes[0], lifts: "", start: today, end: "", status: "Planned" as Project["status"], supervisorId: "" });
+  const [form, setForm] = useState({ name: "", client: "", site: "", city: "Riyadh", type: projectTypes[0], start: today, end: "", status: "Planned" as Project["status"], supervisorId: "", quote: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (key: keyof typeof form) => (value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -26,15 +26,15 @@ export default function AddProjectModal({ employees, onCreate, onClose }: { empl
     const next: Record<string, string> = {};
     if (!form.name.trim()) next.name = "Enter the project or building name.";
     if (!form.client.trim()) next.client = "Enter the client's name.";
-    if (!form.city.trim()) next.city = "Enter the city.";
-    const lifts = Math.floor(Number(form.lifts));
-    if (!lifts || lifts < 1) next.lifts = "Enter how many lifts (at least 1).";
+    if (!form.city.trim()) next.city = "Enter the city.";
     if (!form.start) next.start = "Choose a start date.";
     if (!form.end) next.end = "Choose a finish date.";
     else if (form.start && form.end < form.start) next.end = "The finish date must be after the start date.";
+    const quote = form.quote.trim() ? Number(form.quote.replace(/[^d.]/g, "")) : undefined;
+    if (quote !== undefined && !(quote > 0)) next.quote = "Enter the quoted amount in SAR, or leave it empty.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    onCreate({ name: form.name.trim(), client: form.client.trim(), site: form.site.trim() || form.city.trim(), city: form.city.trim(), type: form.type, lifts, progress: 0, start: form.start, end: form.end, status: form.status, supervisorId: form.supervisorId || undefined });
+    onCreate({ name: form.name.trim(), client: form.client.trim(), site: form.site.trim() || form.city.trim(), city: form.city.trim(), type: form.type, start: form.start, end: form.end, status: form.status, supervisorId: form.supervisorId || undefined, quote });
   };
 
   const field = (id: string, label: string, input: ReactNode, error?: string, wide = false) => <div className={`formrow${wide ? " wide" : ""}`}><label htmlFor={id}>{label}</label>{input}{error && <p className="field-error" role="alert">{error}</p>}</div>;
@@ -47,7 +47,7 @@ export default function AddProjectModal({ employees, onCreate, onClose }: { empl
         {field("project-name", "Project / building name", <input id="project-name" autoFocus placeholder="e.g. Al Yasmin Residential Tower" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name, true)}
         {field("project-client", "Client", <input id="project-client" placeholder="e.g. Al Noor Developments" value={form.client} onChange={(e) => set("client")(e.target.value)} />, errors.client)}
         {field("project-type", "Type of work", <select id="project-type" value={form.type} onChange={(e) => set("type")(e.target.value)}>{projectTypes.map((t) => <option key={t}>{t}</option>)}</select>)}
-        {field("project-lifts", "Number of lifts", <input id="project-lifts" inputMode="numeric" placeholder="e.g. 4" value={form.lifts} onChange={(e) => set("lifts")(e.target.value)} />, errors.lifts)}
+        {field("project-quote", "Quoted amount (SAR)", <input id="project-quote" inputMode="decimal" placeholder="e.g. 450000" value={form.quote} onChange={(e) => set("quote")(e.target.value)} />, errors.quote)}
         {field("project-supervisor", "Site supervisor", <select id="project-supervisor" value={form.supervisorId} onChange={(e) => set("supervisorId")(e.target.value)}><option value="">Not assigned yet</option>{employees.filter((e) => e.status !== "Inactive").map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</select>)}
       </fieldset>
       <fieldset><legend>Site</legend>

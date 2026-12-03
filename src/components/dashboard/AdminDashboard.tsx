@@ -1,5 +1,4 @@
 import { BriefcaseBusiness, Building2, CalendarDays, FileWarning, Users } from "lucide-react";
-import { taskData } from "@/lib/data";
 import type { CrewAssignment, DemoUser, Employee, Leave, Project } from "@/lib/types";
 import { documentRows } from "@/lib/documents";
 import DocumentAlertsCard from "./DocumentAlertsCard";
@@ -67,13 +66,9 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
     <Card className="span-6">
       <PanelHeader title="Active sites" subtitle={`${activeSites.length} projects · ${crew.filter((c) => activeSites.some((p) => p.id === c.projectId)).length} workers on site`} action={viewAll("Projects")} />
       {activeSites.length === 0 && <p className="form-hint">No active projects right now.</p>}
-      <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.lifts} lifts · ${n} worker${n === 1 ? "" : "s"}`, status: p.status, done: p.progress }; })} />
+      <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.type} · ${n} worker${n === 1 ? "" : "s"}`, status: p.status }; })} />
     </Card>
 
-    <Card className="span-6">
-      <PanelHeader title="Team tasks" subtitle="Track your team's progress" action={viewAll("Tasks")} />
-      <TaskList tasks={taskData.slice(0, 3).map((task) => ({ name: task.name, detail: task.group, status: task.status, done: task.done }))} />
-    </Card>
-    <QuickLinks className="span-6" labels={["Employees", "Leave management", "Projects", "Finance", "Inventory", "Reports"]} onNavigate={onNavigate} />
+    <QuickLinks className="span-12 quicklinks-wide" labels={["Employees", "Leave management", "Projects", "Finance", "Inventory", "Reports"]} onNavigate={onNavigate} />
   </Bento>;
 }

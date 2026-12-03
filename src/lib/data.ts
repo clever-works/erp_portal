@@ -1,4 +1,4 @@
-import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, MapPinCheck, Package, Settings, ShieldAlert, Timer, Users, Wallet, Wrench } from "lucide-react";
+import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench } from "lucide-react";
 import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
@@ -200,16 +200,16 @@ export const seedEmployees: Employee[] = ([
 
 /** The trades that count as site crew (shown first when assigning crews). */
 export const fieldDepartments = ["Lifts & Escalators", "Electrical", "Plumbing", "HVAC", "Civil & Finishing", "Maintenance"];
-export const projectTypes = ["New installation", "Modernisation", "Maintenance contract", "Repair"];
+export const projectTypes = ["New construction", "Fit-out & finishing", "MEP installation", "Civil works", "Lifts & escalators", "Maintenance contract", "Repair"];
 export const projectStatuses: Project["status"][] = ["Planned", "Active", "On hold", "Completed"];
 
 export const seedProjects: Project[] = [
-  { id: "PRJ-201", name: "Al Narjis Residential Tower", client: "Al Noor Developments", site: "Al Narjis district, Northern Ring Rd", city: "Riyadh", type: "New installation", lifts: 6, progress: 65, start: dayOffset(-75), end: dayOffset(40), status: "Active", supervisorId: "EMP-1060", backupSupervisorId: "EMP-1042" },
-  { id: "PRJ-202", name: "Olaya Business Centre", client: "Sahara Real Estate", site: "Olaya St, Al Olaya", city: "Riyadh", type: "Modernisation", lifts: 4, progress: 30, start: dayOffset(-30), end: dayOffset(55), status: "Active", supervisorId: "EMP-1060" },
-  { id: "PRJ-203", name: "Al Hamra Mall", client: "Red Sea Retail Co.", site: "Al Hamra, Prince Sultan Rd", city: "Jeddah", type: "Maintenance contract", lifts: 12, progress: 50, start: dayOffset(-180), end: dayOffset(185), status: "Active", supervisorId: "EMP-1050", backupSupervisorId: "EMP-1060" },
-  { id: "PRJ-204", name: "Al Malqa Clinic Annex", client: "Care Plus Medical", site: "Al Malqa, Anas Ibn Malik Rd", city: "Riyadh", type: "New installation", lifts: 3, progress: 0, start: dayOffset(14), end: dayOffset(120), status: "Planned", supervisorId: "EMP-1060" },
-  { id: "PRJ-205", name: "Corniche Villas", client: "Gulf Shore Homes", site: "Corniche Rd, Al Khobar", city: "Al Khobar", type: "Repair", lifts: 2, progress: 100, start: dayOffset(-60), end: dayOffset(-21), status: "Completed", supervisorId: "EMP-1050" },
-  { id: "PRJ-206", name: "Diriyah Boutique Hotel", client: "Heritage Hospitality", site: "At-Turaif, Diriyah", city: "Riyadh", type: "New installation", lifts: 5, progress: 15, start: dayOffset(-45), end: dayOffset(90), status: "On hold", notes: "Waiting for the client to finish the lift shafts." },
+  { id: "PRJ-201", quote: 85000, name: "Al Narjis Residential Tower", client: "Al Noor Developments", site: "Al Narjis district, Northern Ring Rd", city: "Riyadh", type: "Lifts & escalators", start: dayOffset(-75), end: dayOffset(40), status: "Active", supervisorId: "EMP-1060", backupSupervisorId: "EMP-1042" },
+  { id: "PRJ-202", quote: 40000, name: "Olaya Business Centre", client: "Sahara Real Estate", site: "Olaya St, Al Olaya", city: "Riyadh", type: "MEP installation", start: dayOffset(-30), end: dayOffset(55), status: "Active", supervisorId: "EMP-1060" },
+  { id: "PRJ-203", quote: 30000, name: "Al Hamra Mall", client: "Red Sea Retail Co.", site: "Al Hamra, Prince Sultan Rd", city: "Jeddah", type: "Maintenance contract", start: dayOffset(-180), end: dayOffset(185), status: "Active", supervisorId: "EMP-1050", backupSupervisorId: "EMP-1060" },
+  { id: "PRJ-204", quote: 60000, name: "Al Malqa Clinic Annex", client: "Care Plus Medical", site: "Al Malqa, Anas Ibn Malik Rd", city: "Riyadh", type: "New construction", start: dayOffset(14), end: dayOffset(120), status: "Planned", supervisorId: "EMP-1060" },
+  { id: "PRJ-205", quote: 9500, name: "Corniche Villas", client: "Gulf Shore Homes", site: "Corniche Rd, Al Khobar", city: "Al Khobar", type: "Repair", start: dayOffset(-60), end: dayOffset(-21), status: "Completed", supervisorId: "EMP-1050" },
+  { id: "PRJ-206", quote: 70000, name: "Diriyah Boutique Hotel", client: "Heritage Hospitality", site: "At-Turaif, Diriyah", city: "Riyadh", type: "Fit-out & finishing", start: dayOffset(-45), end: dayOffset(90), status: "On hold", notes: "Waiting for the client to approve the interior design." },
 ];
 
 export const seedCrew: CrewAssignment[] = [
@@ -337,14 +337,16 @@ export const demoUsers: DemoUser[] = [
 ];
 
 
+/** Pages hidden from the admin menu for now (R, 2026-12-03: Tasks was template sample data). The office staff portal still shows them. */
+export const adminHiddenPages = ["Tasks"];
 export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
   { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
-    { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat }, { label: "Site attendance", icon: MapPinCheck },
-    { label: "Timesheets", icon: Timer }, { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
+    { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
+    { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
     { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" }, { label: "Worker documents", icon: FileBadge, count: "docs" },
   ] },
   { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
@@ -388,13 +390,11 @@ export const toneByStatus: Record<string, string> = {
 export const pageDescriptions: Record<string, string> = {
   Employees: "Manage your people, profiles, and employee records.",
   Departments: "Organize teams, department leads, and budgets.",
-  Attendance: "Who is in the office, remote or on leave, with check-in times, hours and history.",
+  Attendance: "Who is in today, with check-in times, hours and history. Open By site to see each site's crew against the 7:00 AM shift.",
   "Leave management": "Review requests and keep time off moving smoothly.",
   Tasks: "Plan work, assign owners, and track what is moving.",
-  Projects: "Every site you are working on: client, lifts, progress, supervisor and crew.",
+  Projects: "Every site you are working on: client, type of work, quote, supervisor and crew.",
   "Crew assignment": "Who is working at which site. Assign, move or free up workers in one place.",
-  "Site attendance": "Who checked in at which site today, who is absent, and who arrived late. Shift starts 7:00 AM.",
-  Timesheets: "Hours per worker per site each month, with overtime and overtime pay, ready for payroll.",
   Skills: "Who can do what.",
   "Tools & equipment": "What was issued to which site or worker, what came back, and what is overdue.",
   "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
@@ -402,7 +402,7 @@ export const pageDescriptions: Record<string, string> = {
   Documents: "Find and organize your team's shared files.",
   Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
   Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
-  Payroll: "Each person's salary for the month: approve it, then mark it paid. Overtime and approved claims are added in.",
+  Payroll: "Each person's salary for the month: approve it, then mark it paid. Approved expense claims are added in.",
   Announcements: "Share updates with the people who need them.",
   Reports: "Manpower per site and labour cost per project. Every table exports to CSV.",
   "My salary": "Your monthly pay, how it is split up, and your payslips.",

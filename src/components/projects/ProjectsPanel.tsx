@@ -11,9 +11,9 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
 import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
-import ProgressBar from "@/components/ui/ProgressBar";
 import TableActionMenu from "@/components/ui/TableActionMenu";
 import ProjectModal from "./ProjectModal";
+import { formatSAR } from "@/lib/payroll";
 
 type ProjectsPanelProps = {
   projects: Project[];
@@ -24,7 +24,7 @@ type ProjectsPanelProps = {
   notify: (message: string) => void;
 };
 
-/** Admin page: every project / site with client, lifts, progress, supervisor and crew size. Click a project to manage it. */
+/** Admin page: every project / site with client, type of work, supervisor and crew size. Click a project to manage it. */
 export default function ProjectsPanel({ projects, crew, employees, onUpdate, onAssign, notify }: ProjectsPanelProps) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
@@ -46,15 +46,15 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
 
   const exportCsv = () => {
     downloadCsv(`${["projects", status !== "All statuses" && fileSlug(status), query.trim() && `search-${fileSlug(query)}`].filter(Boolean).join("-")}.csv`,
-      ["Project ID", "Project", "Client", "Site", "City", "Type", "Supervisor", "Crew", "Lifts", "Progress", "Start", "Finish", "Status"],
-      filtered.map((p) => [p.id, p.name, p.client, p.site, p.city, p.type, nameOf(p.supervisorId), String(crewCount(p.id)), String(p.lifts), `${p.progress}%`, p.start, p.end, p.status]));
+      ["Project ID", "Project", "Client", "Site", "City", "Type", "Supervisor", "Crew", "Quoted (SAR)", "Start", "Finish", "Status"],
+      filtered.map((p) => [p.id, p.name, p.client, p.site, p.city, p.type, nameOf(p.supervisorId), String(crewCount(p.id)), p.quote ? p.quote.toFixed(2) : "", p.start, p.end, p.status]));
     notify(`${filtered.length} project${filtered.length === 1 ? "" : "s"} exported`);
   };
 
   return <>
     <Bento>
       <StatCard className="span-3" label="Active projects" value={String(active.length)} hint={`${count("Planned")} planned · ${count("On hold")} on hold`} icon={FolderKanban} tone="indigo" />
-      <StatCard className="span-3" label="Lifts in progress" value={String(active.reduce((sum, p) => sum + p.lifts, 0))} hint="on active projects" icon={Building2} tone="sky" />
+      <StatCard className="span-3" label="Quoted value" value={formatSAR(active.reduce((sum, p) => sum + (p.quote ?? 0), 0)).replace(/.00$/, "")} hint="of active projects" icon={Building2} tone="sky" />
       <StatCard className="span-3" label="Workers on site" value={String(onSite)} hint="assigned to active projects" icon={HardHat} tone="emerald" />
       <StatCard className="span-3" label="Cities" value={String(cities.size)} hint={[...cities].join(", ") || "No active sites"} icon={MapPin} tone="amber" />
     </Bento>
@@ -67,12 +67,12 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
     </div>
 
     <Card flush>
-      <PanelHeader padded title="Projects and sites" subtitle="Click a project to update its progress or manage its crew." />
+      <PanelHeader padded title="Projects and sites" subtitle="Click a project to edit it or manage its crew." />
       <div className="tablewrap" role="region" aria-label="Projects" tabIndex={0}>
         <table className="table" aria-label="Projects and sites">
           <thead><tr>
             <th scope="col">Project</th><th scope="col">Client</th><th scope="col">City</th><th scope="col">Type</th><th scope="col">Supervisor</th>
-            <th scope="col" className="num-col">Crew</th><th scope="col" className="num-col">Lifts</th><th scope="col">Progress</th><th scope="col">Timeline</th><th scope="col">Status</th>
+            <th scope="col" className="num-col">Crew</th><th scope="col">Timeline</th><th scope="col">Status</th>
             <th scope="col" className="actions-col"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>{filtered.map((p) => <tr key={p.id} className={p.status === "Completed" ? "row-inactive" : undefined}>
@@ -82,13 +82,11 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
             <td className="muted-cell">{p.type}</td>
             <td>{nameOf(p.supervisorId)}</td>
             <td className="num-col"><span className="num-cell">{crewCount(p.id)}</span></td>
-            <td className="num-col"><span className="num-cell">{p.lifts}</span></td>
-            <td><div className="cell-progress"><ProgressBar value={p.progress} /><span>{p.progress}%</span></div></td>
             <td className="muted-cell">{formatDate(p.start)} – {formatDate(p.end)}</td>
             <td><Badge value={p.status} /></td>
             <td className="actions-col"><TableActionMenu label={p.name}>
               <button onClick={() => setOpenId(p.id)}>Edit</button>
-              {projectStatuses.filter((s) => s !== p.status).map((s) => <button key={s} onClick={() => { onUpdate(p.id, { status: s, ...(s === "Completed" ? { progress: 100 } : {}) }); notify(`${p.name} marked as ${s.toLowerCase()}`); }}>Mark as {s.toLowerCase()}</button>)}
+              {projectStatuses.filter((s) => s !== p.status).map((s) => <button key={s} onClick={() => { onUpdate(p.id, { status: s }); notify(`${p.name} marked as ${s.toLowerCase()}`); }}>Mark as {s.toLowerCase()}</button>)}
             </TableActionMenu></td>
           </tr>)}</tbody>
         </table>

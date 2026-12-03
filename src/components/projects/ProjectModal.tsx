@@ -7,7 +7,6 @@ import { fieldDepartments, projectStatuses } from "@/lib/data";
 import { formatDate } from "@/lib/documents";
 import Badge from "@/components/ui/Badge";
 import Modal, { ModalActions } from "@/components/ui/Modal";
-import ProgressBar from "@/components/ui/ProgressBar";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import DocIssueTag from "@/components/documents/DocIssueTag";
 
@@ -21,7 +20,7 @@ type ProjectModalProps = {
   onClose: () => void;
 };
 
-/** Project details: status, progress and supervisor (saved as you change them), plus the crew on this site. */
+/** Project details: status, quote and supervisors (saved as you change them), plus the crew on this site. */
 export default function ProjectModal({ project, projects, crew, employees, onUpdate, onAssign, onClose }: ProjectModalProps) {
   const [pick, setPick] = useState("");
   const members = crew.filter((c) => c.projectId === project.id)
@@ -50,7 +49,7 @@ export default function ProjectModal({ project, projects, crew, employees, onUpd
         <div className="profile-details">
           <div><small>Client</small><strong>{project.client}</strong></div>
           <div><small>Site address</small><strong>{project.site}, {project.city}</strong></div>
-          <div><small>Number of lifts</small><strong>{project.lifts}</strong></div>
+          <div><small>Type of work</small><strong>{project.type}</strong></div>
           <div><small>Timeline</small><strong>{formatDate(project.start)} – {formatDate(project.end)}</strong></div>
         </div>
         {project.notes && <p className="form-hint project-notes">{project.notes}</p>}
@@ -60,14 +59,13 @@ export default function ProjectModal({ project, projects, crew, employees, onUpd
         <h3>Progress</h3>
         <div className="project-controls">
           <div className="formrow"><label htmlFor="project-status">Status</label>
-            <select id="project-status" value={project.status} onChange={(e) => onUpdate(project.id, { status: e.target.value as Project["status"], ...(e.target.value === "Completed" ? { progress: 100 } : {}) })}>{projectStatuses.map((s) => <option key={s}>{s}</option>)}</select></div>
+            <select id="project-status" value={project.status} onChange={(e) => onUpdate(project.id, { status: e.target.value as Project["status"] })}>{projectStatuses.map((s) => <option key={s}>{s}</option>)}</select></div>
           <div className="formrow"><label htmlFor="project-supervisor">Supervisor</label>
             <select id="project-supervisor" value={project.supervisorId ?? ""} onChange={(e) => onUpdate(project.id, { supervisorId: e.target.value || undefined })}><option value="">Not assigned</option>{employees.filter((e) => e.status !== "Inactive").map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</select></div>
           <div className="formrow"><label htmlFor="project-backup">Backup supervisor</label>
             <select id="project-backup" value={project.backupSupervisorId ?? ""} onChange={(e) => onUpdate(project.id, { backupSupervisorId: e.target.value || undefined })}><option value="">None</option>{employees.filter((e) => e.status !== "Inactive" && e.id !== project.supervisorId).map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</select></div>
-          <div className="formrow wide"><label htmlFor="project-progress">Work done: {project.progress}%</label>
-            <input id="project-progress" type="range" min={0} max={100} step={5} value={project.progress} onChange={(e) => onUpdate(project.id, { progress: Number(e.target.value) })} />
-            <ProgressBar value={project.progress} /></div>
+          <div className="formrow"><label htmlFor="project-quote">Quoted amount (SAR)</label>
+            <input id="project-quote" inputMode="decimal" placeholder="e.g. 450000" value={project.quote ?? ""} onChange={(e) => { const n = Number(e.target.value.replace(/[^d.]/g, "")); onUpdate(project.id, { quote: e.target.value.trim() && Number.isFinite(n) ? n : undefined }); }} /></div>
         </div>
       </section>
 

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { Employee } from "@/lib/types";
-import { formatClock, formatHours, holidaysBetween, periodOptions, recordsBetween, summarize, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
+import { formatClock, formatHours, holidaysBetween, periodOptions, recordsBetween, summarize, type AttendanceRecord, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
 import { downloadCsv } from "@/lib/utils";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import AttendanceTable from "./AttendanceTable";
@@ -24,7 +24,7 @@ function holidayGroups(days: { date: string; name: string }[]) {
  * Attendance history with filters: employee (admins only), period type (week / month / year)
  * and which week, month or year. Shows a summary and the matching records.
  */
-export default function AttendanceHistory({ employees, showEmployeeFilter = true, live, title = "Attendance history" }: { employees: Employee[]; showEmployeeFilter?: boolean; live?: LiveAttendance; title?: string }) {
+export default function AttendanceHistory({ employees, showEmployeeFilter = true, live, title = "Attendance history", statusOf, soFar = true }: { employees: Employee[]; showEmployeeFilter?: boolean; live?: LiveAttendance; title?: string; statusOf?: (record: AttendanceRecord) => string; soFar?: boolean }) {
   const [person, setPerson] = useState("all");
   const [kind, setKind] = useState<PeriodKind>("month");
   const options = useMemo(() => periodOptions(kind), [kind]);
@@ -34,6 +34,11 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
   const people = useMemo(() => (person === "all" ? employees : employees.filter((e) => e.id === person)), [employees, person]);
   const records = useMemo(() => recordsBetween(people, period.start, period.end, live), [people, period, live]);
   const sum = summarize(records);
+  // With statusOf (admin Attendance), office staff count as "Office" rather than On site / Off site.
+  const label = (r: AttendanceRecord) => (statusOf ? statusOf(r) : r.status);
+  const officeCount = statusOf ? records.filter((r) => label(r) === "Office").length : 0;
+  const onSite = statusOf ? records.filter((r) => label(r) === "On site").length : sum.onSite;
+  const offSite = statusOf ? records.filter((r) => label(r) === "Off site").length : sum.offSite;
   const holidays = useMemo(() => holidaysBetween(period.start, period.end > new Date() ? new Date() : period.end), [period]);
 
   const changeKind = (next: PeriodKind) => { setKind(next); setPeriodValue(periodOptions(next)[0].value); };
@@ -56,8 +61,8 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
       </label>
     </div>
     <div className="history-summary">
-      <div><span>On site</span><strong>{sum.onSite}</strong></div>
-      <div><span>Off site</span><strong>{sum.offSite}</strong></div>
+      <div><span>On site</span><strong>{onSite}</strong></div>
+      {statusOf ? <div><span>Office</span><strong>{officeCount}</strong></div> : <div><span>Off site</span><strong>{offSite}</strong></div>}
       <div><span>Late</span><strong>{sum.late}</strong></div>
       <div><span>Absent</span><strong>{sum.absent}</strong></div>
       <div><span>On leave</span><strong>{sum.leave}</strong></div>
@@ -65,6 +70,6 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
       <div><span>Average per day</span><strong>{formatHours(sum.averageMinutes)}</strong></div>
     </div>
     {holidays.length > 0 && <p className="holiday-note">Public holidays in this period (nobody is marked absent): {holidayGroups(holidays).join(" · ")}</p>}
-    <AttendanceTable key={`${person}-${period.value}`} records={records} showEmployee={showEmployeeFilter && person === "all"} />
+    <AttendanceTable key={`${person}-${period.value}`} records={records} showEmployee={showEmployeeFilter && person === "all"} statusOf={statusOf} soFar={soFar} />
   </Card>;
 }

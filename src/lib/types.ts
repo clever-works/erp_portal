@@ -30,10 +30,12 @@ export type Employee = {
   details?: EmployeeDetails; dependents?: Dependent[];
 };
 export type ProjectStatus = "Planned" | "Active" | "On hold" | "Completed";
-/** A job at one site: lift installation, modernisation, maintenance contract or repair. Dates are yyyy-mm-dd. */
+/** A job at one site (construction, fit-out, MEP, lifts, maintenance or repair). Dates are yyyy-mm-dd. */
 export type Project = {
   id: string; name: string; client: string; site: string; city: string; type: string;
-  lifts: number; progress: number; start: string; end: string; status: ProjectStatus; supervisorId?: string; backupSupervisorId?: string; notes?: string;
+  start: string; end: string; status: ProjectStatus; supervisorId?: string; backupSupervisorId?: string; notes?: string;
+  /** What the client was quoted for the whole job, in SAR. Finance compares what has been spent against it. */
+  quote?: number;
 };
 /**
  * One worker on one project from `since` (yyyy-mm-dd). `until` is set when they leave the site (first day not there),

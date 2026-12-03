@@ -111,7 +111,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         {field("employee-mode", "Work mode", <select id="employee-mode" value={form.workMode} onChange={(e) => set("workMode")(e.target.value)}>{workModes.map((mode) => <option key={mode}>{mode}</option>)}</select>)}
         {dText("manager", "Manager")}
         {dText("workLocation", "Work Location", "Site or office")}
-        {dText("costCenter", "Cost Center", "e.g. CC-110 Lifts")}
+        {dText("costCenter", "Cost Center", "e.g. CC-110 Site works")}
         {dDate("hireDate", "Hire Date")}
         {dDate("lastWorkingDate", "Last Working Date")}
       </fieldset>

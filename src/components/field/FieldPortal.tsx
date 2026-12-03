@@ -11,6 +11,7 @@ import { BrandMark } from "@/components/layout/Brand";
 import { clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
 import { DocumentsView, ExpenseView, LeaveView, NewsView, PayslipsView, ReportView, type ClaimDraft, type LeaveDraft, type ReportDraft } from "./WorkerViews";
 import { CrewCard, CrewView, SiteToolsView, WorkerLeaveView } from "./SupervisorViews";
+import { useBackLayer } from "@/lib/backStack";
 
 export type FieldPortalProps = {
   user: DemoUser; me: Employee; employees: Employee[]; projects: Project[]; crew: CrewAssignment[];
@@ -30,6 +31,7 @@ export default function FieldPortal(props: FieldPortalProps) {
   const { user, me, projects, crew, marks, onSaveMarks, leaves, announcements, notify, dark, onToggleTheme, onSignOut } = props;
   const supervisor = user.role === "supervisor";
   const [view, setView] = useState<View>("home");
+  useBackLayer(view !== "home", () => setView("home"));
   const [reportPreset, setReportPreset] = useState<Partial<ReportDraft>>({});
   const [busy, setBusy] = useState(false);
   // Refresh every minute so "so far" hours keep moving.
