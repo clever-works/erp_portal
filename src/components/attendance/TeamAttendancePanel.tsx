@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, CalendarDays, Clock3, Laptop } from "lucide-react";
+import { Building2, CalendarDays, Clock3, HardHat, UserX } from "lucide-react";
 import type { Employee } from "@/lib/types";
-import { formatHours, isWorkday, recordsBetween, summarize } from "@/lib/attendance";
+import { holidayName, isWorkday, recordsBetween, summarize } from "@/lib/attendance";
 import { shortToday, todayLabel } from "@/lib/utils";
 import { Card, PanelHeader } from "@/components/ui/Card";
-import StatCard, { StatGrid } from "@/components/ui/StatCard";
+import StatCard from "@/components/ui/StatCard";
 import AttendanceTable from "./AttendanceTable";
 import AttendanceHistory from "./AttendanceHistory";
 
@@ -24,17 +24,18 @@ export default function TeamAttendancePanel({ employees }: { employees: Employee
     let day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     while (!isWorkday(day)) day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1);
     const label = day.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    return { records: recordsBetween(employees, day, day, undefined, now), title: "Latest workday", subtitle: `${label} · nobody has checked in yet today`, hint: day.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }) };
+    return { records: recordsBetween(employees, day, day, undefined, now), title: "Latest workday", subtitle: `${label} · ${isWorkday(now) ? "nobody has checked in yet today" : `today is ${holidayName(now) ?? "the weekend"}, so nobody is marked absent`}`, hint: day.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }) };
   }, [employees, tick]);
   const sum = summarize(view.records);
 
   return <>
-    <StatGrid>
-      <StatCard label="In office" value={String(sum.office)} hint={view.hint} icon={Building2} tone="indigo" />
-      <StatCard label="Remote" value={String(sum.remote)} hint={view.hint} icon={Laptop} tone="violet" />
-      <StatCard label="On leave" value={String(sum.leave)} hint={view.hint} icon={CalendarDays} tone="amber" />
-      <StatCard label="Average hours" value={formatHours(sum.averageMinutes)} hint="Per person working" icon={Clock3} tone="emerald" />
-    </StatGrid>
+    <section className="stats five">
+      <StatCard label="On site" value={String(sum.onSite)} hint={view.hint} icon={HardHat} tone="indigo" />
+      <StatCard label="Off site" value={String(sum.offSite)} hint="Office, supplier, travel" icon={Building2} tone="violet" />
+      <StatCard label="Late" value={String(sum.late)} hint="In after start + 15 min" icon={Clock3} tone="amber" />
+      <StatCard label="Absent" value={String(sum.absent)} hint="No approved leave" icon={UserX} tone="coral" />
+      <StatCard label="On leave" value={String(sum.leave)} hint={view.hint} icon={CalendarDays} tone="sky" />
+    </section>
     <Card flush>
       <PanelHeader padded title={view.title} subtitle={view.subtitle} />
       <AttendanceTable records={view.records} showDate={false} />

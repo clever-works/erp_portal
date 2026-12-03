@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { demoUsers } from "@/lib/data";
 import type { ProfileTarget } from "@/lib/types";
+import { documentRows, formatDate } from "@/lib/documents";
 import Badge from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import Modal, { ModalActions } from "@/components/ui/Modal";
@@ -32,6 +33,7 @@ export default function ProfileModal({ profile, onClose, onOpenSettings, showSal
       <DetailGroup title="Work" items={[["Department", profile.department], ["Job title", profile.role], ["Work mode", <Badge key="mode" value={profile.workMode} />], ["Status", <Badge key="status" value={profile.status} />]]} />
       <DetailGroup title="Medical insurance" items={[["Insurance provider", profile.insurance.provider], ["Insured company", profile.insurance.insuredCompany]]} />
       <section className="profile-group"><h3>Skills</h3><SkillChips skills={profile.skills ?? []} /></section>
+      {(profile.documents ?? []).length > 0 && <DetailGroup title="ID and permits" items={documentRows([{ ...profile, status: "Active" }]).map((r): [string, ReactNode] => [r.doc.type, <span key={r.doc.id}>{r.doc.number} · expires {formatDate(r.doc.expires)} {r.status !== "Valid" && <Badge value={r.status} />}</span>])} />}
       <section className="profile-group"><h3>Certificates</h3><CertificateList certificates={profile.certificates ?? []} /></section>
       {showSalary && <section className="profile-group"><h3>Monthly salary</h3><SalaryBreakdown salary={profile.salary} compact /></section>}
     </div>

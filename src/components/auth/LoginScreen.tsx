@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, HardHat, Lock, Mail, ShieldCheck, UserRound, Users } from "lucide-react";
 import { demoUsers } from "@/lib/data";
 import type { DemoUser } from "@/lib/types";
 import Brand from "@/components/layout/Brand";
 import LoginShowcase from "./LoginShowcase";
+
+const ROLE = {
+  admin: { label: "Administrator", short: "Admin", icon: ShieldCheck },
+  employee: { label: "Office staff", short: "Office", icon: UserRound },
+  supervisor: { label: "Supervisor", short: "Supervisor", icon: Users },
+  worker: { label: "Site worker", short: "Worker", icon: HardHat },
+} as const;
 
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */
@@ -32,12 +39,12 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
     <section className="auth-intro-side">
       <Brand className="auth-brand" />
       <div className="auth-headline">
-        <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Nexus ERP · People &amp; operations</p>
+        <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Bcore · People &amp; operations</p>
         <h1>Your whole company, <em>one calm</em> workspace.</h1>
         <p>HR, attendance, leave, projects, inventory and finance, all in one fast, friendly portal.</p>
       </div>
       <LoginShowcase />
-      <p className="auth-foot">© {new Date().getFullYear()} Nexus ERP · Designed by Clever Works</p>
+      <p className="auth-foot">© {new Date().getFullYear()} Bcore · Designed by Clever Works</p>
     </section>
 
     <section className="auth-form-side">
@@ -48,9 +55,9 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
 
         <div className="role-switch" role="group" aria-label="Demo role">
           {demoUsers.map((user) => {
-            const Icon = user.role === "admin" ? ShieldCheck : UserRound;
+            const Icon = ROLE[user.role].icon;
             return <button key={user.email} type="button" className={activeRole === user.role ? "active" : ""} aria-pressed={activeRole === user.role} onClick={() => onDemoFill(user)}>
-              <Icon size={16} aria-hidden="true" />{user.role === "admin" ? "Administrator" : "Employee"}
+              <Icon size={16} aria-hidden="true" />{ROLE[user.role].label}
             </button>;
           })}
         </div>
@@ -74,7 +81,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
         <div className="demo-logins">
           <p>Demo logins</p>
           {demoUsers.map((user) => <button type="button" key={user.email} onClick={() => onDemoFill(user)}>
-            <b>{user.role === "admin" ? "Admin" : "Employee"}</b><span>{user.email}</span><code>{user.password}</code>
+            <b>{ROLE[user.role].short}</b><span>{user.email}</span><code>{user.password}</code>
           </button>)}
         </div>
         <p className="auth-note">Demo sign-in only. It is stored in this browser and not connected to a server.</p>

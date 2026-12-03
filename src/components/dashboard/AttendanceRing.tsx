@@ -1,10 +1,10 @@
 import { Card, PanelHeader } from "@/components/ui/Card";
 
-type Segment = { label: string; value: number; tone: "present" | "remote" | "leave" };
+type Segment = { label: string; value: number; tone: "present" | "remote" | "late" | "absent" | "leave" };
 
-/** Ring gauge of today's attendance (Office, Remote, Leave) with a small legend. The ring shows who is working. */
+/** Ring gauge of today's attendance (On site, Off site, Late, Absent, On leave) with a small legend. The ring shows who is working. */
 export default function AttendanceRing({ total, segments, onOpen, className = "" }: { total: number; segments: Segment[]; onOpen?: () => void; className?: string }) {
-  const present = segments.filter((segment) => segment.tone !== "leave").reduce((sum, segment) => sum + segment.value, 0);
+  const present = segments.filter((segment) => segment.tone !== "leave" && segment.tone !== "absent").reduce((sum, segment) => sum + segment.value, 0);
   const pct = total ? Math.round((present / total) * 100) : 0;
   const radius = 52;
   const circumference = 2 * Math.PI * radius;

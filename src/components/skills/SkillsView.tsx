@@ -6,14 +6,14 @@ import Badge from "@/components/ui/Badge";
 const levelRank: Record<SkillLevel, number> = { Beginner: 1, Intermediate: 2, Advanced: 3 };
 
 /** Skill chips, strongest first, each with its level. Editable when handlers are passed. */
-export function SkillChips({ skills, onLevel, onRemove, empty = "No skills added yet." }: { skills: Skill[]; onLevel?: (id: number, level: SkillLevel) => void; onRemove?: (id: number) => void; empty?: string }) {
+export function SkillChips({ skills, onLevel, onRemove, empty = "No skills added yet.", hideLevel = false }: { skills: Skill[]; onLevel?: (id: number, level: SkillLevel) => void; onRemove?: (id: number) => void; empty?: string; hideLevel?: boolean }) {
   if (!skills.length) return <p className="skills-empty">{empty}</p>;
   const sorted = [...skills].sort((a, b) => levelRank[b.level] - levelRank[a.level] || a.name.localeCompare(b.name));
   return <ul className="skill-chips">{sorted.map((s) => <li key={s.id} className={`skill-chip level-${s.level.toLowerCase()}`}>
     <span className="skill-name">{s.name}</span>
     {onLevel
       ? <select aria-label={`${s.name} level`} value={s.level} onChange={(e) => onLevel(s.id, e.target.value as SkillLevel)}>{skillLevels.map((l) => <option key={l}>{l}</option>)}</select>
-      : <Badge value={s.level} />}
+      : !hideLevel && <Badge value={s.level} />}
     {onRemove && <button type="button" className="skill-remove" aria-label={`Remove ${s.name}`} onClick={() => onRemove(s.id)}><X size={13} /></button>}
   </li>)}</ul>;
 }

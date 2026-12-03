@@ -3,10 +3,22 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { Employee } from "@/lib/types";
-import { formatClock, formatHours, periodOptions, recordsBetween, summarize, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
+import { formatClock, formatHours, holidaysBetween, periodOptions, recordsBetween, summarize, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
 import { downloadCsv } from "@/lib/utils";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import AttendanceTable from "./AttendanceTable";
+
+/** "Eid al-Fitr (Mar 22 – Mar 23)": consecutive days of the same holiday shown as one range. */
+function holidayGroups(days: { date: string; name: string }[]) {
+  const short = (key: string) => new Date(`${key}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const groups: { name: string; first: string; last: string }[] = [];
+  for (const day of days) {
+    const prev = groups[groups.length - 1];
+    if (prev && prev.name === day.name && (new Date(`${day.date}T00:00:00`).getTime() - new Date(`${prev.last}T00:00:00`).getTime()) <= 86400000) prev.last = day.date;
+    else groups.push({ name: day.name, first: day.date, last: day.date });
+  }
+  return groups.map((g) => `${g.name} (${g.first === g.last ? short(g.first) : `${short(g.first)} – ${short(g.last)}`})`);
+}
 
 /**
  * Attendance history with filters: employee (admins only), period type (week / month / year)
@@ -22,6 +34,7 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
   const people = useMemo(() => (person === "all" ? employees : employees.filter((e) => e.id === person)), [employees, person]);
   const records = useMemo(() => recordsBetween(people, period.start, period.end, live), [people, period, live]);
   const sum = summarize(records);
+  const holidays = useMemo(() => holidaysBetween(period.start, period.end > new Date() ? new Date() : period.end), [period]);
 
   const changeKind = (next: PeriodKind) => { setKind(next); setPeriodValue(periodOptions(next)[0].value); };
   const exportCsv = () => downloadCsv(`attendance-${period.value}${person === "all" ? "" : `-${people[0]?.name.toLowerCase()}`}.csv`,
@@ -43,12 +56,15 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
       </label>
     </div>
     <div className="history-summary">
-      <div><span>Office days</span><strong>{sum.office}</strong></div>
-      <div><span>Remote days</span><strong>{sum.remote}</strong></div>
-      <div><span>Leave days</span><strong>{sum.leave}</strong></div>
+      <div><span>On site</span><strong>{sum.onSite}</strong></div>
+      <div><span>Off site</span><strong>{sum.offSite}</strong></div>
+      <div><span>Late</span><strong>{sum.late}</strong></div>
+      <div><span>Absent</span><strong>{sum.absent}</strong></div>
+      <div><span>On leave</span><strong>{sum.leave}</strong></div>
       <div><span>Total hours</span><strong>{formatHours(sum.totalMinutes)}</strong></div>
       <div><span>Average per day</span><strong>{formatHours(sum.averageMinutes)}</strong></div>
     </div>
+    {holidays.length > 0 && <p className="holiday-note">Public holidays in this period (nobody is marked absent): {holidayGroups(holidays).join(" · ")}</p>}
     <AttendanceTable key={`${person}-${period.value}`} records={records} showEmployee={showEmployeeFilter && person === "all"} />
   </Card>;
 }

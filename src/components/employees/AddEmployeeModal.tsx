@@ -4,7 +4,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { company, insurers, workModes } from "@/lib/data";
 import { formatSAR, grossOf } from "@/lib/payroll";
-import type { NewEmployee, WorkMode } from "@/lib/types";
+import type { NewEmployee, SkillCategory, WorkMode } from "@/lib/types";
+import SkillPicker from "@/components/skills/SkillPicker";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 
 /** Saudi mobile numbers: 05XXXXXXXX or +966 5X XXX XXXX. */
@@ -16,8 +17,10 @@ function normalizeSaudiMobile(input: string) {
 }
 
 /** Dialog to add a team member with contact, work, salary and insurance details. */
-export default function AddEmployeeModal({ departments, onCreate, onClose }: { departments: string[]; onCreate: (employee: NewEmployee) => void; onClose: () => void }) {
-  const [form, setForm] = useState({ name: "", department: departments[0], role: "", phone: "", extension: "", workMode: "Office" as WorkMode, basic: "", housing: "", transport: "", other: "", provider: insurers[0], insuredCompany: company.name });
+export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, onClose }: { departments: string[]; skillCatalog?: SkillCategory[]; onCreate: (employee: NewEmployee) => void; onClose: () => void }) {
+  const [skills, setSkills] = useState<string[]>([]);
+  const toggleSkill = (name: string) => setSkills((current) => (current.includes(name) ? current.filter((s) => s !== name) : [...current, name]));
+  const [form, setForm] = useState({ name: "", department: departments[0], role: "", phone: "", extension: "", workMode: "Site" as WorkMode, basic: "", housing: "", transport: "", other: "", provider: insurers[0], insuredCompany: company.name });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (key: keyof typeof form) => (value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -38,7 +41,7 @@ export default function AddEmployeeModal({ departments, onCreate, onClose }: { d
     if (salary.basic <= 0) next.basic = "Enter the basic salary.";
     setErrors(next);
     if (Object.keys(next).length || !phone) return;
-    onCreate({ name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name } });
+    onCreate({ name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
   };
 
   const field = (id: string, label: string, input: ReactNode, error?: string, wide = false) => <div className={`formrow${wide ? " wide" : ""}`}><label htmlFor={id}>{label}</label>{input}{error && <p className="field-error" role="alert">{error}</p>}</div>;
@@ -53,6 +56,9 @@ export default function AddEmployeeModal({ departments, onCreate, onClose }: { d
         {field("employee-dept", "Department", <select id="employee-dept" value={form.department} onChange={(e) => set("department")(e.target.value)}>{departments.map((dept) => <option key={dept}>{dept}</option>)}</select>)}
         {field("employee-mode", "Work mode", <select id="employee-mode" value={form.workMode} onChange={(e) => set("workMode")(e.target.value)}>{workModes.map((mode) => <option key={mode}>{mode}</option>)}</select>)}
       </fieldset>
+      {skillCatalog.length > 0 && <fieldset><legend>Skills</legend>
+        <div className="formrow wide"><SkillPicker catalog={skillCatalog} selected={skills} onToggle={toggleSkill} idPrefix="employee-skill" /></div>
+      </fieldset>}
       <fieldset><legend>Contact</legend>
         {field("employee-phone", "Mobile number", <input id="employee-phone" inputMode="tel" placeholder="+966 5X XXX XXXX" value={form.phone} onChange={(e) => set("phone")(e.target.value)} />, errors.phone)}
         {field("employee-ext", "Extension", <input id="employee-ext" inputMode="numeric" placeholder="e.g. 2145" value={form.extension} onChange={(e) => set("extension")(e.target.value)} />, errors.extension)}

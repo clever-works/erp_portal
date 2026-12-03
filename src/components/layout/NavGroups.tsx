@@ -11,7 +11,7 @@ export default function NavGroups({ groups, page, onNavigate, badges = {} }: { g
       return <button key={label} className={page === label ? "active" : ""} aria-current={page === label ? "page" : undefined} onClick={() => onNavigate(label)}>
         <Icon size={17} aria-hidden="true" />
         <span className="navtext">{label}</span>
-        {badge > 0 && <span className="count" aria-label={`${badge} pending requests`}>{badge}</span>}
+        {badge > 0 && <span className="count" aria-label={count === "docs" ? `${badge} documents expired or expiring` : count === "incidents" ? `${badge} open incident${badge === 1 ? "" : "s"}` : `${badge} pending requests`}>{badge}</span>}
       </button>;
     })}
   </div>)}</>;

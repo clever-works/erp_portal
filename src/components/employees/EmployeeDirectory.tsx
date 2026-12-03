@@ -13,7 +13,7 @@ import EmployeeTable from "./EmployeeTable";
 
 /**
  * Employees page body: search (also matches skills), employment status (Active / On leave / Inactive),
- * work mode (Office / Remote), skill + minimum level, and the table. Inactive people show greyed out.
+ * work mode (Site / Office), skill + minimum level, and the table. Inactive people show greyed out.
  * Export CSV downloads only the rows currently shown, named after the active filters.
  */
 export default function EmployeeDirectory({ employees, onSelect, onExported }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void }) {
@@ -42,7 +42,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported }: {
     <div className="filters">
       <SearchBox label="Search employees" placeholder="Search name, email, phone, ext. or skill…" value={query} onChange={setQuery} />
       <select className="filterselect" aria-label="Filter by employment status" value={status} onChange={(event) => setStatus(event.target.value)}><option>All statuses</option><option>Active</option><option>On leave</option><option>Inactive</option></select>
-      <select className="filterselect" aria-label="Filter by work mode" value={mode} onChange={(event) => setMode(event.target.value)}><option>All work modes</option><option>Office</option><option>Remote</option></select>
+      <select className="filterselect" aria-label="Filter by work mode" value={mode} onChange={(event) => setMode(event.target.value)}><option>All work modes</option><option>Site</option><option>Office</option></select>
       <select className="filterselect" aria-label="Filter by skill" value={skill} onChange={(event) => setSkill(event.target.value)}><option>Any skill</option>{allSkills.map((s) => <option key={s}>{s}</option>)}</select>
       <select className="filterselect" aria-label="Minimum skill level" value={minLevel} onChange={(event) => setMinLevel(event.target.value as "Any level" | SkillLevel)}><option>Any level</option>{skillLevels.map((l) => <option key={l} value={l}>{l === "Advanced" ? "Advanced" : `${l} or above`}</option>)}</select>
       <span className="filters-count">{filtered.length} team members</span>

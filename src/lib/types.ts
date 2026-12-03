@@ -1,24 +1,60 @@
 import type { LucideIcon } from "lucide-react";
 
-export type WorkMode = "Office" | "Remote";
+export type WorkMode = "Site" | "Office";
 /** Monthly package in SAR. */
 export type SalaryPackage = { basic: number; housing: number; transport: number; other: number };
 export type Insurance = { provider: string; insuredCompany: string };
 export type SkillLevel = "Beginner" | "Intermediate" | "Advanced";
 export type Skill = { id: number; name: string; level: SkillLevel };
 /** A certificate can carry a link, an uploaded file (kept as a data URL in this browser), or both. */
-export type Certificate = { id: number; name: string; issuer: string; issued: string; link?: string; file?: { name: string; type: string; dataUrl: string } };
+/** A file kept in this browser as a data URL (certificates, leave attachments). */
+export type StoredFile = { name: string; type: string; dataUrl: string };
+export type Certificate = { id: number; name: string; issuer: string; issued: string; link?: string; file?: StoredFile };
+/** An ID or permit with an expiry date (Iqama, passport, visa, licence…). `expires` is yyyy-mm-dd. */
+export type WorkerDocument = { id: number; type: string; number: string; expires: string; file?: StoredFile };
 export type Employee = {
   id: string; name: string; email: string; department: string; role: string; status: string; initials: string; color: string;
   phone: string; extension: string; workMode: WorkMode; salary: SalaryPackage; insurance: Insurance;
-  skills: Skill[]; certificates: Certificate[];
+  skills: Skill[]; certificates: Certificate[]; documents: WorkerDocument[];
+};
+export type ProjectStatus = "Planned" | "Active" | "On hold" | "Completed";
+/** A job at one site: lift installation, modernisation, maintenance contract or repair. Dates are yyyy-mm-dd. */
+export type Project = {
+  id: string; name: string; client: string; site: string; city: string; type: string;
+  lifts: number; progress: number; start: string; end: string; status: ProjectStatus; supervisorId?: string; backupSupervisorId?: string; notes?: string;
+};
+/**
+ * One worker on one project from `since` (yyyy-mm-dd). `until` is set when they leave the site (first day not there),
+ * so timesheets keep the history. A worker has at most one open assignment (no `until`) at a time.
+ */
+export type CrewAssignment = { employeeId: string; projectId: string; since: string; until?: string };
+
+export type ToolStatus = "In store" | "Issued" | "Under repair" | "Lost";
+/** One issue or return of a tool. */
+export type ToolMovement = { id: number; kind: "Issued" | "Returned"; date: string; projectId?: string; employeeId?: string; condition?: string; note?: string };
+export type Tool = { id: string; name: string; category: string; serial: string; status: ToolStatus; projectId?: string; employeeId?: string; issuedOn?: string; dueBack?: string; history: ToolMovement[] };
+
+export type IncidentType = "Accident" | "Near miss" | "Unsafe condition" | "First aid" | "Missing tool" | "Site issue";
+/**
+ * Real site attendance from the worker and supervisor portals: a worker's own check-in/out, or a supervisor
+ * marking them present or absent. It replaces the demo record for that person and day everywhere.
+ */
+export type FieldMark = {
+  date: string; employeeId: string; projectId: string | null; status: "Present" | "Absent";
+  checkInAt?: string; checkOutAt?: string; location?: { lat: number; lng: number } | null; markedBy: string; self: boolean;
+};
+export type Incident = {
+  id: number; date: string; time: string; projectId: string; type: IncidentType; severity: "Low" | "Medium" | "High";
+  employeeIds: string[]; description: string; action: string; status: "Open" | "Closed"; reportedBy: string; closedOn?: string;
 };
 /** Fields an admin fills in when adding a team member. */
-export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance">;
-export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee"; department: string; jobTitle: string; initials: string; employeeId: string };
+export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance"> & { skills?: Skill[] };
+/** A group of skills on Skills & trades and in the Add employee form (admins can add skills). */
+export type SkillCategory = { name: string; skills: string[] };
+export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee" | "supervisor" | "worker"; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
-export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string };
-export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string };
+export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string };
+export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile };
 /** Who a notice or announcement is for: admins only, everyone, or a list of departments. */
 export type Audience = "admin" | "everyone" | string[];
 /** `employeeId` targets one employee (e.g. "your WFH request was approved"). */
@@ -27,7 +63,7 @@ export type Department = { name: string; head: string; headcount: number; budget
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh"; employeeOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "docs" | "incidents"; employeeOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
 export type NavGroup = { title: string; items: NavItem[] };
 export type Dataset = { columns: string[]; rows: string[][] };

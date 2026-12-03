@@ -1,5 +1,5 @@
-import { Activity, Banknote, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileText, FolderKanban, GraduationCap, Laptop, LayoutDashboard, Package, Settings, Users, Wallet } from "lucide-react";
-import type { Announcement, Certificate, Dataset, Department, DemoUser, Employee, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, SalaryPackage, Skill, SkillLevel, WfhRequest, WorkMode } from "./types";
+import { Activity, Banknote, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, MapPinCheck, Package, Settings, ShieldAlert, Timer, Users, Wallet, Wrench } from "lucide-react";
+import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Employee, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
 export const avatarTints = ["#bbefff", "#befcff", "#fee9d5", "#fce2e0", "#fdfcdc"];
@@ -20,19 +20,25 @@ export const seedNotices: InboxNotice[] = [
 ];
 
 export const seedDepartments: Department[] = [
-  { name: "Engineering", head: "Mansoor", headcount: 48, budget: 1240000, status: "Active" },
-  { name: "Design", head: "Riyas", headcount: 16, budget: 420000, status: "Active" },
-  { name: "Marketing", head: "Umar", headcount: 23, budget: 680000, status: "Active" },
-  { name: "Human Resources", head: "Yahya", headcount: 12, budget: 320000, status: "Active" },
-  { name: "Finance", head: "Ashik", headcount: 9, budget: 290000, status: "Active" },
-  { name: "Sales", head: "—", headcount: 21, budget: 560000, status: "Active" },
+  { name: "Lifts & Escalators", head: "Faisal", headcount: 38, budget: 1450000, status: "Active" },
+  { name: "Electrical", head: "Rashid", headcount: 34, budget: 980000, status: "Active" },
+  { name: "Plumbing", head: "Salim", headcount: 26, budget: 640000, status: "Active" },
+  { name: "HVAC", head: "Shafeeq", headcount: 30, budget: 920000, status: "Active" },
+  { name: "Civil & Finishing", head: "Riyas", headcount: 42, budget: 1100000, status: "Active" },
+  { name: "Maintenance", head: "—", headcount: 22, budget: 760000, status: "Active" },
+  { name: "Projects", head: "Mansoor", headcount: 11, budget: 620000, status: "Active" },
   { name: "Operations", head: "Kamar", headcount: 14, budget: 380000, status: "Active" },
+  { name: "Human Resources", head: "Yahya", headcount: 8, budget: 260000, status: "Active" },
+  { name: "Finance", head: "Ashik", headcount: 7, budget: 240000, status: "Active" },
+  { name: "IT", head: "Ashraf", headcount: 3, budget: 180000, status: "Active" },
 ];
+/** Departments from the old sample data (office-company style), dropped when saved data is upgraded. */
+export const retiredDepartments = ["Engineering", "Design", "Marketing", "Sales", "Installation"];
 
 export const seedAnnouncements: Announcement[] = [
   { id: 4, title: "Q4 all-hands meeting", body: "Join us Thursday at 10:00 AM in the main hall. We'll review Q4 results and share plans for next year.", audience: "everyone", priority: "Important", publishedAt: "2026-10-22T09:00:00", author: "Kamar" },
   { id: 3, title: "Open enrollment starts soon", body: "Benefits and medical insurance enrollment opens next week. Check your family members' details before then.", audience: "everyone", priority: "Normal", publishedAt: "2026-10-18T09:00:00", author: "Kamar" },
-  { id: 2, title: "Design team showcase", body: "Each designer will present one project from this quarter. Slides are due by Wednesday.", audience: ["Design"], priority: "Normal", publishedAt: "2026-10-16T09:00:00", author: "Kamar" },
+  { id: 2, title: "Toolbox talk: working at height", body: "Sunday 6:45 AM at each site before the shift. Bring your harness for the inspection. Supervisors, send the signed attendance sheet to HR.", audience: ["Lifts & Escalators", "Civil & Finishing"], priority: "Normal", publishedAt: "2026-10-16T09:00:00", author: "Kamar" },
 ];
 
 /** Company details used on payslips and as the default insured company. */
@@ -40,14 +46,27 @@ export const company = { name: "Acme Arabia Trading Co.", crNumber: "1010 456 78
 
 /** Saudi health insurers offered in the forms. */
 export const insurers = ["Tawuniya", "Bupa Arabia", "Medgulf", "Al Rajhi Takaful", "Walaa Insurance", "Malath Insurance", "GIG Saudi"];
-export const workModes: WorkMode[] = ["Office", "Remote"];
+export const workModes: WorkMode[] = ["Site", "Office"];
 
 const pay = (basic: number, other: number): SalaryPackage => ({ basic, housing: basic * 0.25, transport: basic * 0.1, other });
 const insured = (provider: string): Insurance => ({ provider, insuredCompany: company.name });
 
 export const skillLevels: SkillLevel[] = ["Beginner", "Intermediate", "Advanced"];
 /** Suggestions shown while typing a skill (anything else can be typed too). */
-export const skillSuggestions = ["HTML", "CSS", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Python", "SQL", "Excel", "Power BI", "Figma", "Adobe XD", "UI design", "UX research", "Project management", "Agile / Scrum", "Accounting", "IFRS", "Zakat and VAT", "Payroll", "Recruitment", "Labour law (KSA)", "Digital marketing", "SEO", "Content writing", "Public speaking", "Arabic", "English"];
+/** Site trades (shown on Skills & trades and offered first when adding a skill to a field worker). */
+/** Skill categories for field and IT staff. "General" skills fit any worker. Admins can add skills (saved in the browser). */
+export const seedSkillCategories: SkillCategory[] = [
+  { name: "Lifts", skills: ["Lift installation", "Controller programming"] },
+  { name: "Electrical", skills: ["Electrical wiring"] },
+  { name: "Plumbing", skills: ["Plumbing"] },
+  { name: "HVAC", skills: ["AC installation", "AC servicing"] },
+  { name: "Civil & Finishing", skills: ["Carpentry", "Masonry", "Painting", "Scaffolding"] },
+  { name: "Rigging & Welding", skills: ["Rigging", "Welding"] },
+  { name: "IT & Networking", skills: ["Networking & cabling", "CCTV & security systems", "IT support", "Data center work"] },
+  { name: "General", skills: ["Maintenance & servicing", "Safety supervision"] },
+];
+export const trades = seedSkillCategories.flatMap((c) => c.skills);
+export const skillSuggestions = ["Lift installation", "Electrical wiring", "Plumbing", "AC installation", "AC servicing", "Carpentry", "Masonry", "Painting", "Welding", "Rigging", "Scaffolding", "Controller programming", "Maintenance & servicing", "Safety supervision", "Pipe fitting", "Refrigeration", "Tiling", "Plastering", "Gypsum works", "Steel fixing", "Panel wiring", "Fire alarm systems", "Hydraulics", "Driving (heavy vehicle)", "AutoCAD", "MEP coordination", "Quantity surveying", "Project management", "Excel", "Power BI", "IT support", "Networking", "Accounting", "IFRS", "Zakat and VAT", "Payroll", "Recruitment", "Labour law (KSA)", "Procurement", "Arabic", "English", "Hindi / Urdu"];
 
 let nextTalentId = 1;
 const sk = (name: string, level: SkillLevel): Skill => ({ id: nextTalentId++, name, level });
@@ -55,38 +74,138 @@ const cert = (name: string, issuer: string, issued: string, link?: string): Cert
 
 /** Demo skills and certificates per employee id. */
 const seedTalent: Record<string, { skills: Skill[]; certificates: Certificate[] }> = {
+  "EMP-1060": { skills: [sk("Safety supervision", "Advanced"), sk("Lift installation", "Advanced"), sk("Rigging", "Advanced"), sk("Controller programming", "Intermediate")], certificates: [cert("OSHA 30-Hour Construction", "OSHA", "2024-02-10")] },
+  "EMP-1061": { skills: [sk("Lift installation", "Advanced"), sk("Controller programming", "Intermediate"), sk("Rigging", "Intermediate")], certificates: [] },
+  "EMP-1062": { skills: [sk("Plumbing", "Advanced"), sk("Welding", "Beginner")], certificates: [] },
+  "EMP-1063": { skills: [sk("Electrical wiring", "Advanced"), sk("Controller programming", "Intermediate")], certificates: [cert("SEC Electrician Licence", "Saudi Electricity Company", "2023-08-01")] },
+  "EMP-1064": { skills: [sk("Carpentry", "Advanced"), sk("Painting", "Intermediate"), sk("Scaffolding", "Beginner")], certificates: [] },
+  "EMP-1065": { skills: [sk("AC installation", "Advanced"), sk("AC servicing", "Advanced"), sk("Electrical wiring", "Beginner")], certificates: [cert("EPA 608 Universal", "US EPA", "2022-04-18")] },
+  "EMP-1066": { skills: [sk("Maintenance & servicing", "Intermediate"), sk("AC servicing", "Beginner"), sk("Plumbing", "Beginner")], certificates: [] },
+  "EMP-1050": { skills: [sk("Procurement", "Intermediate"), sk("Excel", "Intermediate"), sk("Project management", "Beginner")], certificates: [] },
   "EMP-1048": { skills: [sk("Accounting", "Advanced"), sk("Excel", "Advanced"), sk("Zakat and VAT", "Intermediate"), sk("Power BI", "Beginner")], certificates: [cert("SOCPA Fellowship", "SOCPA", "2023-06-14")] },
-  "EMP-1046": { skills: [sk("Figma", "Advanced"), sk("UI design", "Advanced"), sk("HTML", "Intermediate"), sk("CSS", "Intermediate"), sk("UX research", "Beginner")], certificates: [cert("Google UX Design Certificate", "Google / Coursera", "2025-03-02", "https://www.coursera.org/professional-certificates/google-ux-design")] },
-  "EMP-1042": { skills: [sk("Figma", "Advanced"), sk("UX research", "Advanced"), sk("Adobe XD", "Intermediate")], certificates: [] },
-  "EMP-1038": { skills: [sk("TypeScript", "Advanced"), sk("React", "Advanced"), sk("Node.js", "Advanced"), sk("Agile / Scrum", "Intermediate")], certificates: [cert("AWS Certified Solutions Architect – Associate", "Amazon Web Services", "2024-09-20")] },
-  "EMP-1035": { skills: [sk("Digital marketing", "Advanced"), sk("SEO", "Intermediate"), sk("Content writing", "Intermediate")], certificates: [cert("Google Ads Search Certification", "Google", "2025-01-11")] },
+  "EMP-1046": { skills: [sk("Document control", "Advanced"), sk("Excel", "Advanced"), sk("AutoCAD", "Beginner")], certificates: [] },
+  "EMP-1042": { skills: [sk("Masonry", "Advanced"), sk("Painting", "Intermediate"), sk("Scaffolding", "Intermediate"), sk("Safety supervision", "Intermediate")], certificates: [cert("OSHA 10-Hour Construction", "OSHA", "2023-03-05")] },
+  "EMP-1038": { skills: [sk("MEP coordination", "Advanced"), sk("AutoCAD", "Advanced"), sk("Project management", "Advanced"), sk("Quantity surveying", "Intermediate")], certificates: [cert("Saudi Council of Engineers membership", "SCE", "2021-01-20")] },
+  "EMP-1035": { skills: [sk("Welding", "Advanced"), sk("Rigging", "Intermediate")], certificates: [cert("AWS Certified Welder", "American Welding Society", "2024-05-09")] },
   "EMP-1029": { skills: [sk("Recruitment", "Advanced"), sk("Labour law (KSA)", "Intermediate"), sk("Payroll", "Intermediate")], certificates: [cert("SHRM-CP", "SHRM", "2022-11-30")] },
-  "EMP-1024": { skills: [sk("JavaScript", "Advanced"), sk("React", "Intermediate"), sk("Python", "Intermediate"), sk("SQL", "Beginner")], certificates: [] },
+  "EMP-1024": { skills: [sk("IT support", "Advanced"), sk("Networking & cabling", "Intermediate"), sk("CCTV & security systems", "Intermediate")], certificates: [cert("CompTIA A+", "CompTIA", "2023-10-02")] },
 };
-const withTalent = (e: Omit<Employee, "skills" | "certificates">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }) });
+/** yyyy-mm-dd, `n` calendar days from today (negative = past), so demo expiry dates always look current. */
+function dayOffset(n: number) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Document types offered in the forms (anything else can be typed under "Other"). */
+export const documentTypes = ["Iqama", "Passport", "Work visa", "Driving licence", "Medical fitness", "Safety training", "Other"];
+/** Days before expiry that a document starts showing as "Expiring soon". */
+export const EXPIRY_WARNING_DAYS = 30;
+
+/** Demo documents per employee: [type, number, days until expiry]. Some are expired or close on purpose. */
+const seedDocs: Record<string, [string, string, number][]> = {
+  "EMP-1060": [["Iqama", "2391 405 118", 210], ["Passport", "P4418207", 900], ["Driving licence", "DL-7730192", 45], ["Safety training", "OSHA-30 #88213", 20]],
+  "EMP-1061": [["Iqama", "2417 882 034", -6], ["Passport", "M9021744", 400], ["Medical fitness", "MF-2026-0412", 120], ["Safety training", "OSHA-10 #55102", 160]],
+  "EMP-1062": [["Iqama", "2450 117 903", 12], ["Passport", "N3388016", 700], ["Safety training", "OSHA-10 #55188", -20]],
+  "EMP-1063": [["Iqama", "2388 640 275", 300], ["Passport", "T5520931", 25], ["Medical fitness", "MF-2026-0377", 8]],
+  "EMP-1064": [["Iqama", "2502 913 466", 150], ["Passport", "K1170458", 1200], ["Medical fitness", "MF-2026-0291", -2]],
+  "EMP-1065": [["Iqama", "2366 205 781", 27], ["Passport", "R6604127", 600], ["Driving licence", "DL-6612048", 500]],
+  "EMP-1066": [["Iqama", "2521 774 309", 90], ["Passport", "J2290318", 350], ["Safety training", "OSHA-10 #55247", 55]],
+  "EMP-1050": [["Iqama", "2311 506 842", 60], ["Passport", "L7712093", 820]],
+  "EMP-1048": [["Iqama", "2298 431 607", 240], ["Passport", "Z8805416", 1000]],
+  "EMP-1046": [["Iqama", "2342 077 915", 330], ["Passport", "V3319582", 540]],
+  "EMP-1038": [["Iqama", "2275 918 340", 18], ["Passport", "C4471065", 760]],
+};
+const docsFor = (id: string) => (seedDocs[id] ?? []).map(([type, number, days]) => ({ id: nextTalentId++, type, number, expires: dayOffset(days) }));
+
+const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id) });
 
 export const seedEmployees: Employee[] = ([
+  { id: "EMP-1060", name: "Faisal", email: "faisal@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "FA", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
+  { id: "EMP-1061", name: "Imran", email: "imran@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "IM", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
+  { id: "EMP-1062", name: "Salim", email: "salim@acme.co", department: "Plumbing", role: "Plumber", status: "Active", initials: "SA", color: avatarTints[2], phone: "+966 54 771 0382", extension: "—", workMode: "Site", salary: pay(4800, 400), insurance: insured("Tawuniya") },
+  { id: "EMP-1063", name: "Rashid", email: "rashid@acme.co", department: "Electrical", role: "Electrician", status: "Active", initials: "RA", color: avatarTints[3], phone: "+966 55 390 6624", extension: "—", workMode: "Site", salary: pay(5200, 400), insurance: insured("Medgulf") },
+  { id: "EMP-1064", name: "Junaid", email: "junaid@acme.co", department: "Civil & Finishing", role: "Carpenter", status: "Active", initials: "JU", color: avatarTints[4], phone: "+966 56 118 4053", extension: "—", workMode: "Site", salary: pay(3000, 300), insurance: insured("Medgulf") },
+  { id: "EMP-1065", name: "Shafeeq", email: "shafeeq@acme.co", department: "HVAC", role: "AC Technician", status: "Active", initials: "SH", color: avatarTints[0], phone: "+966 59 402 8817", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1066", name: "Noufal", email: "noufal@acme.co", department: "Maintenance", role: "Maintenance Technician", status: "On leave", initials: "NO", color: avatarTints[1], phone: "+966 50 933 1460", extension: "—", workMode: "Site", salary: pay(4500, 300), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1050", name: "Ahmed", email: "ahmed@acme.co", department: "Operations", role: "Operations Coordinator", status: "Active", initials: "AH", color: avatarTints[2], phone: "+966 50 274 5513", extension: "2108", workMode: "Office", salary: pay(9500, 500), insurance: insured("Medgulf") },
   { id: "EMP-1048", name: "Ashik", email: "ashik@acme.co", department: "Finance", role: "Accountant", status: "Active", initials: "AK", color: avatarTints[0], phone: "+966 59 128 6605", extension: "2512", workMode: "Office", salary: pay(10000, 500), insurance: insured("Al Rajhi Takaful") },
-  { id: "EMP-1046", name: "Nawas", email: "nawas@acme.co", department: "Design", role: "Product Designer", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(12000, 800), insurance: insured("Tawuniya") },
-  { id: "EMP-1042", name: "Riyas", email: "riyas@acme.co", department: "Design", role: "Senior Product Designer", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Office", salary: pay(14000, 600), insurance: insured("Tawuniya") },
-  { id: "EMP-1038", name: "Mansoor", email: "mansoor@acme.co", department: "Engineering", role: "Engineering Lead", status: "Active", initials: "MA", color: avatarTints[3], phone: "+966 50 381 2264", extension: "2310", workMode: "Office", salary: pay(22000, 1500), insurance: insured("Bupa Arabia") },
-  { id: "EMP-1035", name: "Umar", email: "umar@acme.co", department: "Marketing", role: "Marketing Manager", status: "Active", initials: "UM", color: avatarTints[4], phone: "+966 54 902 1187", extension: "2420", workMode: "Remote", salary: pay(18000, 1000), insurance: insured("Medgulf") },
+  { id: "EMP-1046", name: "Nawas", email: "nawas@acme.co", department: "Projects", role: "Document Controller", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(9000, 600), insurance: insured("Tawuniya") },
+  { id: "EMP-1042", name: "Riyas", email: "riyas@acme.co", department: "Civil & Finishing", role: "Civil Foreman", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Site", salary: pay(7500, 600), insurance: insured("Tawuniya") },
+  { id: "EMP-1038", name: "Mansoor", email: "mansoor@acme.co", department: "Projects", role: "Project Engineer (MEP)", status: "Active", initials: "MA", color: avatarTints[3], phone: "+966 50 381 2264", extension: "2310", workMode: "Office", salary: pay(16000, 1200), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1035", name: "Umar", email: "umar@acme.co", department: "Lifts & Escalators", role: "Welder", status: "Active", initials: "UM", color: avatarTints[4], phone: "+966 54 902 1187", extension: "2420", workMode: "Site", salary: pay(5000, 400), insurance: insured("Medgulf") },
   { id: "EMP-1029", name: "Yahya", email: "yahya@acme.co", department: "Human Resources", role: "HR Specialist", status: "On leave", initials: "YA", color: avatarTints[0], phone: "+966 56 447 3019", extension: "2205", workMode: "Office", salary: pay(11000, 500), insurance: insured("Tawuniya") },
-  { id: "EMP-1024", name: "Ashraf", email: "ashraf@acme.co", department: "Engineering", role: "Software Engineer", status: "Active", initials: "AF", color: avatarTints[1], phone: "+966 53 610 9952", extension: "2318", workMode: "Remote", salary: pay(15000, 750), insurance: insured("Bupa Arabia") },
-] as Omit<Employee, "skills" | "certificates">[]).map(withTalent);
+  { id: "EMP-1024", name: "Ashraf", email: "ashraf@acme.co", department: "IT", role: "IT Support Engineer", status: "Active", initials: "AF", color: avatarTints[1], phone: "+966 53 610 9952", extension: "2318", workMode: "Office", salary: pay(11000, 600), insurance: insured("Bupa Arabia") },
+] as Omit<Employee, "skills" | "certificates" | "documents">[]).map(withTalent);
+
+/** The trades that count as site crew (shown first when assigning crews). */
+export const fieldDepartments = ["Lifts & Escalators", "Electrical", "Plumbing", "HVAC", "Civil & Finishing", "Maintenance"];
+export const projectTypes = ["New installation", "Modernisation", "Maintenance contract", "Repair"];
+export const projectStatuses: Project["status"][] = ["Planned", "Active", "On hold", "Completed"];
+
+export const seedProjects: Project[] = [
+  { id: "PRJ-201", name: "Al Narjis Residential Tower", client: "Al Noor Developments", site: "Al Narjis district, Northern Ring Rd", city: "Riyadh", type: "New installation", lifts: 6, progress: 65, start: dayOffset(-75), end: dayOffset(40), status: "Active", supervisorId: "EMP-1060", backupSupervisorId: "EMP-1042" },
+  { id: "PRJ-202", name: "Olaya Business Centre", client: "Sahara Real Estate", site: "Olaya St, Al Olaya", city: "Riyadh", type: "Modernisation", lifts: 4, progress: 30, start: dayOffset(-30), end: dayOffset(55), status: "Active", supervisorId: "EMP-1060" },
+  { id: "PRJ-203", name: "Al Hamra Mall", client: "Red Sea Retail Co.", site: "Al Hamra, Prince Sultan Rd", city: "Jeddah", type: "Maintenance contract", lifts: 12, progress: 50, start: dayOffset(-180), end: dayOffset(185), status: "Active", supervisorId: "EMP-1050", backupSupervisorId: "EMP-1060" },
+  { id: "PRJ-204", name: "Al Malqa Clinic Annex", client: "Care Plus Medical", site: "Al Malqa, Anas Ibn Malik Rd", city: "Riyadh", type: "New installation", lifts: 3, progress: 0, start: dayOffset(14), end: dayOffset(120), status: "Planned", supervisorId: "EMP-1060" },
+  { id: "PRJ-205", name: "Corniche Villas", client: "Gulf Shore Homes", site: "Corniche Rd, Al Khobar", city: "Al Khobar", type: "Repair", lifts: 2, progress: 100, start: dayOffset(-60), end: dayOffset(-21), status: "Completed", supervisorId: "EMP-1050" },
+  { id: "PRJ-206", name: "Diriyah Boutique Hotel", client: "Heritage Hospitality", site: "At-Turaif, Diriyah", city: "Riyadh", type: "New installation", lifts: 5, progress: 15, start: dayOffset(-45), end: dayOffset(90), status: "On hold", notes: "Waiting for the client to finish the lift shafts." },
+];
+
+export const seedCrew: CrewAssignment[] = [
+  { employeeId: "EMP-1061", projectId: "PRJ-201", since: dayOffset(-75) },
+  { employeeId: "EMP-1064", projectId: "PRJ-201", since: dayOffset(-60) },
+  { employeeId: "EMP-1062", projectId: "PRJ-202", since: dayOffset(-30) },
+  { employeeId: "EMP-1063", projectId: "PRJ-202", since: dayOffset(-28) },
+  { employeeId: "EMP-1065", projectId: "PRJ-203", since: dayOffset(-120) },
+  { employeeId: "EMP-1066", projectId: "PRJ-203", since: dayOffset(-90) },
+];
+
+export const toolCategories = ["Power tools", "Lifting & rigging", "Measuring", "Electrical testing", "Welding", "Safety gear", "Access equipment"];
+export const toolConditions = ["Good", "Needs service", "Damaged", "Lost"];
+let nextMove = 1;
+const move = (kind: "Issued" | "Returned", days: number, extra: { projectId?: string; employeeId?: string; condition?: string }) => ({ id: nextMove++, kind, date: dayOffset(days), ...extra });
+export const seedTools: Tool[] = [
+  { id: "TL-001", name: "Chain hoist 2 t", category: "Lifting & rigging", serial: "CH-2T-0418", status: "Issued", projectId: "PRJ-201", employeeId: "EMP-1061", issuedOn: dayOffset(-70), dueBack: dayOffset(40), history: [move("Issued", -70, { projectId: "PRJ-201", employeeId: "EMP-1061" })] },
+  { id: "TL-002", name: "Laser plumb line", category: "Measuring", serial: "LP-5521", status: "Issued", projectId: "PRJ-201", employeeId: "EMP-1060", issuedOn: dayOffset(-74), dueBack: dayOffset(-3), history: [move("Issued", -74, { projectId: "PRJ-201", employeeId: "EMP-1060" })] },
+  { id: "TL-003", name: "Insulation tester", category: "Electrical testing", serial: "IT-1507", status: "Issued", projectId: "PRJ-202", employeeId: "EMP-1063", issuedOn: dayOffset(-28), dueBack: dayOffset(55), history: [move("Issued", -28, { projectId: "PRJ-202", employeeId: "EMP-1063" })] },
+  { id: "TL-004", name: "Hammer drill (SDS)", category: "Power tools", serial: "HD-8830", status: "Issued", projectId: "PRJ-202", employeeId: "EMP-1062", issuedOn: dayOffset(-30), history: [move("Issued", -30, { projectId: "PRJ-202", employeeId: "EMP-1062" })] },
+  { id: "TL-005", name: "Full-body harness", category: "Safety gear", serial: "FH-2210", status: "Issued", projectId: "PRJ-201", employeeId: "EMP-1064", issuedOn: dayOffset(-60), history: [move("Issued", -60, { projectId: "PRJ-201", employeeId: "EMP-1064" })] },
+  { id: "TL-006", name: "Full-body harness", category: "Safety gear", serial: "FH-2211", status: "In store", history: [move("Issued", -50, { projectId: "PRJ-205", employeeId: "EMP-1062" }), move("Returned", -21, { condition: "Good" })] },
+  { id: "TL-007", name: "Arc welding set", category: "Welding", serial: "AW-0093", status: "Under repair", history: [move("Issued", -58, { projectId: "PRJ-205", employeeId: "EMP-1061" }), move("Returned", -21, { condition: "Damaged" })] },
+  { id: "TL-008", name: "Mobile scaffold tower", category: "Access equipment", serial: "ST-3001", status: "Issued", projectId: "PRJ-203", issuedOn: dayOffset(-100), history: [move("Issued", -100, { projectId: "PRJ-203" })] },
+  { id: "TL-009", name: "Digital multimeter", category: "Electrical testing", serial: "MM-7742", status: "In store", history: [] },
+  { id: "TL-010", name: "Cordless impact driver", category: "Power tools", serial: "ID-4406", status: "Lost", history: [move("Issued", -40, { projectId: "PRJ-206", employeeId: "EMP-1064" }), move("Returned", -10, { condition: "Lost" })] },
+];
+
+export const incidentTypes: Incident["type"][] = ["Accident", "Near miss", "Unsafe condition", "First aid", "Missing tool", "Site issue"];
+export const seedIncidents: Incident[] = [
+  { id: 8001, date: dayOffset(-3), time: "10:20", projectId: "PRJ-201", type: "Near miss", severity: "High", employeeIds: ["EMP-1064"], description: "A bracket slipped from the 5th floor landing and fell down the shaft. No one was below.", action: "Stopped work in the shaft; toolbox talk on securing parts; added a toe board at landings.", status: "Open", reportedBy: "Faisal" },
+  { id: 8002, date: dayOffset(-12), time: "14:05", projectId: "PRJ-202", type: "First aid", severity: "Low", employeeIds: ["EMP-1062"], description: "Small cut on the hand while cutting guide rail brackets.", action: "Cleaned and dressed on site. Reminded crew to wear cut-resistant gloves.", status: "Closed", reportedBy: "Faisal", closedOn: dayOffset(-12) },
+  { id: 8003, date: dayOffset(-26), time: "09:40", projectId: "PRJ-203", type: "Unsafe condition", severity: "Medium", employeeIds: [], description: "Machine room door left unlocked and no warning sign.", action: "Lock fitted, sign posted, mall facilities team informed.", status: "Closed", reportedBy: "Shafeeq", closedOn: dayOffset(-24) },
+  { id: 8004, date: dayOffset(-47), time: "11:15", projectId: "PRJ-205", type: "Accident", severity: "Medium", employeeIds: ["EMP-1061"], description: "Twisted ankle stepping off the car top during a repair.", action: "Clinic visit, 2 days rest. Added a step to the car-top access routine.", status: "Closed", reportedBy: "Ahmed", closedOn: dayOffset(-44) },
+];
+
+function migrateWorkMode(mode: string | undefined, department: string): WorkMode {
+  if (mode === "Site" || mode === "Office") return mode;
+  return fieldDepartments.includes(department) ? "Site" : "Office";
+}
 
 /** Fills in fields that older saved employees (or quick-added ones) don't have yet. */
 export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, "id" | "name">): Employee {
   const seed = seedEmployees.find((entry) => entry.id === person.id);
   return {
     email: `${person.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, department: "Operations", role: "Team member", status: "Active", initials: person.name.slice(0, 2).toUpperCase(), color: avatarTints[0],
-    phone: "—", extension: "—", workMode: "Office", salary: { basic: 0, housing: 0, transport: 0, other: 0 }, insurance: insured("Tawuniya"),
-    skills: [], certificates: [],
+    phone: "—", extension: "—", salary: { basic: 0, housing: 0, transport: 0, other: 0 }, insurance: insured("Tawuniya"),
+    skills: [], certificates: [], documents: [],
     ...seed,
     ...person,
     ...(seed && !person.salary ? { salary: seed.salary } : {}),
-    ...(seed && !person.skills ? { skills: seed.skills } : {}),
+    // Field workers saved before trades were added get their demo trades.
+    ...(seed && (!person.skills || (person.skills.length === 0 && fieldDepartments.includes(seed.department))) ? { skills: seed.skills } : {}),
     ...(seed && !person.certificates ? { certificates: seed.certificates } : {}),
+    ...(!person.documents ? { documents: seed?.documents ?? [] } : {}),
+    // Older saved work modes (Office/Remote, On site/Off site): field crews become Site, everyone else Office.
+    workMode: migrateWorkMode(person.workMode, person.department ?? seed?.department ?? "Operations"),
   } as Employee;
 }
 
@@ -95,13 +214,13 @@ export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, 
  * so approving one here updates the employee's own history too.
  */
 export const seedLeaves: Leave[] = [
-  { id: 7101, name: "Yahya", kind: "Annual leave", dates: "Dec 7 – 9, 2026", initials: "YA", color: avatarTints[3], status: "Pending", reason: "Family wedding in Jeddah." },
-  { id: 7002, name: "Nawas", kind: "Personal day", dates: "Dec 3, 2026", initials: "NA", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
-  { id: 7102, name: "Ashraf", kind: "Sick leave", dates: "Nov 24, 2026", initials: "AF", color: avatarTints[4], status: "Pending", reason: "Fever; doctor advised one day of rest.", late: true },
-  { id: 7103, name: "Ashik", kind: "Annual leave", dates: "Dec 14 – 17, 2026", initials: "AK", color: avatarTints[0], status: "Pending", reason: "Umrah trip with family." },
-  { id: 7001, name: "Nawas", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "NA", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
-  { id: 7104, name: "Mansoor", kind: "Annual leave", dates: "Nov 2 – 5, 2026", initials: "MA", color: avatarTints[3], status: "Approved", reason: "Visiting family in Riyadh." },
-  { id: 7105, name: "Umar", kind: "Personal day", dates: "Oct 22, 2026", initials: "UM", color: avatarTints[2], status: "Rejected", reason: "Car registration renewal; clashed with the campaign launch." },
+  { id: 7101, start: "2026-12-07", end: "2026-12-09", name: "Yahya", kind: "Annual leave", dates: "Dec 7 – 9, 2026", initials: "YA", color: avatarTints[3], status: "Pending", reason: "Family wedding in Jeddah." },
+  { id: 7002, start: "2026-12-03", end: "2026-12-03", name: "Nawas", kind: "Personal day", dates: "Dec 3, 2026", initials: "NA", color: avatarTints[1], status: "Pending", reason: "Moving to a new apartment." },
+  { id: 7102, start: "2026-11-24", end: "2026-11-24", name: "Ashraf", kind: "Sick leave", dates: "Nov 24, 2026", initials: "AF", color: avatarTints[4], status: "Pending", reason: "Fever; doctor advised one day of rest.", late: true },
+  { id: 7103, start: "2026-12-14", end: "2026-12-17", name: "Ashik", kind: "Annual leave", dates: "Dec 14 – 17, 2026", initials: "AK", color: avatarTints[0], status: "Pending", reason: "Umrah trip with family." },
+  { id: 7001, start: "2026-11-17", end: "2026-11-19", name: "Nawas", kind: "Annual leave", dates: "Nov 17 – 19, 2026", initials: "NA", color: avatarTints[1], status: "Approved", reason: "Short holiday with family." },
+  { id: 7104, start: "2026-11-02", end: "2026-11-05", name: "Mansoor", kind: "Annual leave", dates: "Nov 2 – 5, 2026", initials: "MA", color: avatarTints[3], status: "Approved", reason: "Visiting family in Riyadh." },
+  { id: 7105, start: "2026-10-22", end: "2026-10-22", name: "Umar", kind: "Personal day", dates: "Oct 22, 2026", initials: "UM", color: avatarTints[2], status: "Rejected", reason: "Car registration renewal; clashed with the campaign launch." },
 ];
 
 /** Earlier demo names, so data already saved in the browser is renamed on load. */
@@ -114,6 +233,7 @@ export const legacyPeople: Record<string, { name: string; email: string; initial
   "Demi Wilkinson": { name: "Yahya", email: "yahya@acme.co", initials: "YA" },
   "Candice Wu": { name: "Ashraf", email: "ashraf@acme.co", initials: "AF" },
   "Natali Craig": { name: "Ashik", email: "ashik@acme.co", initials: "AK" },
+  "Adhmed": { name: "Ahmed", email: "ahmed@acme.co", initials: "AH" },
 };
 export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "nawas@acme.co" };
 
@@ -126,7 +246,7 @@ function workday(n: number) {
 }
 export function seedWfhRequests(): WfhRequest[] {
   return [
-    { id: 9001, employeeId: "EMP-1042", name: "Riyas", initials: "RI", color: avatarTints[2], start: workday(2), end: workday(3), reason: "Waiting for a furniture delivery at home.", status: "Pending", requestedAt: new Date().toISOString() },
+    { id: 9001, employeeId: "EMP-1050", name: "Ahmed", initials: "AH", color: avatarTints[2], start: workday(2), end: workday(3), reason: "Waiting for a furniture delivery at home.", status: "Pending", requestedAt: new Date().toISOString() },
     { id: 9002, employeeId: "EMP-1048", name: "Ashik", initials: "AK", color: avatarTints[0], start: workday(5), end: workday(5), reason: "Focus day to close the month-end reports.", status: "Pending", requestedAt: new Date().toISOString() },
     { id: 9003, employeeId: "EMP-1038", name: "Mansoor", initials: "MA", color: avatarTints[3], start: workday(-7), end: workday(-6), reason: "Car in for service.", status: "Approved", requestedAt: new Date(Date.now() - 12 * 86400000).toISOString() },
     { id: 9004, employeeId: "EMP-1046", name: "Nawas", initials: "NA", color: avatarTints[1], start: workday(-11), end: workday(-11), reason: "Doctor's appointment in the morning.", status: "Approved", requestedAt: new Date(Date.now() - 18 * 86400000).toISOString() },
@@ -142,7 +262,9 @@ export const seedPersonalLeave: PersonalLeave[] = [
 
 export const demoUsers: DemoUser[] = [
   { email: "admin@acme.co", password: "Admin123!", name: "Kamar", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "KA", employeeId: "EMP-1001" },
-  { email: "nawas@acme.co", password: "Employee123!", name: "Nawas", role: "employee", department: "Design", jobTitle: "Product Designer", initials: "NA", employeeId: "EMP-1046" },
+  { email: "nawas@acme.co", password: "Employee123!", name: "Nawas", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "NA", employeeId: "EMP-1046" },
+  { email: "faisal@acme.co", password: "Supervisor123!", name: "Faisal", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "FA", employeeId: "EMP-1060" },
+  { email: "imran@acme.co", password: "Worker123!", name: "Imran", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "IM", employeeId: "EMP-1061" },
 ];
 
 
@@ -151,7 +273,12 @@ export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management",
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
   { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
-  { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Projects", icon: FolderKanban }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
+  { title: "Sites", items: [
+    { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat }, { label: "Site attendance", icon: MapPinCheck },
+    { label: "Timesheets", icon: Timer }, { label: "Skills & trades", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
+    { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" }, { label: "Worker documents", icon: FileBadge, count: "docs" },
+  ] },
+  { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
   { title: "Operations", items: [{ label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet }] },
   { title: "System", items: [{ label: "Settings", icon: Settings }] },
 ];
@@ -173,7 +300,12 @@ export const toneByStatus: Record<string, string> = {
   Pending: "warning", "Low stock": "warning", Late: "warning", "On leave": "warning", Medium: "warning", Important: "warning", Department: "warning",
   Rejected: "danger", Overdue: "danger", High: "danger", Restricted: "danger",
   "In progress": "info", "Workday complete": "info", Normal: "info",
-  "Remote work": "violet", Remote: "violet", Office: "info", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
+  "On site": "info", "Off site": "violet",
+  Absent: "danger", "Not in yet": "neutral", "In store": "success", Issued: "info", "Under repair": "warning", Lost: "danger",
+  Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
+  Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
+  Expired: "danger", "Expiring soon": "warning", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
+  "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
 };
 
 export const pageDescriptions: Record<string, string> = {
@@ -182,12 +314,19 @@ export const pageDescriptions: Record<string, string> = {
   Attendance: "Who is in the office, remote or on leave, with check-in times, hours and history.",
   "Leave management": "Review requests and keep time off moving smoothly.",
   Tasks: "Plan work, assign owners, and track what is moving.",
-  Projects: "Keep project teams and milestones in sync.",
+  Projects: "Every site you are working on: client, lifts, progress, supervisor and crew.",
+  "Crew assignment": "Who is working at which site. Assign, move or free up workers in one place.",
+  "Site attendance": "Who checked in at which site today, who is absent, and who arrived late. Shift starts 7:00 AM.",
+  Timesheets: "Hours per worker per site each month, with overtime and overtime pay, ready for payroll.",
+  "Skills & trades": "Who can do what.",
+  "Tools & equipment": "What was issued to which site or worker, what came back, and what is overdue.",
+  "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
+  "Worker documents": `Iqama, passport, visa and licence expiry dates. Anything expiring within ${EXPIRY_WARNING_DAYS} days is flagged.`,
   Documents: "Find and organize your team's shared files.",
   Inventory: "Track stock levels and inventory movement.",
   Finance: "Manage expenses, budgets, and approvals.",
   Announcements: "Share updates with the people who need them.",
-  Reports: "Understand the health of your organization.",
+  Reports: "Manpower per site, labour cost per project and attendance by site. Every table exports to CSV.",
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
   "My skills": "Keep your skills and certificates up to date so the company knows what you can do.",
