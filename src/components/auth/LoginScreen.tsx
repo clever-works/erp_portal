@@ -1,18 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, HardHat, Lock, Mail, ShieldCheck, UserRound, Users } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { demoUsers } from "@/lib/data";
 import type { DemoUser } from "@/lib/types";
 import Brand from "@/components/layout/Brand";
 import LoginShowcase from "./LoginShowcase";
 
-const ROLE = {
-  admin: { label: "Administrator", short: "Admin", icon: ShieldCheck },
-  employee: { label: "Office staff", short: "Office", icon: UserRound },
-  supervisor: { label: "Supervisor", short: "Supervisor", icon: Users },
-  worker: { label: "Site worker", short: "Worker", icon: HardHat },
-} as const;
+/** Short role names for the demo logins list. Each account opens its own portal after sign-in. */
+const ROLE_SHORT = { admin: "Admin", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
 
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */
@@ -26,10 +22,9 @@ type LoginScreenProps = {
   onDemoFill: (user: DemoUser) => void;
 };
 
-/** Sign-in page: animated colour backdrop, floating product preview, and a glass sign-in card with a role switch. */
+/** Sign-in page: animated colour backdrop, floating product preview, and a glass sign-in card (the account decides which portal opens). */
 export default function LoginScreen({ dark = false, email, password, error, onEmailChange, onPasswordChange, onSubmit, onDemoFill }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
-  const activeRole = demoUsers.find((user) => user.email === email.trim().toLowerCase())?.role;
 
   return <main className={`auth-page${dark ? " dark" : ""}`}>
     <div className="auth-blob blob-1" aria-hidden="true" />
@@ -51,17 +46,6 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
       <div className="auth-card" aria-labelledby="sign-in-title">
         <Brand className="auth-card-brand" />
         <h2 id="sign-in-title">Welcome back</h2>
-        <p className="auth-sub">Choose how you want to sign in.</p>
-
-        <div className="role-switch" role="group" aria-label="Demo role">
-          {demoUsers.map((user) => {
-            const Icon = ROLE[user.role].icon;
-            return <button key={user.email} type="button" className={activeRole === user.role ? "active" : ""} aria-pressed={activeRole === user.role} onClick={() => onDemoFill(user)}>
-              <Icon size={16} aria-hidden="true" />{ROLE[user.role].label}
-            </button>;
-          })}
-        </div>
-
         <form onSubmit={onSubmit}>
           <label className="field">
             <span>Work email</span>
@@ -81,7 +65,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
         <div className="demo-logins">
           <p>Demo logins</p>
           {demoUsers.map((user) => <button type="button" key={user.email} onClick={() => onDemoFill(user)}>
-            <b>{ROLE[user.role].short}</b><span>{user.email}</span><code>{user.password}</code>
+            <b>{ROLE_SHORT[user.role]}</b><span>{user.email}</span><code>{user.password}</code>
           </button>)}
         </div>
         <p className="auth-note">Demo sign-in only. It is stored in this browser and not connected to a server.</p>

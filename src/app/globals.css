@@ -1395,3 +1395,6 @@ select { white-space: nowrap; }
 .barcol:hover::after { display: block; }
 .barcol:first-child::after { left: 0; transform: none; }
 .barcol:last-child::after { left: auto; right: 0; transform: none; }
+
+/* Sign-in: no role switch any more, so the heading needs its own space above the form. */
+.auth-card h2 + form { margin-top: 22px; }
