@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { ChevronRight, Menu, Moon, Sun } from "lucide-react";
 import type { DemoUser, InboxNotice, NavItem } from "@/lib/types";
 import { BrandMark } from "./Brand";
@@ -32,6 +32,14 @@ export default function Topbar({ title, menuOpen, onToggleMenu, onCloseMenu, nav
   const [openPanel, setOpenPanel] = useState<"notifications" | "profile" | null>(null);
   const toggle = (panel: "notifications" | "profile") => setOpenPanel(openPanel === panel ? null : panel);
   const close = () => setOpenPanel(null);
+  // An open menu closes on a click anywhere outside it, or on Esc.
+  useEffect(() => {
+    if (!openPanel) return;
+    const onDown = (event: PointerEvent) => { if (!(event.target as Element).closest?.(".panel-anchor")) setOpenPanel(null); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenPanel(null); };
+    document.addEventListener("pointerdown", onDown); document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [openPanel]);
 
   return <header className="topbar">
     <button className="mobilemenu" onClick={onToggleMenu} onKeyDown={(event) => { if (event.key === "Escape") onCloseMenu(); }} aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen}><Menu size={20} aria-hidden="true" /></button>

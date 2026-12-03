@@ -12,9 +12,8 @@ import Badge from "@/components/ui/Badge";
 type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; activeCrew: CrewAssignment[]; notify: (message: string) => void };
 
 const sar = (n: number) => formatSAR(Math.round(n)).replace(/\.00$/, "");
-const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
 
-/** Admin Reports: manpower per site, labour cost per project and attendance per site for a month. Every table exports to CSV. */
+/** Admin Reports: manpower per site and labour cost per project for a month. Every table exports to CSV. */
 export default function SiteReportsPanel({ employees, projects, crew, activeCrew, notify }: Props) {
   const months = monthOptions();
   const [month, setMonth] = useState(months[0].value);
@@ -39,18 +38,11 @@ export default function SiteReportsPanel({ employees, projects, crew, activeCrew
     return { project: p, workers: new Set(lines.map((r) => r.employee.id)).size, days: sum(lines, (r) => r.daysWorked), regular: sum(lines, (r) => r.regularMinutes) / 60, overtime: sum(lines, (r) => r.overtimeMinutes) / 60, wages: labour - overtimePay, overtimePay, total: labour };
   }).filter((c) => c.days > 0 || c.project.status === "Active");
 
-  // 3. Attendance per site for the month.
-  const attendance = openProjects.map((p) => {
-    const lines = sheet.filter((r) => r.projectId === p.id);
-    const present = sum(lines, (r) => r.daysWorked); const late = sum(lines, (r) => r.late); const absent = sum(lines, (r) => r.absent); const leave = sum(lines, (r) => r.leave);
-    return { project: p, expected: present + absent, present, late, absent, leave };
-  }).filter((a) => a.expected + a.leave > 0);
-
   const exportTable = (name: string, columns: string[], rows: string[][]) => { downloadCsv(`${name}-${month}.csv`, columns, rows); notify(`${name.replace(/-/g, " ")} report exported`); };
 
   const exportManpower = () => exportTable("manpower-per-site", ["Project", "City", "Status", "Crew today", ...titles, `Worker-days (${monthName})`], manpower.map((m) => [m.project.name, m.project.city, m.project.status, String(m.total), ...m.byTitle.map(String), String(m.workerDays)]));
   const exportCost = () => exportTable("cost-per-project", ["Project", "Client", "Workers", "Worker-days", "Regular hours", "Overtime hours", "Wages (SAR)", "Overtime pay (SAR)", "Total labour cost (SAR)"], cost.map((c) => [c.project.name, c.project.client, String(c.workers), String(c.days), c.regular.toFixed(1), c.overtime.toFixed(1), c.wages.toFixed(2), c.overtimePay.toFixed(2), c.total.toFixed(2)]));
-  const exportAttendance = () => exportTable("site-attendance-summary", ["Project", "City", "Expected worker-days", "Worked", "Late", "Absent", "Leave", "Attendance %"], attendance.map((a) => [a.project.name, a.project.city, String(a.expected), String(a.present), String(a.late), String(a.absent), String(a.leave), pct(a.present, a.expected)]));
+
 
   const exportButton = (onClick: () => void, disabled: boolean) => <button className="outline small-btn" disabled={disabled} onClick={onClick}><Download size={14} aria-hidden="true" /> CSV</button>;
   const table = (label: string, head: ReactNode, body: ReactNode, foot?: ReactNode) => <div className="tablewrap" role="region" aria-label={label} tabIndex={0}><table className="table" aria-label={label}><thead>{head}</thead><tbody>{body}</tbody>{foot && <tfoot>{foot}</tfoot>}</table></div>;
@@ -59,7 +51,7 @@ export default function SiteReportsPanel({ employees, projects, crew, activeCrew
     <div className="filters">
       <select className="filterselect wide-select" aria-label="Report month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
       <span className="filters-count wide-note">Costs use each worker&apos;s monthly package ÷ 30 per day worked, plus overtime pay.</span>
-      <button className="outline" onClick={() => { exportManpower(); exportCost(); exportAttendance(); notify("All three reports exported"); }}><Download size={15} aria-hidden="true" /> Export all</button>
+      <button className="outline" onClick={() => { exportManpower(); exportCost(); notify("Both reports exported"); }}><Download size={15} aria-hidden="true" /> Export all</button>
     </div>
 
     <div className="report-stack">
@@ -80,13 +72,6 @@ export default function SiteReportsPanel({ employees, projects, crew, activeCrew
         {cost.length === 0 && <div className="emptystate">No site work recorded in {monthName}.</div>}
       </Card>
 
-      <Card flush>
-        <PanelHeader padded title="Attendance summary by site" subtitle={`Worker-days present, late, absent and on leave, ${monthName}.`} action={exportButton(exportAttendance, attendance.length === 0)} />
-        {table("Attendance summary by site",
-          <tr><th scope="col">Project</th><th scope="col" className="num-col">Expected</th><th scope="col" className="num-col">Worked</th><th scope="col" className="num-col">Late</th><th scope="col" className="num-col">Absent</th><th scope="col" className="num-col">Leave</th><th scope="col" className="num-col">Attendance</th></tr>,
-          attendance.map((a) => <tr key={a.project.id}><td><strong className="strong-cell">{a.project.name}</strong><span className="person-sub">{a.project.city}</span></td><td className="num-col">{a.expected}</td><td className="num-col">{a.present}</td><td className={`num-col${a.late ? " warning-cell" : " muted-cell"}`}>{a.late}</td><td className={`num-col${a.absent ? " danger-cell" : " muted-cell"}`}>{a.absent}</td><td className="num-col muted-cell">{a.leave}</td><td className="num-col"><span className="num-cell">{pct(a.present, a.expected)}</span></td></tr>))}
-        {attendance.length === 0 && <div className="emptystate">No site attendance in {monthName}.</div>}
-      </Card>
     </div>
   </>;
 }

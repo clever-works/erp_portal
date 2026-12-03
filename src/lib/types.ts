@@ -12,10 +12,22 @@ export type StoredFile = { name: string; type: string; dataUrl: string };
 export type Certificate = { id: number; name: string; issuer: string; issued: string; link?: string; file?: StoredFile };
 /** An ID or permit with an expiry date (Iqama, passport, visa, licence…). `expires` is yyyy-mm-dd. */
 export type WorkerDocument = { id: number; type: string; number: string; expires: string; file?: StoredFile };
+/** Extra HR fields from the client's "Employee Detail" sheet. Dates are yyyy-mm-dd. */
+export type EmployeeDetails = Partial<Record<
+  | "fatherName" | "nationality" | "dob" | "gender" | "maritalStatus" | "education" | "homeAddress"
+  | "gosiStart" | "qiwaStart" | "qiwaEnd" | "visaType" | "manager" | "workLocation" | "sponsor" | "profession"
+  | "hireDate" | "lastWorkingDate" | "insuranceNo" | "insuranceClass" | "insuranceStart" | "insuranceExpiry"
+  | "endOfService" | "bankName" | "iban" | "costCenter", string>>;
+/** A family member on the employee's sponsorship or insurance (the "Dependents" sheet). */
+export type Dependent = {
+  id: number; category: string; name: string; relation: string; gender: string; iqamaNo: string; iqamaExpiry: string; dob: string;
+  insuranceCompany: string; insuranceNo: string; insuranceClass: string; insuranceStart: string; insuranceExpiry: string;
+};
 export type Employee = {
   id: string; name: string; email: string; department: string; role: string; status: string; initials: string; color: string;
   phone: string; extension: string; workMode: WorkMode; salary: SalaryPackage; insurance: Insurance;
   skills: Skill[]; certificates: Certificate[]; documents: WorkerDocument[];
+  details?: EmployeeDetails; dependents?: Dependent[];
 };
 export type ProjectStatus = "Planned" | "Active" | "On hold" | "Completed";
 /** A job at one site: lift installation, modernisation, maintenance contract or repair. Dates are yyyy-mm-dd. */
@@ -43,13 +55,28 @@ export type FieldMark = {
   date: string; employeeId: string; projectId: string | null; status: "Present" | "Absent";
   checkInAt?: string; checkOutAt?: string; location?: { lat: number; lng: number } | null; markedBy: string; self: boolean;
 };
+/**
+ * A worker's bill for something they paid for the job (fuel, a small part, a taxi to site…).
+ * Approved claims are paid back with the salary of `payMonth` (yyyy-mm); they show as Paid once that payroll is paid.
+ */
+export type ExpenseClaim = {
+  id: number; employeeId: string; projectId?: string; date: string; category: string; amount: number; description: string;
+  receipt?: StoredFile; status: "Pending" | "Approved" | "Rejected"; submittedAt: string; decidedOn?: string; payMonth?: string; note?: string;
+};
+/** One person's salary for one month. Months without a saved entry use the default (paid on payday once it has passed). */
+export type PayrollEntry = { status: "Pending" | "Approved" | "Paid"; approvedOn?: string; paidOn?: string };
+/** month (yyyy-mm) → employee id → entry */
+export type PayrollRecords = Record<string, Record<string, PayrollEntry>>;
+/** Site materials that get used up (lift parts, pipes, cable, AC gas, cement…). */
+export type MaterialMovement = { id: number; kind: "Received" | "Issued" | "Returned"; date: string; qty: number; projectId?: string; note?: string; by?: string };
+export type Material = { id: string; name: string; category: string; unit: string; inStore: number; minLevel: number; unitCost: number; movements: MaterialMovement[] };
 export type Incident = {
   id: number; date: string; time: string; projectId: string; type: IncidentType; severity: "Low" | "Medium" | "High";
   employeeIds: string[]; description: string; action: string; status: "Open" | "Closed"; reportedBy: string; closedOn?: string;
 };
 /** Fields an admin fills in when adding a team member. */
-export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance"> & { skills?: Skill[] };
-/** A group of skills on Skills & trades and in the Add employee form (admins can add skills). */
+export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
+/** A group of skills on Skills and in the Add employee form (admins can add skills). */
 export type SkillCategory = { name: string; skills: string[] };
 export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee" | "supervisor" | "worker"; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
@@ -63,7 +90,7 @@ export type Department = { name: string; head: string; headcount: number; budget
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "docs" | "incidents"; employeeOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "docs" | "incidents" | "claims"; employeeOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
 export type NavGroup = { title: string; items: NavItem[] };
 export type Dataset = { columns: string[]; rows: string[][] };

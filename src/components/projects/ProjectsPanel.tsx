@@ -87,7 +87,7 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
             <td className="muted-cell">{formatDate(p.start)} – {formatDate(p.end)}</td>
             <td><Badge value={p.status} /></td>
             <td className="actions-col"><TableActionMenu label={p.name}>
-              <button onClick={() => setOpenId(p.id)}>Manage project</button>
+              <button onClick={() => setOpenId(p.id)}>Edit</button>
               {projectStatuses.filter((s) => s !== p.status).map((s) => <button key={s} onClick={() => { onUpdate(p.id, { status: s, ...(s === "Completed" ? { progress: 100 } : {}) }); notify(`${p.name} marked as ${s.toLowerCase()}`); }}>Mark as {s.toLowerCase()}</button>)}
             </TableActionMenu></td>
           </tr>)}</tbody>

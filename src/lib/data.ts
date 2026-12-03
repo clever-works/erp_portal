@@ -1,5 +1,5 @@
-import { Activity, Banknote, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, MapPinCheck, Package, Settings, ShieldAlert, Timer, Users, Wallet, Wrench } from "lucide-react";
-import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Employee, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
+import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, MapPinCheck, Package, Settings, ShieldAlert, Timer, Users, Wallet, Wrench } from "lucide-react";
+import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
 export const avatarTints = ["#bbefff", "#befcff", "#fee9d5", "#fce2e0", "#fdfcdc"];
@@ -42,7 +42,9 @@ export const seedAnnouncements: Announcement[] = [
 ];
 
 /** Company details used on payslips and as the default insured company. */
-export const company = { name: "Acme Arabia Trading Co.", crNumber: "1010 456 789", city: "Riyadh, Saudi Arabia", payday: 27 };
+/** Older demo company names, replaced on load in saved data. */
+export const legacyCompanyNames = ["Acme Arabia Trading Co.", "Acme Corporation"];
+export const company = { name: "Bcore", crNumber: "1010 456 789", city: "Riyadh, Saudi Arabia", payday: 27 };
 
 /** Saudi health insurers offered in the forms. */
 export const insurers = ["Tawuniya", "Bupa Arabia", "Medgulf", "Al Rajhi Takaful", "Walaa Insurance", "Malath Insurance", "GIG Saudi"];
@@ -53,7 +55,7 @@ const insured = (provider: string): Insurance => ({ provider, insuredCompany: co
 
 export const skillLevels: SkillLevel[] = ["Beginner", "Intermediate", "Advanced"];
 /** Suggestions shown while typing a skill (anything else can be typed too). */
-/** Site trades (shown on Skills & trades and offered first when adding a skill to a field worker). */
+/** Site trades (shown on Skills and offered first when adding a skill to a field worker). */
 /** Skill categories for field and IT staff. "General" skills fit any worker. Admins can add skills (saved in the browser). */
 export const seedSkillCategories: SkillCategory[] = [
   { name: "Lifts", skills: ["Lift installation", "Controller programming"] },
@@ -114,10 +116,69 @@ const seedDocs: Record<string, [string, string, number][]> = {
   "EMP-1048": [["Iqama", "2298 431 607", 240], ["Passport", "Z8805416", 1000]],
   "EMP-1046": [["Iqama", "2342 077 915", 330], ["Passport", "V3319582", 540]],
   "EMP-1038": [["Iqama", "2275 918 340", 18], ["Passport", "C4471065", 760]],
+  "EMP-1042": [["Iqama", "2289 334 571", 140], ["Passport", "U2209817", 650]],
+  "EMP-1035": [["Iqama", "2433 870 126", 75], ["Passport", "AB5530291", 480]],
+  "EMP-1024": [["Iqama", "2398 152 604", 260], ["Passport", "W1180342", 900]],
 };
 const docsFor = (id: string) => (seedDocs[id] ?? []).map(([type, number, days]) => ({ id: nextTalentId++, type, number, expires: dayOffset(days) }));
 
-const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id) });
+
+/**
+ * Demo HR details for the "Employee Detail" sheet columns.
+ * [nationality, father's name, date of birth, marital status, education, home address, hire date, manager,
+ *  work location, Iqama profession, insurance no, insurance class, bank, IBAN, cost center]
+ */
+const seedDetailRows: Record<string, [string, string, string, string, string, string, string, string, string, string, string, string, string, string, string]> = {
+  "EMP-1060": ["Indian", "Abdul Rahman", "1984-03-12", "Married", "Diploma in Mechanical Engineering", "Al Narjis, Riyadh", "2016-05-10", "Mansoor", "Al Narjis Residential Tower", "Elevator Supervisor", "TAW-4471-0260", "B", "Al Rajhi Bank", "SA03 8000 0000 6080 1016 7519", "CC-110 Lifts"],
+  "EMP-1061": ["Pakistani", "Muhammad Akram", "1991-07-04", "Married", "Technical Diploma (Elevators)", "Al Malaz, Riyadh", "2019-02-17", "Faisal", "Al Narjis Residential Tower", "Elevator Technician", "TAW-4471-0261", "C", "Al Rajhi Bank", "SA44 8000 0000 6080 1023 4410", "CC-110 Lifts"],
+  "EMP-1062": ["Indian", "Abdul Kareem", "1988-11-21", "Married", "ITI Plumbing", "Al Olaya, Riyadh", "2018-09-02", "Faisal", "Olaya Business Centre", "Plumber", "TAW-4471-0262", "C", "Bank Albilad", "SA15 1500 0999 1234 5678 0001", "CC-130 Plumbing"],
+  "EMP-1063": ["Pakistani", "Ghulam Rasool", "1990-01-30", "Single", "Diploma in Electrical", "Al Sulay, Riyadh", "2020-03-15", "Faisal", "Olaya Business Centre", "Electrician", "MED-8820-1063", "C", "Riyad Bank", "SA62 2000 0002 4518 9930 1001", "CC-120 Electrical"],
+  "EMP-1064": ["Bangladeshi", "Abdul Jalil", "1993-06-18", "Single", "Secondary School", "Al Aziziyah, Riyadh", "2021-08-01", "Riyas", "Al Narjis Residential Tower", "Carpenter", "MED-8820-1064", "C", "Alinma Bank", "SA71 0500 0068 2029 4471 5003", "CC-150 Civil"],
+  "EMP-1065": ["Indian", "Mohammed Basheer", "1987-09-09", "Married", "Diploma in Refrigeration & AC", "Al Rawdah, Jeddah", "2017-11-05", "Faisal", "Al Hamra Mall", "Air Conditioning Technician", "BUP-3390-1065", "C", "Al Rajhi Bank", "SA90 8000 0000 6080 1044 2287", "CC-140 HVAC"],
+  "EMP-1066": ["Indian", "Abdul Majeed", "1992-04-25", "Married", "ITI Fitter", "Al Safa, Jeddah", "2020-06-21", "Faisal", "Al Hamra Mall", "Maintenance Technician", "BUP-3390-1066", "C", "Saudi National Bank (SNB)", "SA27 1000 0000 1234 9876 5402", "CC-160 Maintenance"],
+  "EMP-1050": ["Egyptian", "Mahmoud Hassan", "1985-12-02", "Married", "Bachelor of Commerce", "Al Yasmin, Riyadh", "2015-01-11", "Kamar", "Head office, Riyadh", "Operations Coordinator", "MED-8820-1050", "B", "Saudi National Bank (SNB)", "SA81 1000 0000 4455 2190 0304", "CC-200 Operations"],
+  "EMP-1048": ["Indian", "Abdul Lateef", "1989-08-14", "Married", "Bachelor of Commerce, CMA", "Al Wurud, Riyadh", "2018-04-08", "Kamar", "Head office, Riyadh", "Accountant", "ART-5521-1048", "B", "Al Rajhi Bank", "SA09 8000 0000 6080 1061 7734", "CC-300 Finance"],
+  "EMP-1046": ["Indian", "Abdul Salam", "1994-02-27", "Single", "Diploma in Civil Engineering", "Al Malqa, Riyadh", "2022-01-16", "Mansoor", "Head office, Riyadh", "Document Controller", "TAW-4471-1046", "B", "Riyad Bank", "SA36 2000 0002 4518 7710 2046", "CC-210 Projects"],
+  "EMP-1042": ["Indian", "Abdul Kader", "1986-10-05", "Married", "Diploma in Civil Engineering", "Al Narjis, Riyadh", "2017-03-26", "Faisal", "Al Narjis Residential Tower", "Civil Foreman", "TAW-4471-1042", "B", "Al Rajhi Bank", "SA58 8000 0000 6080 1072 9042", "CC-150 Civil"],
+  "EMP-1038": ["Pakistani", "Tariq Mahmood", "1983-05-19", "Married", "B.Sc. Mechanical Engineering", "Hittin, Riyadh", "2014-09-14", "Kamar", "Head office, Riyadh", "Mechanical Engineer", "BUP-3390-1038", "A", "SABB", "SA13 4500 0000 0071 2290 1038", "CC-210 Projects"],
+  "EMP-1035": ["Pakistani", "Muhammad Iqbal", "1990-12-08", "Single", "Certified Welder (AWS)", "Al Shifa, Riyadh", "2019-10-20", "Faisal", "Olaya Business Centre", "Welder", "MED-8820-1035", "C", "Bank Albilad", "SA47 1500 0999 1290 4471 1035", "CC-110 Lifts"],
+  "EMP-1029": ["Saudi", "Abdullah Al-Qahtani", "1992-08-03", "Married", "Bachelor of Business Administration (HR)", "Al Sahafa, Riyadh", "2019-05-05", "Kamar", "Head office, Riyadh", "Human Resources Specialist", "TAW-4471-1029", "A", "Saudi National Bank (SNB)", "SA70 1000 0000 7781 3390 1029", "CC-400 HR"],
+  "EMP-1024": ["Indian", "Abdul Hameed", "1995-03-16", "Single", "B.Sc. Computer Science", "Al Malaz, Riyadh", "2021-02-07", "Ahmed", "Head office, Riyadh", "Computer Technician", "BUP-3390-1024", "B", "Alinma Bank", "SA22 0500 0068 2033 1104 1024", "CC-500 IT"],
+};
+const addYears = (iso: string, years: number) => `${Number(iso.slice(0, 4)) + years}${iso.slice(4)}`;
+const detailsFor = (id: string): EmployeeDetails | undefined => {
+  const row = seedDetailRows[id];
+  if (!row) return undefined;
+  const [nationality, fatherName, dob, maritalStatus, education, homeAddress, hireDate, manager, workLocation, profession, insuranceNo, insuranceClass, bankName, iban, costCenter] = row;
+  const saudi = nationality === "Saudi";
+  // Qiwa contracts run two years from the hire date; this shows the current contract's end.
+  let qiwaEnd = addYears(hireDate, 2);
+  while (qiwaEnd < "2027-01-01") qiwaEnd = addYears(qiwaEnd, 2);
+  return {
+    fatherName, nationality, dob, gender: "Male", maritalStatus, education, homeAddress,
+    gosiStart: hireDate, qiwaStart: hireDate, qiwaEnd, visaType: saudi ? "Saudi national" : "Work visa",
+    manager, workLocation, sponsor: saudi ? "—" : company.name, profession, hireDate, lastWorkingDate: "",
+    insuranceNo, insuranceClass, insuranceStart: "2026-04-01", insuranceExpiry: "2027-03-31",
+    endOfService: "YES", bankName, iban, costCenter,
+  };
+};
+
+let nextDependentId = 1;
+/** [category, name, relation, gender, iqama no, iqama expiry, date of birth, insurance no, class] */
+const seedDependentRows: Record<string, [string, string, string, string, string, string, string, string, string][]> = {
+  "EMP-1060": [["Spouse", "Shabana", "Wife", "Female", "2391 405 201", "2027-07-01", "1988-06-14", "TAW-4471-0260-1", "B"], ["Children", "Ayaan", "Son", "Male", "2391 405 202", "2027-07-01", "2015-02-09", "TAW-4471-0260-2", "B"]],
+  "EMP-1050": [["Spouse", "Mona", "Wife", "Female", "2311 506 911", "2027-02-01", "1990-09-23", "MED-8820-1050-1", "B"], ["Parents", "Fatma", "Mother", "Female", "2311 506 912", "2027-02-01", "1958-01-05", "MED-8820-1050-2", "B"]],
+  "EMP-1048": [["Spouse", "Ruksana", "Wife", "Female", "2298 431 711", "2027-08-01", "1993-04-11", "ART-5521-1048-1", "B"]],
+  "EMP-1038": [["Spouse", "Ayesha", "Wife", "Female", "2275 918 401", "2026-12-21", "1987-11-30", "BUP-3390-1038-1", "A"], ["Children", "Hamza", "Son", "Male", "2275 918 402", "2026-12-21", "2012-05-17", "BUP-3390-1038-2", "A"], ["Children", "Zainab", "Daughter", "Female", "2275 918 403", "2026-12-21", "2016-08-02", "BUP-3390-1038-3", "A"]],
+  "EMP-1065": [["Spouse", "Fathima", "Wife", "Female", "2366 205 840", "2026-12-30", "1991-03-08", "BUP-3390-1065-1", "C"]],
+};
+const insurerOf: Record<string, string> = { TAW: "Tawuniya", MED: "Medgulf", BUP: "Bupa Arabia", ART: "Al Rajhi Takaful" };
+const dependentsFor = (id: string): Dependent[] => (seedDependentRows[id] ?? []).map(([category, name, relation, gender, iqamaNo, iqamaExpiry, dob, insuranceNo, insuranceClass]) => ({
+  id: nextDependentId++, category, name, relation, gender, iqamaNo, iqamaExpiry, dob,
+  insuranceCompany: insurerOf[insuranceNo.slice(0, 3)] ?? "", insuranceNo, insuranceClass, insuranceStart: "2026-04-01", insuranceExpiry: "2027-03-31",
+}));
+
+const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id), details: detailsFor(e.id), dependents: dependentsFor(e.id) });
 
 export const seedEmployees: Employee[] = ([
   { id: "EMP-1060", name: "Faisal", email: "faisal@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "FA", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
@@ -204,6 +265,14 @@ export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, 
     ...(seed && (!person.skills || (person.skills.length === 0 && fieldDepartments.includes(seed.department))) ? { skills: seed.skills } : {}),
     ...(seed && !person.certificates ? { certificates: seed.certificates } : {}),
     ...(!person.documents ? { documents: seed?.documents ?? [] } : {}),
+    // Saved before the Employee Detail sheet fields (Dec 2026): add the demo details, dependents and any missing Iqama/passport.
+    ...(seed && !person.details ? {
+      details: seed.details, dependents: seed.dependents ?? [],
+      documents: [...(person.documents ?? []), ...(seed.documents ?? []).filter((d) => !(person.documents ?? []).some((own) => own.type === d.type))],
+    } : {}),
+    // The company was renamed to Bcore (Dec 2026): update the sponsor and insured company in saved data.
+    ...(person.details?.sponsor && legacyCompanyNames.includes(person.details.sponsor) ? { details: { ...person.details, sponsor: company.name } } : {}),
+    ...(person.insurance && legacyCompanyNames.includes(person.insurance.insuredCompany) ? { insurance: { ...person.insurance, insuredCompany: company.name } } : {}),
     // Older saved work modes (Office/Remote, On site/Off site): field crews become Site, everyone else Office.
     workMode: migrateWorkMode(person.workMode, person.department ?? seed?.department ?? "Operations"),
   } as Employee;
@@ -275,11 +344,11 @@ export const navGroups: NavGroup[] = [
   { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat }, { label: "Site attendance", icon: MapPinCheck },
-    { label: "Timesheets", icon: Timer }, { label: "Skills & trades", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
+    { label: "Timesheets", icon: Timer }, { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
     { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" }, { label: "Worker documents", icon: FileBadge, count: "docs" },
   ] },
   { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
-  { title: "Operations", items: [{ label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet }] },
+  { title: "Operations", items: [{ label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
   { title: "System", items: [{ label: "Settings", icon: Settings }] },
 ];
 export const nav: NavItem[] = navGroups.flatMap((group) => group.items);
@@ -294,6 +363,13 @@ export const taskData = [
 export const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const headcountThisYear = [34, 49, 42, 61, 53, 68, 57, 76, 62, 83, 73, 94];
 export const headcountLastYear = [25, 38, 31, 48, 43, 56, 49, 64, 55, 73, 65, 82];
+/** Headcount per month as % of a 300-person scale, by year (Workforce overview chart). */
+export const headcountByYear: Record<number, number[]> = {
+  2026: headcountThisYear,
+  2025: headcountLastYear,
+  2024: [18, 24, 22, 30, 29, 36, 33, 41, 39, 47, 45, 52],
+  2023: [10, 13, 12, 16, 17, 20, 19, 23, 24, 27, 26, 30],
+};
 
 export const toneByStatus: Record<string, string> = {
   Active: "success", Approved: "success", Completed: "success", Published: "success", "In stock": "success", Present: "success", "Checked in": "success", Everyone: "success",
@@ -301,6 +377,7 @@ export const toneByStatus: Record<string, string> = {
   Rejected: "danger", Overdue: "danger", High: "danger", Restricted: "danger",
   "In progress": "info", "Workday complete": "info", Normal: "info",
   "On site": "info", "Off site": "violet",
+  "Out of stock": "danger", Received: "success", Returned: "neutral",
   Absent: "danger", "Not in yet": "neutral", "In store": "success", Issued: "info", "Under repair": "warning", Lost: "danger",
   Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
   Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
@@ -318,15 +395,16 @@ export const pageDescriptions: Record<string, string> = {
   "Crew assignment": "Who is working at which site. Assign, move or free up workers in one place.",
   "Site attendance": "Who checked in at which site today, who is absent, and who arrived late. Shift starts 7:00 AM.",
   Timesheets: "Hours per worker per site each month, with overtime and overtime pay, ready for payroll.",
-  "Skills & trades": "Who can do what.",
+  Skills: "Who can do what.",
   "Tools & equipment": "What was issued to which site or worker, what came back, and what is overdue.",
   "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
   "Worker documents": `Iqama, passport, visa and licence expiry dates. Anything expiring within ${EXPIRY_WARNING_DAYS} days is flagged.`,
   Documents: "Find and organize your team's shared files.",
-  Inventory: "Track stock levels and inventory movement.",
-  Finance: "Manage expenses, budgets, and approvals.",
+  Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
+  Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
+  Payroll: "Each person's salary for the month: approve it, then mark it paid. Overtime and approved claims are added in.",
   Announcements: "Share updates with the people who need them.",
-  Reports: "Manpower per site, labour cost per project and attendance by site. Every table exports to CSV.",
+  Reports: "Manpower per site and labour cost per project. Every table exports to CSV.",
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
   "My skills": "Keep your skills and certificates up to date so the company knows what you can do.",

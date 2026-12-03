@@ -3,8 +3,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { company, insurers, workModes } from "@/lib/data";
-import { formatSAR, grossOf } from "@/lib/payroll";
-import type { NewEmployee, SkillCategory, WorkMode } from "@/lib/types";
+import { breakdown, formatSAR, grossOf } from "@/lib/payroll";
+import { banks, genders, insuranceClasses, maritalStatuses, visaTypes, type DetailKey } from "@/lib/employeeSheet";
+import type { Employee, EmployeeDetails, NewEmployee, SkillCategory, WorkerDocument, WorkMode } from "@/lib/types";
 import SkillPicker from "@/components/skills/SkillPicker";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 
@@ -16,16 +17,46 @@ function normalizeSaudiMobile(input: string) {
   return `+966 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5)}`;
 }
 
-/** Dialog to add a team member with contact, work, salary and insurance details. */
-export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, onClose }: { departments: string[]; skillCatalog?: SkillCategory[]; onCreate: (employee: NewEmployee) => void; onClose: () => void }) {
+const docOf = (e: Employee | undefined, type: string) => e?.documents?.find((d) => d.type === type);
+
+/** Puts the Iqama / passport typed in the form into the document list (keeping any uploaded file and the rest). */
+export function mergeIdDocs(existing: WorkerDocument[], ids: { type: string; number: string; expires: string }[]) {
+  let docs = [...existing];
+  ids.forEach(({ type, number, expires }, i) => {
+    if (!number.trim()) return;
+    const found = docs.find((d) => d.type === type);
+    docs = found ? docs.map((d) => (d === found ? { ...d, number: number.trim(), expires: expires || d.expires } : d)) : [...docs, { id: Date.now() + i, type, number: number.trim(), expires }];
+  });
+  return docs;
+}
+
+type Props = {
+  departments: string[]; skillCatalog?: SkillCategory[]; onClose: () => void;
+  onCreate?: (employee: NewEmployee) => void;
+  /** Edit mode: the employee to change, and where to send the changes. */
+  employee?: Employee; onSave?: (id: string, patch: Partial<Employee>) => void;
+};
+
+/** Add or edit an employee with every column of the client's Employee Detail sheet, grouped into sections. */
+export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose }: Props) {
+  const editing = !!employee;
   const [skills, setSkills] = useState<string[]>([]);
   const toggleSkill = (name: string) => setSkills((current) => (current.includes(name) ? current.filter((s) => s !== name) : [...current, name]));
-  const [form, setForm] = useState({ name: "", department: departments[0], role: "", phone: "", extension: "", workMode: "Site" as WorkMode, basic: "", housing: "", transport: "", other: "", provider: insurers[0], insuredCompany: company.name });
+  const [form, setForm] = useState({
+    name: employee?.name ?? "", department: employee?.department ?? departments[0], role: employee?.role ?? "", phone: employee?.phone ?? "", extension: employee && employee.extension !== "—" ? employee.extension : "",
+    workMode: (employee?.workMode ?? "Site") as WorkMode,
+    basic: employee ? String(employee.salary.basic) : "", housing: employee ? String(employee.salary.housing) : "", transport: employee ? String(employee.salary.transport) : "", other: employee ? String(employee.salary.other) : "",
+    provider: employee?.insurance.provider ?? insurers[0], insuredCompany: employee?.insurance.insuredCompany ?? company.name,
+    iqamaNo: docOf(employee, "Iqama")?.number ?? "", iqamaExpiry: docOf(employee, "Iqama")?.expires ?? "",
+    passportNo: docOf(employee, "Passport")?.number ?? "", passportExpiry: docOf(employee, "Passport")?.expires ?? "",
+  });
+  const [details, setDetails] = useState<EmployeeDetails>(employee?.details ?? { gender: "Male", visaType: "Work visa", sponsor: company.name, endOfService: "YES", insuranceClass: "C" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (key: keyof typeof form) => (value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; });
   };
+  const setDetail = (key: DetailKey) => (value: string) => { setDetails((d) => ({ ...d, [key]: value })); setErrors((c) => { if (!c[key]) return c; const n = { ...c }; delete n[key]; return n; }); };
   const num = (value: string) => Math.max(0, Number(value) || 0);
   const salary = { basic: num(form.basic), housing: num(form.housing), transport: num(form.transport), other: num(form.other) };
 
@@ -39,42 +70,87 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     if (!phone) next.phone = "Use a Saudi mobile number, e.g. 05X XXX XXXX or +966 5X XXX XXXX.";
     if (form.extension && !/^\d{2,6}$/.test(form.extension)) next.extension = "Extension should be 2–6 digits.";
     if (salary.basic <= 0) next.basic = "Enter the basic salary.";
+    const iban = (details.iban ?? "").replace(/\s/g, "").toUpperCase();
+    if (iban && !/^SA[0-9]{22}$/.test(iban)) next.iban = "A Saudi IBAN is SA followed by 22 digits.";
     setErrors(next);
     if (Object.keys(next).length || !phone) return;
-    onCreate({ name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
+    const cleanDetails: EmployeeDetails = { ...details, iban: iban ? iban.replace(/(.{4})/g, "$1 ").trim() : "" };
+    const ids = [{ type: "Iqama", number: form.iqamaNo, expires: form.iqamaExpiry }, { type: "Passport", number: form.passportNo, expires: form.passportExpiry }];
+    const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails };
+    if (editing && employee && onSave) onSave(employee.id, { ...common, documents: mergeIdDocs(employee.documents ?? [], ids) });
+    else onCreate?.({ ...common, documents: mergeIdDocs([], ids), dependents: [], skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
   };
 
   const field = (id: string, label: string, input: ReactNode, error?: string, wide = false) => <div className={`formrow${wide ? " wide" : ""}`}><label htmlFor={id}>{label}</label>{input}{error && <p className="field-error" role="alert">{error}</p>}</div>;
+  const dText = (key: DetailKey, label: string, placeholder = "", wide = false) => field(`emp-${key}`, label, <input id={`emp-${key}`} placeholder={placeholder} value={details[key] ?? ""} onChange={(e) => setDetail(key)(e.target.value)} />, errors[key], wide);
+  const dDate = (key: DetailKey, label: string) => field(`emp-${key}`, label, <input id={`emp-${key}`} type="date" value={details[key] ?? ""} onChange={(e) => setDetail(key)(e.target.value)} />);
+  const dPick = (key: DetailKey, label: string, options: string[]) => field(`emp-${key}`, label, <select id={`emp-${key}`} value={details[key] ?? ""} onChange={(e) => setDetail(key)(e.target.value)}><option value="">—</option>{options.map((o) => <option key={o}>{o}</option>)}</select>);
+  const fText = (key: keyof typeof form, label: string, placeholder = "", type = "text") => field(`emp-${key}`, label, <input id={`emp-${key}`} type={type} placeholder={placeholder} value={String(form[key])} onChange={(e) => set(key)(e.target.value)} />, errors[key]);
 
   return <Modal labelledBy="employee-modal-title" onClose={onClose} className="employee-form-modal">
-    <h2 id="employee-modal-title">Add a team member</h2>
-    <p>Create an employee profile with contact, salary and insurance details.</p>
+    <h2 id="employee-modal-title">{editing ? `Edit ${employee?.name}` : "Add a team member"}</h2>
+    <p>All the fields from the Employee Detail sheet. Only name, mobile and basic salary are required.</p>
     <form className="employee-form" onSubmit={submit} noValidate>
-      <fieldset><legend>Basic details</legend>
-        {field("employee-name", "Full name", <input id="employee-name" autoFocus placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
-        {field("employee-role", "Job title", <input id="employee-role" placeholder="e.g. Accountant" value={form.role} onChange={(e) => set("role")(e.target.value)} />)}
-        {field("employee-dept", "Department", <select id="employee-dept" value={form.department} onChange={(e) => set("department")(e.target.value)}>{departments.map((dept) => <option key={dept}>{dept}</option>)}</select>)}
-        {field("employee-mode", "Work mode", <select id="employee-mode" value={form.workMode} onChange={(e) => set("workMode")(e.target.value)}>{workModes.map((mode) => <option key={mode}>{mode}</option>)}</select>)}
+      <fieldset><legend>Personal</legend>
+        {field("employee-name", "Employee Name", <input id="employee-name" autoFocus placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
+        {dText("fatherName", "Father's Name")}
+        {dText("nationality", "Nationality", "e.g. Indian")}
+        {dDate("dob", "Date of Birth")}
+        {dPick("gender", "Gender", genders)}
+        {dPick("maritalStatus", "Marital Status", maritalStatuses)}
+        {dText("education", "Education", "e.g. Diploma in Electrical", true)}
       </fieldset>
-      {skillCatalog.length > 0 && <fieldset><legend>Skills</legend>
+      <fieldset><legend>Contact</legend>
+        {field("employee-phone", "Mobile no", <input id="employee-phone" inputMode="tel" placeholder="+966 5X XXX XXXX" value={form.phone} onChange={(e) => set("phone")(e.target.value)} />, errors.phone)}
+        {field("employee-ext", "Extension", <input id="employee-ext" inputMode="numeric" placeholder="e.g. 2145" value={form.extension} onChange={(e) => set("extension")(e.target.value)} />, errors.extension)}
+        {dText("homeAddress", "Home address", "e.g. Al Malaz, Riyadh", true)}
+      </fieldset>
+      <fieldset><legend>Job</legend>
+        {field("employee-role", "Position", <input id="employee-role" placeholder="e.g. Electrician" value={form.role} onChange={(e) => set("role")(e.target.value)} />)}
+        {field("employee-dept", "Division", <select id="employee-dept" value={form.department} onChange={(e) => set("department")(e.target.value)}>{departments.map((dept) => <option key={dept}>{dept}</option>)}</select>)}
+        {field("employee-mode", "Work mode", <select id="employee-mode" value={form.workMode} onChange={(e) => set("workMode")(e.target.value)}>{workModes.map((mode) => <option key={mode}>{mode}</option>)}</select>)}
+        {dText("manager", "Manager")}
+        {dText("workLocation", "Work Location", "Site or office")}
+        {dText("costCenter", "Cost Center", "e.g. CC-110 Lifts")}
+        {dDate("hireDate", "Hire Date")}
+        {dDate("lastWorkingDate", "Last Working Date")}
+      </fieldset>
+      {!editing && skillCatalog.length > 0 && <fieldset><legend>Skills</legend>
         <div className="formrow wide"><SkillPicker catalog={skillCatalog} selected={skills} onToggle={toggleSkill} idPrefix="employee-skill" /></div>
       </fieldset>}
-      <fieldset><legend>Contact</legend>
-        {field("employee-phone", "Mobile number", <input id="employee-phone" inputMode="tel" placeholder="+966 5X XXX XXXX" value={form.phone} onChange={(e) => set("phone")(e.target.value)} />, errors.phone)}
-        {field("employee-ext", "Extension", <input id="employee-ext" inputMode="numeric" placeholder="e.g. 2145" value={form.extension} onChange={(e) => set("extension")(e.target.value)} />, errors.extension)}
+      <fieldset><legend>Iqama, passport and visa</legend>
+        {fText("iqamaNo", "Iqama No", "2XXX XXX XXX")}
+        {fText("iqamaExpiry", "Iqama Expiry Date", "", "date")}
+        {fText("passportNo", "Passport No")}
+        {fText("passportExpiry", "Passport Expiry Date", "", "date")}
+        {dPick("visaType", "Visa Type", visaTypes)}
+        {dText("sponsor", "Sponsor")}
+        {dText("profession", "Profession", "As on the Iqama", true)}
       </fieldset>
-      <fieldset><legend>Monthly salary (SAR)</legend>
-        {field("employee-basic", "Basic salary", <input id="employee-basic" inputMode="decimal" placeholder="e.g. 12000" value={form.basic} onChange={(e) => set("basic")(e.target.value)} onBlur={() => { if (!form.housing && !form.transport) fillAllowances(); }} />, errors.basic)}
-        {field("employee-housing", "Housing allowance", <input id="employee-housing" inputMode="decimal" placeholder="25% of basic" value={form.housing} onChange={(e) => set("housing")(e.target.value)} />)}
-        {field("employee-transport", "Transport allowance", <input id="employee-transport" inputMode="decimal" placeholder="10% of basic" value={form.transport} onChange={(e) => set("transport")(e.target.value)} />)}
-        {field("employee-other", "Other allowances", <input id="employee-other" inputMode="decimal" placeholder="0" value={form.other} onChange={(e) => set("other")(e.target.value)} />)}
-        <p className="form-hint wide">Gross monthly: <b>{formatSAR(grossOf(salary))}</b>. Housing and transport fill in at 25% and 10% of basic; you can change them.</p>
+      <fieldset><legend>GOSI and Qiwa</legend>
+        {dDate("gosiStart", "GOSI Start date")}
+        {dDate("qiwaStart", "Qiwa Start date")}
+        {dDate("qiwaEnd", "Qiwa End date")}
       </fieldset>
       <fieldset><legend>Medical insurance</legend>
-        {field("employee-insurer", "Insurance provider", <select id="employee-insurer" value={form.provider} onChange={(e) => set("provider")(e.target.value)}>{insurers.map((name) => <option key={name}>{name}</option>)}</select>)}
+        {field("employee-insurer", "Insurance Company", <select id="employee-insurer" value={form.provider} onChange={(e) => set("provider")(e.target.value)}>{insurers.map((name) => <option key={name}>{name}</option>)}</select>)}
+        {dText("insuranceNo", "Insurance No")}
+        {dPick("insuranceClass", "Insurance Class", insuranceClasses)}
         {field("employee-insured", "Insured company", <input id="employee-insured" value={form.insuredCompany} onChange={(e) => set("insuredCompany")(e.target.value)} />)}
+        {dDate("insuranceStart", "Insurance Start Date")}
+        {dDate("insuranceExpiry", "Insurance Expiry Date")}
       </fieldset>
-      <ModalActions><button type="button" className="outline" onClick={onClose}>Cancel</button><button type="submit" className="primary"><Plus size={15} /> Add employee</button></ModalActions>
+      <fieldset><legend>Salary and bank (SAR)</legend>
+        {field("employee-basic", "Basic (SAR)", <input id="employee-basic" inputMode="decimal" placeholder="e.g. 5000" value={form.basic} onChange={(e) => set("basic")(e.target.value)} onBlur={() => { if (!form.housing && !form.transport) fillAllowances(); }} />, errors.basic)}
+        {field("employee-housing", "Housing (SAR)", <input id="employee-housing" inputMode="decimal" placeholder="25% of basic" value={form.housing} onChange={(e) => set("housing")(e.target.value)} />)}
+        {field("employee-transport", "Transport (SAR)", <input id="employee-transport" inputMode="decimal" placeholder="10% of basic" value={form.transport} onChange={(e) => set("transport")(e.target.value)} />)}
+        {field("employee-other", "Other allowances (SAR)", <input id="employee-other" inputMode="decimal" placeholder="0" value={form.other} onChange={(e) => set("other")(e.target.value)} />)}
+        <p className="form-hint wide">Gross Salary: <b>{formatSAR(grossOf(salary))}</b> · Deductions (GOSI): <b>{formatSAR(breakdown(salary).totalDeductions)}</b></p>
+        {dPick("endOfService", "End of services Included YES/NO", ["YES", "NO"])}
+        {dPick("bankName", "Salary account Bank Name", banks)}
+        {dText("iban", "BANK IBAN", "SA00 0000 0000 0000 0000 0000", true)}
+      </fieldset>
+      <ModalActions><button type="button" className="outline" onClick={onClose}>Cancel</button><button type="submit" className="primary">{editing ? "Save changes" : <><Plus size={15} /> Add employee</>}</button></ModalActions>
     </form>
   </Modal>;
 }

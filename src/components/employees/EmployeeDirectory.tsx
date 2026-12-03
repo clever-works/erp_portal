@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
-import type { Employee, SkillLevel } from "@/lib/types";
+import { Download, Users } from "lucide-react";
+import type { Dependent, Employee, SkillLevel } from "@/lib/types";
 import { skillLevels } from "@/lib/data";
 import { exportEmployeesCsv } from "@/lib/exports";
 import { fileSlug } from "@/lib/utils";
@@ -10,13 +10,15 @@ import { Card } from "@/components/ui/Card";
 import SearchBox from "@/components/ui/SearchBox";
 import { levelRank } from "@/components/skills/SkillsView";
 import EmployeeTable from "./EmployeeTable";
+import DependentsPanel from "./DependentsPanel";
 
 /**
  * Employees page body: search (also matches skills), employment status (Active / On leave / Inactive),
  * work mode (Site / Office), skill + minimum level, and the table. Inactive people show greyed out.
  * Export CSV downloads only the rows currently shown, named after the active filters.
  */
-export default function EmployeeDirectory({ employees, onSelect, onExported }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void }) {
+export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void }) {
+  const [showDependents, setShowDependents] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
   const [mode, setMode] = useState("All work modes");
@@ -27,7 +29,9 @@ export default function EmployeeDirectory({ employees, onSelect, onExported }: {
 
   const filtered = useMemo(() => employees.filter((person) => {
     const skills = person.skills ?? [];
-    const text = `${person.name} ${person.email} ${person.department} ${person.role} ${person.phone} ${person.extension} ${skills.map((s) => s.name).join(" ")}`.toLowerCase();
+    // The person's own fields only (not e.g. the Manager column), so searching "Faisal" finds Faisal, not everyone he manages.
+    const d = person.details ?? {};
+    const text = `${person.id} ${person.name} ${person.email} ${person.department} ${person.role} ${person.workMode} ${person.phone} ${person.extension} ${skills.map((s) => s.name).join(" ")} ${d.nationality ?? ""} ${d.profession ?? ""} ${d.workLocation ?? ""} ${d.iban ?? ""} ${(person.documents ?? []).map((doc) => doc.number).join(" ")}`.toLowerCase();
     if (!text.includes(query.toLowerCase())) return false;
     if (status !== "All statuses" && person.status !== status) return false;
     if (mode !== "All work modes" && person.workMode !== mode) return false;
@@ -38,9 +42,11 @@ export default function EmployeeDirectory({ employees, onSelect, onExported }: {
     return true;
   }), [employees, query, status, mode, skill, minLevel]);
 
+  if (showDependents) return <DependentsPanel employees={employees} onBack={() => setShowDependents(false)} onChange={onDependentsChange} notify={notify} />;
+
   return <>
     <div className="filters">
-      <SearchBox label="Search employees" placeholder="Search name, email, phone, ext. or skill…" value={query} onChange={setQuery} />
+      <SearchBox label="Search employees" placeholder="Search name, ID, job, phone or skill…" value={query} onChange={setQuery} />
       <select className="filterselect" aria-label="Filter by employment status" value={status} onChange={(event) => setStatus(event.target.value)}><option>All statuses</option><option>Active</option><option>On leave</option><option>Inactive</option></select>
       <select className="filterselect" aria-label="Filter by work mode" value={mode} onChange={(event) => setMode(event.target.value)}><option>All work modes</option><option>Site</option><option>Office</option></select>
       <select className="filterselect" aria-label="Filter by skill" value={skill} onChange={(event) => setSkill(event.target.value)}><option>Any skill</option>{allSkills.map((s) => <option key={s}>{s}</option>)}</select>
@@ -51,6 +57,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported }: {
         exportEmployeesCsv(filtered, `${["employees", ...parts.map(fileSlug)].join("-")}.csv`);
         onExported?.(filtered.length);
       }}><Download size={15} aria-hidden="true" /> Export CSV</button>
+      <button className="outline" onClick={() => setShowDependents(true)}><Users size={15} aria-hidden="true" /> Dependents</button>
     </div>
     <Card flush>
       <EmployeeTable employees={filtered} onSelect={onSelect} />

@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, Clock3, FileText, HardHat, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Sun, TriangleAlert, Users, Wallet, Wrench } from "lucide-react";
-import type { Announcement, CrewAssignment, DemoUser, Employee, FieldMark, Incident, Leave, Project, Tool } from "@/lib/types";
+import { CalendarDays, ChevronLeft, Clock3, FileText, HardHat, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench } from "lucide-react";
+import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool } from "@/lib/types";
+import { claimStatus } from "@/lib/finance";
 import { holidayName, isWorkday } from "@/lib/attendance";
 import { documentIssue } from "@/lib/documents";
 import { reaches } from "@/lib/audience";
 import { BrandMark } from "@/components/layout/Brand";
 import { clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
-import { DocumentsView, LeaveView, NewsView, PayslipsView, ReportView, type LeaveDraft, type ReportDraft } from "./WorkerViews";
+import { DocumentsView, ExpenseView, LeaveView, NewsView, PayslipsView, ReportView, type ClaimDraft, type LeaveDraft, type ReportDraft } from "./WorkerViews";
 import { CrewCard, CrewView, SiteToolsView, WorkerLeaveView } from "./SupervisorViews";
 
 export type FieldPortalProps = {
@@ -16,9 +17,10 @@ export type FieldPortalProps = {
   marks: FieldMark[]; onSaveMarks: (changes: FieldMark[]) => void;
   leaves: Leave[]; onRequestLeave: (employee: Employee, draft: LeaveDraft, by?: string) => void;
   announcements: Announcement[]; tools: Tool[]; incidents: Incident[]; onReport: (draft: ReportDraft) => void;
+  claims: ExpenseClaim[]; payroll: PayrollRecords; onClaim: (draft: ClaimDraft) => void;
   notify: (message: string) => void; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 };
-type View = "home" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
+type View = "home" | "expenses" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
 
 /**
  * Phone-first portal for site workers and supervisors: big buttons, few words.
@@ -42,6 +44,7 @@ export default function FieldPortal(props: FieldPortalProps) {
   const month = monthSummary(me, crew);
   const docAlert = documentIssue(me);
   const news = announcements.filter((a) => reaches(a.audience, me.department));
+  const mySites = supervisor ? supervisedSites(projects, me.id) : site ? [site] : [];
   const open = (next: View, preset: Partial<ReportDraft> = {}) => { setReportPreset(preset); setView(next); };
 
   const checkIn = async () => {
@@ -67,10 +70,12 @@ export default function FieldPortal(props: FieldPortalProps) {
   const page = () => {
     switch (view) {
       case "leave": return back("My leave", <LeaveView me={me} leaves={leaves} onSubmit={(draft) => { props.onRequestLeave(me, draft); setView("home"); }} />);
+      case "expenses": return back("Expenses", <ExpenseView sites={mySites} claims={props.claims.filter((c) => c.employeeId === me.id).sort((a, b) => b.date.localeCompare(a.date)).map((claim) => ({ claim, status: claimStatus(claim, props.payroll) }))}
+        onSubmit={(draft) => { props.onClaim(draft); setView("home"); }} />);
       case "documents": return back("My documents", <DocumentsView me={me} />);
       case "payslips": return back("Payslips", <PayslipsView me={me} notify={notify} />);
       case "news": return back("News", <NewsView items={news} />);
-      case "report": return back("Report a problem", <ReportView me={me} sites={supervisor ? supervisedSites(projects, me.id) : site ? [site] : []} preset={reportPreset} incidents={props.incidents}
+      case "report": return back("Report a problem", <ReportView me={me} sites={mySites} preset={reportPreset} incidents={props.incidents}
         onSend={(draft) => { props.onReport(draft); setView("home"); }} />);
       case "crew": return back("My crew today", <CrewView me={me} employees={props.employees} projects={projects} crew={crew} marks={marks} onSaveMarks={onSaveMarks} notify={notify} />);
       case "worker-leave": return back("Leave for a worker", <WorkerLeaveView me={me} employees={props.employees} projects={projects} crew={crew} leaves={leaves} onSubmit={(worker, draft) => { props.onRequestLeave(worker, draft, me.name); setView("home"); }} />);
@@ -133,6 +138,7 @@ export default function FieldPortal(props: FieldPortalProps) {
       {supervisor && <Tile icon={<CalendarDays />} label="Worker leave" onClick={() => setView("worker-leave")} />}
       <Tile icon={<FileText />} label="Documents" onClick={() => setView("documents")} alert={!!docAlert} />
       <Tile icon={<Wallet />} label="Payslips" onClick={() => setView("payslips")} />
+      <Tile icon={<Receipt />} label="Expenses" onClick={() => setView("expenses")} />
       <Tile icon={<Megaphone />} label="News" onClick={() => setView("news")} />
       {supervisor && <Tile icon={<Wrench />} label="Site tools" onClick={() => setView("tools")} />}
       <Tile icon={<TriangleAlert />} label="Report a problem" onClick={() => open("report")} tone="danger" />

@@ -1167,12 +1167,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 @media (max-width: 760px) {
   /* (iPhone zoom-on-tap is stopped in the viewport tag, see erp-portal.tsx, so fields keep their normal size.) */
-  /* Filters: search on its own row, then the dropdowns two per row, then the count and export button. */
-  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .filters > .searchbox, .filters .searchbox { grid-column: 1 / -1; width: 100%; }
-  .filters .filterselect, .filters .filterinput { width: 100%; min-width: 0; }
-  .filters-count { align-self: center; margin: 0; }
-  .filters > button { justify-self: end; }
+  /* Filters: search on its own row, dropdowns two per row (a lone one fills the row), then the count with the buttons.
+     Buttons share a row and stretch, so a single button lines up with the edges instead of floating. */
+  .filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+  .filters > button:first-child { margin-right: auto; }
+  .filters > .searchbox, .filters .searchbox { flex: 1 1 100%; width: 100%; }
+  .filters .filterselect, .filters .filterinput { flex: 1 1 calc(50% - 4px); width: auto; min-width: 0; }
+  .filters-count { flex: 0 0 auto; margin: 0 auto 0 0; }
+  /* Buttons stay their normal compact size, pushed to the right after the count. */
+  .filters > button { flex: 0 0 auto; height: 34px; padding: 0 12px; font-size: 13px; margin: 0; }
+  .filters > .filters-count ~ button { margin-left: 0; }
+  .hide-phone { display: none; }
   /* Tall dialogs scroll inside themselves instead of running off the bottom of the screen. */
   .modal { max-height: calc(100vh - 20px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   @supports (height: 100dvh) { .modal { max-height: calc(100dvh - 20px); } }
@@ -1215,8 +1220,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Dropdowns never wrap their text onto two lines; on phones a long one (e.g. the report month) takes its own row. */
 select { white-space: nowrap; }
 @media (max-width: 760px) {
-  .filters .wide-select, .filters .wide-note { grid-column: 1 / -1; }
-  .filters .wide-note + button { grid-column: 1 / -1; justify-self: start; }
+  .filters .wide-select, .filters .wide-note { flex: 1 1 100%; }
+  .filters .wide-note + button { margin-left: auto; }
 }
 /* Phones: the sidebar (with the logo) is hidden behind the menu, so the top bar shows the Bcore mark and name. */
 .topbar-brand { display: none; }
@@ -1346,3 +1351,47 @@ select { white-space: nowrap; }
   .fp-tiles { grid-template-columns: repeat(4, 1fr); }
   .fp-tile:last-child:nth-child(odd) { grid-column: auto; flex-direction: column; align-items: flex-start; min-height: 104px; }
 }
+/* Employees: the full Employee Detail sheet. Wide table that scrolls sideways; S.No, ID and name stay pinned. */
+.sheet-table { min-width: max-content; }
+.sheet-table th { white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.sheet-table tbody th { padding: 13px 14px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 13.5px; font-weight: 600; text-transform: none; letter-spacing: 0; text-align: left; background: transparent; }
+.sheet-table .person { gap: 8px; }
+.sheet-table .pin { position: sticky; z-index: 2; background: var(--surface); }
+.sheet-table thead .pin { z-index: 3; background: var(--surface-2); }
+.sheet-table .pin-1 { left: 0; min-width: 64px; width: 64px; }
+.sheet-table .pin-2 { left: 64px; min-width: 112px; width: 112px; }
+.sheet-table .pin-3 { left: 176px; min-width: 190px; box-shadow: 6px 0 8px -6px rgba(0, 0, 0, .18); }
+.app .sheet-table tbody tr:hover .pin, .sheet-table tbody tr:hover .pin { background: var(--surface-2); }
+.sheet-table tbody tr.row-inactive th { opacity: .5; }
+@media (max-width: 700px) {
+  .sheet-table .pin-1, .sheet-table .pin-2 { position: static; }
+  .sheet-table .pin-3 { left: 0; min-width: 150px; }
+}
+.sheet-table tbody tr.row-inactive .pin { opacity: 1; color: var(--muted); }
+.app .sheet-table tbody .pin, .sheet-table tbody .pin { background: var(--surface); }
+.app .sheet-table thead .pin, .sheet-table thead .pin { background: var(--surface-2); }
+.app .sheet-table tbody tr:hover .pin { background: var(--surface-2); }
+
+/* Profile menu close (×) button */
+.profile-summary > div:nth-child(2) { flex: 1; min-width: 0; }
+.profile-close { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.profile-close:hover { background: var(--soft); color: var(--text); }
+
+/* Finance tabs, claim bills, field expense photo */
+.finance-tabs { margin-top: 4px; }
+.tab-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; }
+.primary.danger { background: var(--danger); border-color: var(--danger); }
+.bill-image { display: block; max-width: 100%; max-height: 60vh; margin: 8px auto 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.fp-photo { position: relative; display: grid; place-items: center; min-height: 150px; border: 2px dashed var(--glass-border); border-radius: 18px; background: var(--glass); color: var(--muted); font-weight: 600; cursor: pointer; overflow: hidden; text-align: center; }
+.fp-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fp-photo span { display: grid; justify-items: center; gap: 8px; padding: 16px; }
+.fp-photo img { width: 100%; max-height: 260px; object-fit: contain; }
+.claim-status { min-width: 130px; max-width: 220px; white-space: normal; }
+.claim-what { min-width: 180px; max-width: 300px; white-space: normal; }
+
+/* Chart tooltips: kept out of the layout until hovered (a hidden tooltip on the last bar made phones scroll sideways),
+   and the end bars' tooltips line up with the bar instead of sticking out past the card. */
+.barcol::after { display: none; }
+.barcol:hover::after { display: block; }
+.barcol:first-child::after { left: 0; transform: none; }
+.barcol:last-child::after { left: auto; right: 0; transform: none; }

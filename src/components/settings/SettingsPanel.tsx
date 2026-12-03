@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { company, legacyCompanyNames } from "@/lib/data";
 import { Card, PanelHeader } from "@/components/ui/Card";
 
 type SettingKey = "Organization name" | "Work week" | "Leave approval" | "Theme";
@@ -14,12 +15,20 @@ const definitions: { key: SettingKey; description: string; options?: string[] }[
 
 /** Editable workspace settings, saved to this browser. */
 export default function SettingsPanel({ dark, onThemeChange, notify }: { dark: boolean; onThemeChange: (mode: string) => void; notify: (message: string) => void }) {
-  const [values, setValues] = useState<Record<SettingKey, string>>({ "Organization name": "Acme Corporation", "Work week": "Sunday – Thursday", "Leave approval": "Manager → HR", Theme: dark ? "Dark" : "Light" });
+  const [values, setValues] = useState<Record<SettingKey, string>>({ "Organization name": company.name, "Work week": "Sunday – Thursday", "Leave approval": "Manager → HR", Theme: dark ? "Dark" : "Light" });
   const [editing, setEditing] = useState<SettingKey | null>(null);
   const [draft, setDraft] = useState("");
 
   useEffect(() => {
-    try { const saved = localStorage.getItem("nexus-settings"); if (saved) setValues((current) => ({ ...current, ...JSON.parse(saved) })); } catch { /* use the workspace defaults */ }
+    try {
+      const saved = localStorage.getItem("nexus-settings");
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Record<SettingKey, string>>;
+        // The demo company was renamed to Bcore: drop the old saved default name.
+        if (parsed["Organization name"] && legacyCompanyNames.includes(parsed["Organization name"])) delete parsed["Organization name"];
+        setValues((current) => ({ ...current, ...parsed }));
+      }
+    } catch { /* use the workspace defaults */ }
   }, []);
 
   const beginEdit = (key: SettingKey) => { setEditing(key); setDraft(values[key]); };

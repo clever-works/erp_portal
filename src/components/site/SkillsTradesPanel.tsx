@@ -39,7 +39,7 @@ export default function SkillsTradesPanel({ employees, projects, crew, catalog, 
   const editingWorker = employees.find((e) => e.id === editing);
 
   const exportCsv = () => {
-    downloadCsv("skills-and-trades.csv", ["Employee ID", "Worker", "Job title", "Current site", ...trades],
+    downloadCsv("skills.csv", ["Employee ID", "Worker", "Job type", "Current site", ...trades],
       rows.map((e) => [e.id, e.name, e.role, siteOf(e.id)?.name ?? "Available", ...trades.map((t) => (e.skills.some((s) => s.name === t) ? "Yes" : ""))]));
     notify(`${rows.length} worker${rows.length === 1 ? "" : "s"} exported`);
   };
@@ -55,11 +55,12 @@ export default function SkillsTradesPanel({ employees, projects, crew, catalog, 
     </div>
 
     <Card flush>
-      <div className="tablewrap" role="region" aria-label="Skills and trades" tabIndex={0}>
-        <table className="table" aria-label="Workers and their trades">
-          <thead><tr><th scope="col">Worker</th><th scope="col">Trades</th><th scope="col">Current site</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
+      <div className="tablewrap" role="region" aria-label="Skills" tabIndex={0}>
+        <table className="table" aria-label="Workers, job types and skills">
+          <thead><tr><th scope="col">Worker</th><th scope="col">Job type</th><th scope="col">Skills</th><th scope="col">Current site</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((e) => <tr key={e.id}>
-            <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><div><strong className="strong-cell">{e.name}</strong><span className="person-sub">{e.role}</span></div></div></td>
+            <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><strong className="strong-cell">{e.name}</strong></div></td>
+            <td>{e.role}</td>
             <td className="wrap-cell"><SkillChips skills={e.skills} empty="—" hideLevel /></td>
             <td>{siteOf(e.id)?.name ?? <span className="badge success">Available</span>}</td>
             <td className="actions-col"><button className="outline small-btn" onClick={() => setEditing(e.id)}>Edit</button></td>
