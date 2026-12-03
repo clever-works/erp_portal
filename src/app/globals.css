@@ -400,6 +400,9 @@ h1, h2, h3 { color: var(--text); }
 .emptystate { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; }
 
 /* Footer */
+/* "Designed by Clevers Work" credit: opens the studio's site in a new tab */
+.credit-link { color: inherit; font-weight: 600; text-decoration: none; }
+.credit-link:hover, .credit-link:focus-visible { color: var(--primary); text-decoration: underline; }
 .design-credit { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); text-align: right; color: var(--muted); font-size: 12px; }
 .design-credit strong { color: var(--text-2); font-weight: 600; }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Megaphone, Plus } from "lucide-react";
-import { adminHiddenPages, avatarTints, demoUsers, employeeNavLabels, legacyLogins, legacyPeople, nav, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
+import { adminHiddenPages, avatarTints, cleverEmail, demoUsers, employeeNavLabels, legacyLogins, legacyPeople, nav, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
 import type { Announcement, CrewAssignment, Department, DemoUser, Employee, EmployeeAttendance, ExpenseClaim, FieldMark, Material, PayrollRecords, Incident, InboxNotice, Leave, NewEmployee, PersonalLeave, ProfileTarget, Project, SkillCategory, Tool, WfhRequest, WorkerDocument } from "@/lib/types";
 import SkillsTradesPanel from "@/components/site/SkillsTradesPanel";
 import ToolsPanel from "@/components/site/ToolsPanel";
@@ -121,7 +121,8 @@ export default function ERPPortal() {
           const saved = state.employees.map((person) => {
             const seed = upgradeSamples ? seedEmployees.find((entry) => entry.id === person.id) : undefined;
             const base = seed ? { ...person, department: seed.department, role: seed.role, workMode: seed.workMode, salary: seed.salary, skills: seed.skills, certificates: seed.certificates } : resetMode ? ({ ...person, workMode: undefined } as unknown as Employee) : person;
-            return withEmployeeDefaults(migratePerson(base, legacyPeople));
+            const upgraded = withEmployeeDefaults(migratePerson(base, legacyPeople));
+            return { ...upgraded, email: cleverEmail(upgraded.email) };
           });
           const missing = seedEmployees.filter((seed) => !saved.some((person) => person.id === seed.id));
           setEmployees([...missing, ...saved]);
@@ -226,7 +227,7 @@ export default function ERPPortal() {
 
   const createEmployee = (draft: NewEmployee) => {
     const nextNumber = Math.max(1050, ...employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
-    setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email: `${draft.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
+    setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email: `clever${draft.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
     setAddingEmployee(false); notify("Employee added successfully");
   };
   const createDepartment = (department: Department) => {
@@ -489,7 +490,7 @@ export default function ERPPortal() {
       <div className="content">
         {page !== "Dashboard" && <SectionTabs groups={visibleGroups} page={page} onNavigate={switchPage} />}
         {renderPage()}
-        <footer className="design-credit">Designed by <strong>Clever Works</strong></footer>
+        <footer className="design-credit">Designed by <strong><a className="credit-link" href="https://clever-works.netlify.app/" target="_blank" rel="noopener noreferrer">Clevers Work</a></strong></footer>
       </div>
     </main>
     <Toast message={toast} />

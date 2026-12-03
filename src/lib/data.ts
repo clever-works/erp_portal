@@ -181,21 +181,21 @@ const dependentsFor = (id: string): Dependent[] => (seedDependentRows[id] ?? [])
 const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id), details: detailsFor(e.id), dependents: dependentsFor(e.id) });
 
 export const seedEmployees: Employee[] = ([
-  { id: "EMP-1060", name: "Faisal", email: "faisal@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "FA", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
-  { id: "EMP-1061", name: "Imran", email: "imran@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "IM", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
-  { id: "EMP-1062", name: "Salim", email: "salim@acme.co", department: "Plumbing", role: "Plumber", status: "Active", initials: "SA", color: avatarTints[2], phone: "+966 54 771 0382", extension: "—", workMode: "Site", salary: pay(4800, 400), insurance: insured("Tawuniya") },
-  { id: "EMP-1063", name: "Rashid", email: "rashid@acme.co", department: "Electrical", role: "Electrician", status: "Active", initials: "RA", color: avatarTints[3], phone: "+966 55 390 6624", extension: "—", workMode: "Site", salary: pay(5200, 400), insurance: insured("Medgulf") },
-  { id: "EMP-1064", name: "Junaid", email: "junaid@acme.co", department: "Civil & Finishing", role: "Carpenter", status: "Active", initials: "JU", color: avatarTints[4], phone: "+966 56 118 4053", extension: "—", workMode: "Site", salary: pay(3000, 300), insurance: insured("Medgulf") },
-  { id: "EMP-1065", name: "Shafeeq", email: "shafeeq@acme.co", department: "HVAC", role: "AC Technician", status: "Active", initials: "SH", color: avatarTints[0], phone: "+966 59 402 8817", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Bupa Arabia") },
-  { id: "EMP-1066", name: "Noufal", email: "noufal@acme.co", department: "Maintenance", role: "Maintenance Technician", status: "On leave", initials: "NO", color: avatarTints[1], phone: "+966 50 933 1460", extension: "—", workMode: "Site", salary: pay(4500, 300), insurance: insured("Bupa Arabia") },
-  { id: "EMP-1050", name: "Ahmed", email: "ahmed@acme.co", department: "Operations", role: "Operations Coordinator", status: "Active", initials: "AH", color: avatarTints[2], phone: "+966 50 274 5513", extension: "2108", workMode: "Office", salary: pay(9500, 500), insurance: insured("Medgulf") },
-  { id: "EMP-1048", name: "Ashik", email: "ashik@acme.co", department: "Finance", role: "Accountant", status: "Active", initials: "AK", color: avatarTints[0], phone: "+966 59 128 6605", extension: "2512", workMode: "Office", salary: pay(10000, 500), insurance: insured("Al Rajhi Takaful") },
-  { id: "EMP-1046", name: "Nawas", email: "nawas@acme.co", department: "Projects", role: "Document Controller", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(9000, 600), insurance: insured("Tawuniya") },
-  { id: "EMP-1042", name: "Riyas", email: "riyas@acme.co", department: "Civil & Finishing", role: "Civil Foreman", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Site", salary: pay(7500, 600), insurance: insured("Tawuniya") },
-  { id: "EMP-1038", name: "Mansoor", email: "mansoor@acme.co", department: "Projects", role: "Project Engineer (MEP)", status: "Active", initials: "MA", color: avatarTints[3], phone: "+966 50 381 2264", extension: "2310", workMode: "Office", salary: pay(16000, 1200), insurance: insured("Bupa Arabia") },
-  { id: "EMP-1035", name: "Umar", email: "umar@acme.co", department: "Lifts & Escalators", role: "Welder", status: "Active", initials: "UM", color: avatarTints[4], phone: "+966 54 902 1187", extension: "2420", workMode: "Site", salary: pay(5000, 400), insurance: insured("Medgulf") },
-  { id: "EMP-1029", name: "Yahya", email: "yahya@acme.co", department: "Human Resources", role: "HR Specialist", status: "On leave", initials: "YA", color: avatarTints[0], phone: "+966 56 447 3019", extension: "2205", workMode: "Office", salary: pay(11000, 500), insurance: insured("Tawuniya") },
-  { id: "EMP-1024", name: "Ashraf", email: "ashraf@acme.co", department: "IT", role: "IT Support Engineer", status: "Active", initials: "AF", color: avatarTints[1], phone: "+966 53 610 9952", extension: "2318", workMode: "Office", salary: pay(11000, 600), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1060", name: "Faisal", email: "cleverfaisal@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "FA", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
+  { id: "EMP-1061", name: "Imran", email: "cleverimran@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "IM", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
+  { id: "EMP-1062", name: "Salim", email: "cleversalim@acme.co", department: "Plumbing", role: "Plumber", status: "Active", initials: "SA", color: avatarTints[2], phone: "+966 54 771 0382", extension: "—", workMode: "Site", salary: pay(4800, 400), insurance: insured("Tawuniya") },
+  { id: "EMP-1063", name: "Rashid", email: "cleverrashid@acme.co", department: "Electrical", role: "Electrician", status: "Active", initials: "RA", color: avatarTints[3], phone: "+966 55 390 6624", extension: "—", workMode: "Site", salary: pay(5200, 400), insurance: insured("Medgulf") },
+  { id: "EMP-1064", name: "Junaid", email: "cleverjunaid@acme.co", department: "Civil & Finishing", role: "Carpenter", status: "Active", initials: "JU", color: avatarTints[4], phone: "+966 56 118 4053", extension: "—", workMode: "Site", salary: pay(3000, 300), insurance: insured("Medgulf") },
+  { id: "EMP-1065", name: "Shafeeq", email: "clevershafeeq@acme.co", department: "HVAC", role: "AC Technician", status: "Active", initials: "SH", color: avatarTints[0], phone: "+966 59 402 8817", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1066", name: "Noufal", email: "clevernoufal@acme.co", department: "Maintenance", role: "Maintenance Technician", status: "On leave", initials: "NO", color: avatarTints[1], phone: "+966 50 933 1460", extension: "—", workMode: "Site", salary: pay(4500, 300), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1050", name: "Ahmed", email: "cleverahmed@acme.co", department: "Operations", role: "Operations Coordinator", status: "Active", initials: "AH", color: avatarTints[2], phone: "+966 50 274 5513", extension: "2108", workMode: "Office", salary: pay(9500, 500), insurance: insured("Medgulf") },
+  { id: "EMP-1048", name: "Ashik", email: "cleverashik@acme.co", department: "Finance", role: "Accountant", status: "Active", initials: "AK", color: avatarTints[0], phone: "+966 59 128 6605", extension: "2512", workMode: "Office", salary: pay(10000, 500), insurance: insured("Al Rajhi Takaful") },
+  { id: "EMP-1046", name: "Nawas", email: "clevernawas@acme.co", department: "Projects", role: "Document Controller", status: "Active", initials: "NA", color: avatarTints[1], phone: "+966 55 730 4418", extension: "2146", workMode: "Office", salary: pay(9000, 600), insurance: insured("Tawuniya") },
+  { id: "EMP-1042", name: "Riyas", email: "cleverriyas@acme.co", department: "Civil & Finishing", role: "Civil Foreman", status: "Active", initials: "RI", color: avatarTints[2], phone: "+966 55 214 7830", extension: "2141", workMode: "Site", salary: pay(7500, 600), insurance: insured("Tawuniya") },
+  { id: "EMP-1038", name: "Mansoor", email: "clevermansoor@acme.co", department: "Projects", role: "Project Engineer (MEP)", status: "Active", initials: "MA", color: avatarTints[3], phone: "+966 50 381 2264", extension: "2310", workMode: "Office", salary: pay(16000, 1200), insurance: insured("Bupa Arabia") },
+  { id: "EMP-1035", name: "Umar", email: "cleverumar@acme.co", department: "Lifts & Escalators", role: "Welder", status: "Active", initials: "UM", color: avatarTints[4], phone: "+966 54 902 1187", extension: "2420", workMode: "Site", salary: pay(5000, 400), insurance: insured("Medgulf") },
+  { id: "EMP-1029", name: "Yahya", email: "cleveryahya@acme.co", department: "Human Resources", role: "HR Specialist", status: "On leave", initials: "YA", color: avatarTints[0], phone: "+966 56 447 3019", extension: "2205", workMode: "Office", salary: pay(11000, 500), insurance: insured("Tawuniya") },
+  { id: "EMP-1024", name: "Ashraf", email: "cleverashraf@acme.co", department: "IT", role: "IT Support Engineer", status: "Active", initials: "AF", color: avatarTints[1], phone: "+966 53 610 9952", extension: "2318", workMode: "Office", salary: pay(11000, 600), insurance: insured("Bupa Arabia") },
 ] as Omit<Employee, "skills" | "certificates" | "documents">[]).map(withTalent);
 
 /** The trades that count as site crew (shown first when assigning crews). */
@@ -252,10 +252,13 @@ function migrateWorkMode(mode: string | undefined, department: string): WorkMode
 }
 
 /** Fills in fields that older saved employees (or quick-added ones) don't have yet. */
+/** Every login and work email starts with "clever" (R, 2026-12-03); older saved emails are upgraded with this. */
+export const cleverEmail = (email: string) => (email.endsWith("@acme.co") && !email.startsWith("clever") ? `clever${email}` : email);
+
 export function withEmployeeDefaults(person: Partial<Employee> & Pick<Employee, "id" | "name">): Employee {
   const seed = seedEmployees.find((entry) => entry.id === person.id);
   return {
-    email: `${person.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, department: "Operations", role: "Team member", status: "Active", initials: person.name.slice(0, 2).toUpperCase(), color: avatarTints[0],
+    email: `clever${person.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, department: "Operations", role: "Team member", status: "Active", initials: person.name.slice(0, 2).toUpperCase(), color: avatarTints[0],
     phone: "—", extension: "—", salary: { basic: 0, housing: 0, transport: 0, other: 0 }, insurance: insured("Tawuniya"),
     skills: [], certificates: [], documents: [],
     ...seed,
@@ -294,17 +297,18 @@ export const seedLeaves: Leave[] = [
 
 /** Earlier demo names, so data already saved in the browser is renamed on load. */
 export const legacyPeople: Record<string, { name: string; email: string; initials: string }> = {
-  "Alex Rivera": { name: "Kamar", email: "admin@acme.co", initials: "KA" },
-  "Jamie Chen": { name: "Nawas", email: "nawas@acme.co", initials: "NA" },
-  "Olivia Rhye": { name: "Riyas", email: "riyas@acme.co", initials: "RI" },
-  "Phoenix Baker": { name: "Mansoor", email: "mansoor@acme.co", initials: "MA" },
-  "Lana Steiner": { name: "Umar", email: "umar@acme.co", initials: "UM" },
-  "Demi Wilkinson": { name: "Yahya", email: "yahya@acme.co", initials: "YA" },
-  "Candice Wu": { name: "Ashraf", email: "ashraf@acme.co", initials: "AF" },
-  "Natali Craig": { name: "Ashik", email: "ashik@acme.co", initials: "AK" },
-  "Adhmed": { name: "Ahmed", email: "ahmed@acme.co", initials: "AH" },
+  "Alex Rivera": { name: "Kamar", email: "cleveradmin@acme.co", initials: "KA" },
+  "Jamie Chen": { name: "Nawas", email: "clevernawas@acme.co", initials: "NA" },
+  "Olivia Rhye": { name: "Riyas", email: "cleverriyas@acme.co", initials: "RI" },
+  "Phoenix Baker": { name: "Mansoor", email: "clevermansoor@acme.co", initials: "MA" },
+  "Lana Steiner": { name: "Umar", email: "cleverumar@acme.co", initials: "UM" },
+  "Demi Wilkinson": { name: "Yahya", email: "cleveryahya@acme.co", initials: "YA" },
+  "Candice Wu": { name: "Ashraf", email: "cleverashraf@acme.co", initials: "AF" },
+  "Natali Craig": { name: "Ashik", email: "cleverashik@acme.co", initials: "AK" },
+  "Adhmed": { name: "Ahmed", email: "cleverahmed@acme.co", initials: "AH" },
 };
-export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "nawas@acme.co" };
+/** Old demo sign-ins → current ones, so someone already signed in stays signed in. Logins gained a "clever" prefix on 2026-12-03 (R). */
+export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "clevernawas@acme.co", "admin@acme.co": "cleveradmin@acme.co", "nawas@acme.co": "clevernawas@acme.co", "faisal@acme.co": "cleverfaisal@acme.co", "imran@acme.co": "cleverimran@acme.co" };
 
 /** Demo work-from-home requests (dates relative to today so they always look current). */
 /** yyyy-mm-dd for the n-th Sun–Thu workday from today (negative = in the past). */
@@ -330,10 +334,10 @@ export const seedPersonalLeave: PersonalLeave[] = [
 ];
 
 export const demoUsers: DemoUser[] = [
-  { email: "admin@acme.co", password: "Admin123!", name: "Kamar", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "KA", employeeId: "EMP-1001" },
-  { email: "nawas@acme.co", password: "Employee123!", name: "Nawas", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "NA", employeeId: "EMP-1046" },
-  { email: "faisal@acme.co", password: "Supervisor123!", name: "Faisal", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "FA", employeeId: "EMP-1060" },
-  { email: "imran@acme.co", password: "Worker123!", name: "Imran", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "IM", employeeId: "EMP-1061" },
+  { email: "cleveradmin@acme.co", password: "CleverAdmin123!", name: "Kamar", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "KA", employeeId: "EMP-1001" },
+  { email: "clevernawas@acme.co", password: "CleverEmployee123!", name: "Nawas", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "NA", employeeId: "EMP-1046" },
+  { email: "cleverfaisal@acme.co", password: "CleverSupervisor123!", name: "Faisal", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "FA", employeeId: "EMP-1060" },
+  { email: "cleverimran@acme.co", password: "CleverWorker123!", name: "Imran", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "IM", employeeId: "EMP-1061" },
 ];
 
 
