@@ -18,7 +18,7 @@ import { useBackLayer } from "@/lib/backStack";
  * work mode (Site / Office), skill + minimum level, and the table. Inactive people show greyed out.
  * Export CSV downloads only the rows currently shown, named after the active filters.
  */
-export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void }) {
+export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify, showPay = true }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void; /** Off for HR: no salary or bank columns, in the table or the CSV. */ showPay?: boolean }) {
   const [showDependents, setShowDependents] = useState(false);
   useBackLayer(showDependents, () => setShowDependents(false));
   const [query, setQuery] = useState("");
@@ -33,7 +33,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported, onD
     const skills = person.skills ?? [];
     // The person's own fields only (not e.g. the Manager column), so searching "Faisal" finds Faisal, not everyone he manages.
     const d = person.details ?? {};
-    const text = `${person.id} ${person.name} ${person.email} ${person.department} ${person.role} ${person.workMode} ${person.phone} ${person.extension} ${skills.map((s) => s.name).join(" ")} ${d.nationality ?? ""} ${d.profession ?? ""} ${d.workLocation ?? ""} ${d.iban ?? ""} ${(person.documents ?? []).map((doc) => doc.number).join(" ")}`.toLowerCase();
+    const text = `${person.id} ${person.name} ${person.email} ${person.department} ${person.role} ${person.workMode} ${person.phone} ${person.extension} ${skills.map((s) => s.name).join(" ")} ${d.nationality ?? ""} ${d.profession ?? ""} ${d.workLocation ?? ""} ${showPay ? d.iban ?? "" : ""} ${(person.documents ?? []).map((doc) => doc.number).join(" ")}`.toLowerCase();
     if (!text.includes(query.toLowerCase())) return false;
     if (status !== "All statuses" && person.status !== status) return false;
     if (mode !== "All work modes" && person.workMode !== mode) return false;
@@ -42,7 +42,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported, onD
       return skills.some((s) => (skill === "Any skill" || s.name === skill) && levelRank[s.level] >= need);
     }
     return true;
-  }), [employees, query, status, mode, skill, minLevel]);
+  }), [employees, query, status, mode, skill, minLevel, showPay]);
 
   if (showDependents) return <DependentsPanel employees={employees} onBack={() => setShowDependents(false)} onChange={onDependentsChange} notify={notify} />;
 
@@ -56,13 +56,13 @@ export default function EmployeeDirectory({ employees, onSelect, onExported, onD
       <span className="filters-count">{filtered.length} team members</span>
       <button className="outline" disabled={filtered.length === 0} onClick={() => {
         const parts = [status !== "All statuses" && status, mode !== "All work modes" && mode, skill !== "Any skill" && skill, minLevel !== "Any level" && `${minLevel}-plus`, query.trim() && `search-${query.trim()}`].filter(Boolean) as string[];
-        exportEmployeesCsv(filtered, `${["employees", ...parts.map(fileSlug)].join("-")}.csv`);
+        exportEmployeesCsv(filtered, `${["employees", ...parts.map(fileSlug)].join("-")}.csv`, showPay);
         onExported?.(filtered.length);
       }}><Download size={15} aria-hidden="true" /> Export CSV</button>
       <button className="outline" onClick={() => setShowDependents(true)}><Users size={15} aria-hidden="true" /> Dependents</button>
     </div>
     <Card flush>
-      <EmployeeTable employees={filtered} onSelect={onSelect} />
+      <EmployeeTable employees={filtered} onSelect={onSelect} showPay={showPay} />
       {filtered.length === 0 && <div className="emptystate">No employees match these filters.</div>}
     </Card>
   </>;

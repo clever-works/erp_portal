@@ -1,4 +1,5 @@
-import type { Audience, InboxNotice } from "./types";
+import type { Audience, InboxNotice, UserRole } from "./types";
+import { hrNavLabels } from "./data";
 
 /** Older saved notices have no audience: keep their previous behaviour. */
 export function noticeAudience(notice: InboxNotice): Audience {
@@ -14,8 +15,10 @@ export function reaches(audience: Audience, department: string) {
 /**
  * Whether a notice belongs in this user's bell.
  * Admins see admin and company-wide notices, but not copies of announcements they sent themselves.
+ * HR sees the same, limited to the pages HR can open (leave, documents, letters…; not finance or safety).
  */
-export function noticeVisibleTo(notice: InboxNotice, role: "admin" | "employee" | "supervisor" | "worker", department: string, employeeId?: string) {
+export function noticeVisibleTo(notice: InboxNotice, role: UserRole, department: string, employeeId?: string): boolean {
+  if (role === "hr") return !notice.employeeId && hrNavLabels.includes(notice.page) && noticeVisibleTo(notice, "admin", department);
   if (notice.employeeId) return role !== "admin" && notice.employeeId === employeeId;
   const audience = noticeAudience(notice);
   if (role === "admin") return !notice.fromAnnouncement && (audience === "admin" || audience === "everyone");

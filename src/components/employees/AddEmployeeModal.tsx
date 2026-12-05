@@ -35,10 +35,12 @@ type Props = {
   onCreate?: (employee: NewEmployee) => void;
   /** Edit mode: the employee to change, and where to send the changes. */
   employee?: Employee; onSave?: (id: string, patch: Partial<Employee>) => void;
+  /** Off for HR: the salary and bank section is hidden, and an edit keeps the existing pay and bank details. */
+  showPay?: boolean;
 };
 
 /** Add or edit an employee with every column of the client's Employee Detail sheet, grouped into sections. */
-export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose }: Props) {
+export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true }: Props) {
   const editing = !!employee;
   const [skills, setSkills] = useState<string[]>([]);
   const toggleSkill = (name: string) => setSkills((current) => (current.includes(name) ? current.filter((s) => s !== name) : [...current, name]));
@@ -69,14 +71,15 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     const phone = normalizeSaudiMobile(form.phone);
     if (!phone) next.phone = "Use a Saudi mobile number, e.g. 05X XXX XXXX or +966 5X XXX XXXX.";
     if (form.extension && !/^\d{2,6}$/.test(form.extension)) next.extension = "Extension should be 2–6 digits.";
-    if (salary.basic <= 0) next.basic = "Enter the basic salary.";
+    if (showPay && salary.basic <= 0) next.basic = "Enter the basic salary.";
     const iban = (details.iban ?? "").replace(/\s/g, "").toUpperCase();
-    if (iban && !/^SA[0-9]{22}$/.test(iban)) next.iban = "A Saudi IBAN is SA followed by 22 digits.";
+    if (showPay && iban && !/^SA[0-9]{22}$/.test(iban)) next.iban = "A Saudi IBAN is SA followed by 22 digits.";
     setErrors(next);
     if (Object.keys(next).length || !phone) return;
-    const cleanDetails: EmployeeDetails = { ...details, iban: iban ? iban.replace(/(.{4})/g, "$1 ").trim() : "" };
+    // HR can't see pay: keep whatever salary and bank details Admin entered.
+    const cleanDetails: EmployeeDetails = showPay ? { ...details, iban: iban ? iban.replace(/(.{4})/g, "$1 ").trim() : "" } : { ...details, endOfService: employee?.details?.endOfService ?? details.endOfService, bankName: employee?.details?.bankName ?? "", iban: employee?.details?.iban ?? "" };
     const ids = [{ type: "Iqama", number: form.iqamaNo, expires: form.iqamaExpiry }, { type: "Passport", number: form.passportNo, expires: form.passportExpiry }];
-    const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails };
+    const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary: showPay ? salary : employee?.salary ?? salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails };
     if (editing && employee && onSave) onSave(employee.id, { ...common, documents: mergeIdDocs(employee.documents ?? [], ids) });
     else onCreate?.({ ...common, documents: mergeIdDocs([], ids), dependents: [], skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
   };
@@ -89,7 +92,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
 
   return <Modal labelledBy="employee-modal-title" onClose={onClose} className="employee-form-modal">
     <h2 id="employee-modal-title">{editing ? `Edit ${employee?.name}` : "Add a team member"}</h2>
-    <p>All the fields from the Employee Detail sheet. Only name, mobile and basic salary are required.</p>
+    <p>{showPay ? "All the fields from the Employee Detail sheet. Only name, mobile and basic salary are required." : "All the fields from the Employee Detail sheet except salary and bank, which Admin fills in. Only name and mobile are required."}</p>
     <form className="employee-form" onSubmit={submit} noValidate>
       <fieldset><legend>Personal</legend>
         {field("employee-name", "Employee Name", <input id="employee-name" autoFocus placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
@@ -98,6 +101,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         {dDate("dob", "Date of Birth")}
         {dPick("gender", "Gender", genders)}
         {dPick("maritalStatus", "Marital Status", maritalStatuses)}
+        {dPick("religion", "Religion (for Ramadan hours)", ["Muslim", "Non-Muslim"])}
         {dText("education", "Education", "e.g. Diploma in Electrical", true)}
       </fieldset>
       <fieldset><legend>Contact</legend>
@@ -140,7 +144,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         {dDate("insuranceStart", "Insurance Start Date")}
         {dDate("insuranceExpiry", "Insurance Expiry Date")}
       </fieldset>
-      <fieldset><legend>Salary and bank (SAR)</legend>
+      {showPay && <fieldset><legend>Salary and bank (SAR)</legend>
         {field("employee-basic", "Basic (SAR)", <input id="employee-basic" inputMode="decimal" placeholder="e.g. 5000" value={form.basic} onChange={(e) => set("basic")(e.target.value)} onBlur={() => { if (!form.housing && !form.transport) fillAllowances(); }} />, errors.basic)}
         {field("employee-housing", "Housing (SAR)", <input id="employee-housing" inputMode="decimal" placeholder="25% of basic" value={form.housing} onChange={(e) => set("housing")(e.target.value)} />)}
         {field("employee-transport", "Transport (SAR)", <input id="employee-transport" inputMode="decimal" placeholder="10% of basic" value={form.transport} onChange={(e) => set("transport")(e.target.value)} />)}
@@ -149,7 +153,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         {dPick("endOfService", "End of services Included YES/NO", ["YES", "NO"])}
         {dPick("bankName", "Salary account Bank Name", banks)}
         {dText("iban", "BANK IBAN", "SA00 0000 0000 0000 0000 0000", true)}
-      </fieldset>
+      </fieldset>}
       <ModalActions><button type="button" className="outline" onClick={onClose}>Cancel</button><button type="submit" className="primary">{editing ? "Save changes" : <><Plus size={15} /> Add employee</>}</button></ModalActions>
     </form>
   </Modal>;

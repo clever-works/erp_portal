@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { company, legacyCompanyNames } from "@/lib/data";
 import { Card, PanelHeader } from "@/components/ui/Card";
+import type { HolidayCalendar } from "@/lib/types";
+import HolidayCalendarCard from "./HolidayCalendarCard";
 
 type SettingKey = "Organization name" | "Work week" | "Leave approval" | "Theme";
 
@@ -13,8 +15,8 @@ const definitions: { key: SettingKey; description: string; options?: string[] }[
   { key: "Theme", description: "Workspace appearance", options: ["System default", "Light", "Dark"] },
 ];
 
-/** Editable workspace settings, saved to this browser. */
-export default function SettingsPanel({ dark, onThemeChange, notify }: { dark: boolean; onThemeChange: (mode: string) => void; notify: (message: string) => void }) {
+/** Editable workspace settings, saved to this browser. `holidaysOnly` (HR portal): just public holidays and Ramadan, no company settings. */
+export default function SettingsPanel({ dark, onThemeChange, notify, calendar, onCalendarChange, holidaysOnly = false }: { dark: boolean; onThemeChange: (mode: string) => void; notify: (message: string) => void; calendar: HolidayCalendar; onCalendarChange: (calendar: HolidayCalendar) => void; holidaysOnly?: boolean }) {
   const [values, setValues] = useState<Record<SettingKey, string>>({ "Organization name": company.name, "Work week": "Sunday – Thursday", "Leave approval": "Manager → HR", Theme: dark ? "Dark" : "Light" });
   const [editing, setEditing] = useState<SettingKey | null>(null);
   const [draft, setDraft] = useState("");
@@ -42,7 +44,9 @@ export default function SettingsPanel({ dark, onThemeChange, notify }: { dark: b
     setEditing(null);
   };
 
-  return <Card className="settings-panel">
+  if (holidaysOnly) return <HolidayCalendarCard calendar={calendar} onChange={onCalendarChange} notify={notify} />;
+
+  return <><Card className="settings-panel">
     <PanelHeader title="Workspace settings" subtitle="Update organization preferences and defaults" />
     <div className="settings-list">{definitions.map(({ key, description, options }) => <div className="setting-row" key={key}>
       <div className="setting-label"><h3>{key}</h3><p>{description}</p></div>
@@ -54,5 +58,7 @@ export default function SettingsPanel({ dark, onThemeChange, notify }: { dark: b
         ? <><button className="primary" onClick={save}>Save</button><button className="outline" onClick={() => setEditing(null)}>Cancel</button></>
         : <button className="outline" aria-label={`Edit ${key}`} onClick={() => beginEdit(key)}>Edit</button>}</div>
     </div>)}</div>
-  </Card>;
+  </Card>
+  <HolidayCalendarCard calendar={calendar} onChange={onCalendarChange} notify={notify} />
+  </>;
 }

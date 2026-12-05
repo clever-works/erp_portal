@@ -7,7 +7,7 @@ import { formatDate } from "./documents";
  * The Employees table, the CSV export and the profile all read from this list.
  */
 export type DetailKey = keyof EmployeeDetails;
-export type SheetColumn = { header: string; value: (e: Employee, index: number) => string; kind?: "date" | "money" };
+export type SheetColumn = { header: string; value: (e: Employee, index: number) => string; kind?: "date" | "money"; /** Salary or bank detail: hidden from HR. */ pay?: true };
 
 const doc = (e: Employee, type: string) => (e.documents ?? []).find((d) => d.type === type);
 const detail = (key: DetailKey) => (e: Employee) => e.details?.[key] ?? "";
@@ -48,16 +48,19 @@ export const sheetColumns: SheetColumn[] = [
   { header: "Insurance Class", value: detail("insuranceClass") },
   { header: "Insurance Start Date", value: date("insuranceStart"), kind: "date" },
   { header: "Insurance Expiry Date", value: date("insuranceExpiry"), kind: "date" },
-  { header: "Gross Salary (SAR)", value: (e) => money(grossOf(e.salary)), kind: "money" },
-  { header: "Basic (SAR)", value: (e) => money(e.salary.basic), kind: "money" },
-  { header: "Housing (SAR)", value: (e) => money(e.salary.housing), kind: "money" },
-  { header: "Transport (SAR)", value: (e) => money(e.salary.transport), kind: "money" },
-  { header: "Deductions (SAR)", value: (e) => money(breakdown(e.salary).totalDeductions), kind: "money" },
-  { header: "End of services Included YES/NO", value: detail("endOfService") },
-  { header: "Salary account Bank Name", value: detail("bankName") },
-  { header: "BANK IBAN", value: detail("iban") },
+  { header: "Gross Salary (SAR)", value: (e) => money(grossOf(e.salary)), kind: "money", pay: true },
+  { header: "Basic (SAR)", value: (e) => money(e.salary.basic), kind: "money", pay: true },
+  { header: "Housing (SAR)", value: (e) => money(e.salary.housing), kind: "money", pay: true },
+  { header: "Transport (SAR)", value: (e) => money(e.salary.transport), kind: "money", pay: true },
+  { header: "Deductions (SAR)", value: (e) => money(breakdown(e.salary).totalDeductions), kind: "money", pay: true },
+  { header: "End of services Included YES/NO", value: detail("endOfService"), pay: true },
+  { header: "Salary account Bank Name", value: detail("bankName"), pay: true },
+  { header: "BANK IBAN", value: detail("iban"), pay: true },
   { header: "Cost Center", value: detail("costCenter") },
 ];
+
+/** The sheet's columns, without salary and bank ones when `showPay` is off (HR portal). */
+export const sheetColumnsFor = (showPay = true) => (showPay ? sheetColumns : sheetColumns.filter((c) => !c.pay));
 
 /** A cell as shown on screen: dates as "Jan 5, 2027", empty as a dash. */
 export function displayCell(column: SheetColumn, raw: string) {

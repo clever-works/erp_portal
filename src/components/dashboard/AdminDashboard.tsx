@@ -24,16 +24,19 @@ type AdminDashboardProps = {
   onUpdateLeave: (index: number, status: string) => void;
   onNavigate: (page: string) => void;
   onSelectEmployee: (employee: Employee) => void;
+  /** Pages this account can open (HR has fewer): hides the sites card and shortcuts it can't use. */
+  canOpen?: (page: string) => boolean;
 };
 
 /** Admin home as a bento command center. */
-export default function AdminDashboard({ user, employees, leaves, pendingCount, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee }: AdminDashboardProps) {
+export default function AdminDashboard({ user, employees, leaves, pendingCount, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee, canOpen = () => true }: AdminDashboardProps) {
   const headcount = employees.length + 236;
   const onLeaveToday = leaves.filter((leave) => leave.status === "Approved").length + 8;
   const viewAll = (page: string) => <button className="linkbtn" onClick={() => onNavigate(page)}>View all</button>;
   const docRows = documentRows(employees);
   const docAlerts = docRows.filter((r) => r.status !== "Valid").length;
   const activeSites = projects.filter((p) => p.status === "Active");
+  const showSites = canOpen("Projects");
   const asks = [
     pendingCount > 0 && <b key="leave">{pendingCount} leave {pendingCount === 1 ? "request" : "requests"}</b>,
     docAlerts > 0 && <b key="docs">{docAlerts} worker {docAlerts === 1 ? "document" : "documents"}</b>,
@@ -41,7 +44,7 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
 
   return <Bento>
     <HeroTile className="span-6 rows-2" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
-      subtitle={asks.length ? <>{asks.length === 2 ? <>{asks[0]} and {asks[1]}</> : asks[0]} {asks.length === 1 && pendingCount + docAlerts === 1 ? "needs" : "need"} your attention today. {activeSites.length} sites are active.</> : <>All caught up. {activeSites.length} sites are active today.</>}
+      subtitle={asks.length ? <>{asks.length === 2 ? <>{asks[0]} and {asks[1]}</> : asks[0]} {asks.length === 1 && pendingCount + docAlerts === 1 ? "needs" : "need"} your attention today.{showSites && ` ${activeSites.length} sites are active.`}</> : <>All caught up.{showSites && ` ${activeSites.length} sites are active today.`}</>}
       actions={asks.length === 0 ? undefined : <>
         {pendingCount > 0 && <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button>}
         {docAlerts > 0 && <button className="primary" onClick={() => onNavigate("Worker documents")}><FileWarning size={15} /> Check documents</button>}
@@ -62,13 +65,13 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
     </Card>
     <LeaveRequestsCard className="span-4" leaves={leaves} pendingCount={pendingCount} onUpdate={onUpdateLeave} onViewAll={() => onNavigate("Leave management")} />
 
-    <DocumentAlertsCard className="span-6" rows={docRows} onViewAll={() => onNavigate("Worker documents")} />
-    <Card className="span-6">
+    <DocumentAlertsCard className={showSites ? "span-6" : "span-12"} rows={docRows} onViewAll={() => onNavigate("Worker documents")} />
+    {showSites && <Card className="span-6">
       <PanelHeader title="Active sites" subtitle={`${activeSites.length} projects · ${crew.filter((c) => activeSites.some((p) => p.id === c.projectId)).length} workers on site`} action={viewAll("Projects")} />
       {activeSites.length === 0 && <p className="form-hint">No active projects right now.</p>}
       <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.type} · ${n} worker${n === 1 ? "" : "s"}`, status: p.status }; })} />
-    </Card>
+    </Card>}
 
-    <QuickLinks className="span-12 quicklinks-wide" labels={["Employees", "Leave management", "Projects", "Finance", "Inventory", "Reports"]} onNavigate={onNavigate} />
+    <QuickLinks className="span-12 quicklinks-wide" labels={(canOpen("Projects") ? ["Employees", "Leave management", "Projects", "Finance", "Inventory", "Reports"] : ["Employees", "Leave management", "Attendance", "Worker documents", "Letter requests", "Work from home"]).filter(canOpen)} onNavigate={onNavigate} />
   </Bento>;
 }

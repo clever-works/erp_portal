@@ -8,7 +8,7 @@ import Brand from "@/components/layout/Brand";
 import LoginShowcase from "./LoginShowcase";
 
 /** Short role names for the demo logins list. Each account opens its own portal after sign-in. */
-const ROLE_SHORT = { admin: "Admin", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
+const ROLE_SHORT = { admin: "Admin", hr: "HR", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
 
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */

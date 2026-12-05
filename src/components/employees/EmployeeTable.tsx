@@ -1,6 +1,6 @@
 import type { Employee } from "@/lib/types";
 import { copyValue } from "@/lib/utils";
-import { displayCell, sheetColumns } from "@/lib/employeeSheet";
+import { displayCell, sheetColumnsFor } from "@/lib/employeeSheet";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import TableActionMenu from "@/components/ui/TableActionMenu";
@@ -10,9 +10,10 @@ import TableActionMenu from "@/components/ui/TableActionMenu";
  * `compact` (dashboard): employee, email, department, job title, status.
  * `full` (Employees page): every column of the client's Employee Detail sheet, in order. S.No, Employee ID and
  * Employee Name stay pinned while the rest scrolls sideways (only the name is pinned on phones).
+ * `showPay` off (HR portal) leaves out the salary and bank columns.
  */
-export default function EmployeeTable({ employees, onSelect, variant = "full" }: { employees: Employee[]; onSelect: (employee: Employee) => void; variant?: "full" | "compact" }) {
-  if (variant === "full") return <SheetTable employees={employees} onSelect={onSelect} />;
+export default function EmployeeTable({ employees, onSelect, variant = "full", showPay = true }: { employees: Employee[]; onSelect: (employee: Employee) => void; variant?: "full" | "compact"; showPay?: boolean }) {
+  if (variant === "full") return <SheetTable employees={employees} onSelect={onSelect} showPay={showPay} />;
   return <div className="tablewrap" role="region" aria-label="Employee records" tabIndex={0}>
     <table className="table" aria-label="Employee directory">
       <thead><tr>
@@ -41,7 +42,8 @@ function Actions({ person, onSelect }: { person: Employee; onSelect: (employee: 
 
 const pinned = ["S.No", "Employee ID", "Employee Name"];
 
-function SheetTable({ employees, onSelect }: { employees: Employee[]; onSelect: (employee: Employee) => void }) {
+function SheetTable({ employees, onSelect, showPay }: { employees: Employee[]; onSelect: (employee: Employee) => void; showPay: boolean }) {
+  const sheetColumns = sheetColumnsFor(showPay);
   return <div className="tablewrap sheet-wrap" role="region" aria-label="Employee details" tabIndex={0}>
     <table className="table sheet-table" aria-label="Employee details">
       <thead><tr>
