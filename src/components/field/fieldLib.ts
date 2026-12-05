@@ -1,5 +1,5 @@
 import type { CrewAssignment, Employee, FieldMark, Leave, Project } from "@/lib/types";
-import { isWorkday, SITE_SHIFT } from "@/lib/attendance";
+import { isWorkday, shiftFor } from "@/lib/attendance";
 import { siteDay, siteDaysBetween, type SiteStatus } from "@/lib/site";
 import { localDateKey } from "@/lib/utils";
 
@@ -10,9 +10,11 @@ export const FIELD_LEAVE_KINDS = ["Annual leave", "Sick leave", "Emergency leave
 export const todayKey = () => localDateKey(new Date());
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 export const minutesLabel = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-export const shiftLabel = () => {
+/** Today's shift for this worker, e.g. "7:00 AM – 3:00 PM" (or the 6-hour Ramadan day). */
+export const shiftLabel = (employee: Employee) => {
   const fmt = (m: number) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  return `${fmt(SITE_SHIFT.start)} – ${fmt(SITE_SHIFT.start + SITE_SHIFT.regularMinutes)}`;
+  const shift = shiftFor(employee);
+  return `${fmt(shift.start)} – ${fmt(shift.start + shift.regularMinutes)}${shift.ramadan ? " (Ramadan)" : ""}`;
 };
 export const mapLink = (project: Project) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${project.site}, ${project.city}`)}`;
 

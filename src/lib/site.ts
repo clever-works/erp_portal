@@ -1,8 +1,8 @@
 import type { CrewAssignment, Employee, Project } from "./types";
-import { fieldMarkFor, isoToMinutes, isWorkday, seeded, SITE_SHIFT } from "./attendance";
+import { fieldMarkFor, isoToMinutes, isWorkday, seeded, shiftFor, SITE_SHIFT } from "./attendance";
 import { localDateKey } from "./utils";
 
-/** Site working day (defined in attendance.ts): shift starts 7:00 AM, 15 minutes' grace, 8 regular hours; anything over is overtime. */
+/** Site working day (defined in attendance.ts): shift starts 7:00 AM, 15 minutes' grace, 8 regular hours (6 in Ramadan for Muslim workers); anything over is overtime. */
 export { SITE_SHIFT };
 /** Overtime is paid at 1.5 × the basic hourly rate; basic hourly = basic ÷ 30 days ÷ 8 hours. */
 export const OVERTIME_MULTIPLIER = 1.5;
@@ -30,6 +30,8 @@ export function siteDay(employee: Employee, date: Date, crew: CrewAssignment[], 
   const projectId = projectOn(crew, employee.id, key);
   if (!projectId) return null;
   const base = { date: key, employeeId: employee.id, projectId, checkIn: null, checkOut: null, minutes: 0, overtime: 0 };
+  // Normal site shift, or the 6-hour Ramadan day for Muslim workers.
+  const shift = shiftFor(employee, date);
   const daysAgo = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86400000);
   if (daysAgo < 0) return null;
   // A real check-in or supervisor mark from the site portals wins over the demo data.
@@ -40,8 +42,8 @@ export function siteDay(employee: Employee, date: Date, crew: CrewAssignment[], 
     const checkOut = mark.checkOutAt ? isoToMinutes(mark.checkOutAt) : null;
     const live = !checkOut && daysAgo === 0;
     const minutes = Math.max(0, (checkOut ?? (live ? now.getHours() * 60 + now.getMinutes() : checkIn)) - checkIn);
-    const status: SiteStatus = checkIn > SITE_SHIFT.start + SITE_SHIFT.graceMinutes ? "Late" : "On site";
-    return { ...base, status, checkIn, checkOut, minutes, overtime: checkOut ? Math.max(0, minutes - SITE_SHIFT.regularMinutes) : 0, live };
+    const status: SiteStatus = checkIn > shift.start + shift.graceMinutes ? "Late" : "On site";
+    return { ...base, status, checkIn, checkOut, minutes, overtime: checkOut ? Math.max(0, minutes - shift.regularMinutes) : 0, live };
   }
   if (employee.status === "On leave" && daysAgo < 8) return { ...base, status: "On leave" };
   const roll = seeded(`${employee.id}${key}site`);
@@ -49,19 +51,19 @@ export function siteDay(employee: Employee, date: Date, crew: CrewAssignment[], 
   if (roll < 0.09) return { ...base, status: "Absent" };
 
   const late = seeded(`${key}${employee.id}late`) < 0.15;
-  const checkIn = late ? SITE_SHIFT.start + SITE_SHIFT.graceMinutes + 1 + Math.floor(seeded(`${key}${employee.id}in`) * 70) // 7:16 – 8:26
-    : 6 * 60 + 40 + Math.floor(seeded(`${key}${employee.id}in`) * 35);                                                     // 6:40 – 7:15
+  const checkIn = late ? shift.start + shift.graceMinutes + 1 + Math.floor(seeded(`${key}${employee.id}in`) * 70) // up to ~1h25 late
+    : shift.start - 20 + Math.floor(seeded(`${key}${employee.id}in`) * 35);                                                // 20 min early to on time
   const extra = seeded(`${key}${employee.id}ot`) < 0.35 ? 60 + Math.floor(seeded(`${key}${employee.id}otlen`) * 150) : Math.floor(seeded(`${key}${employee.id}out`) * 20);
-  const checkOut = Math.max(checkIn, SITE_SHIFT.start) + SITE_SHIFT.regularMinutes + extra;
+  const checkOut = Math.max(checkIn, shift.start) + shift.regularMinutes + extra;
   const status: SiteStatus = late ? "Late" : "On site";
 
   if (daysAgo === 0) {
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    if (nowMin < checkIn) return { ...base, status: nowMin >= SITE_SHIFT.absentAfter ? "Absent" : "Not in yet" };
+    if (nowMin < checkIn) return { ...base, status: nowMin >= shift.absentAfter ? "Absent" : "Not in yet" };
     if (nowMin < checkOut) return { ...base, status, checkIn, minutes: nowMin - checkIn, live: true };
   }
   const minutes = checkOut - checkIn;
-  return { ...base, status, checkIn, checkOut, minutes, overtime: Math.max(0, minutes - SITE_SHIFT.regularMinutes) };
+  return { ...base, status, checkIn, checkOut, minutes, overtime: Math.max(0, minutes - shift.regularMinutes) };
 }
 
 /** All site records between two dates (inclusive), newest first. */
@@ -100,7 +102,7 @@ export function timesheetRows(employees: Employee[], projects: Project[], crew: 
     const row = rows.get(id) ?? { employee, project: projects.find((p) => p.id === day.projectId), projectId: day.projectId, daysWorked: 0, late: 0, absent: 0, leave: 0, regularMinutes: 0, overtimeMinutes: 0, overtimePay: 0, labourCost: 0 };
     if (day.status === "On site" || day.status === "Late") {
       row.daysWorked++; if (day.status === "Late") row.late++;
-      row.regularMinutes += Math.min(day.minutes, SITE_SHIFT.regularMinutes);
+      row.regularMinutes += day.minutes - day.overtime;
       row.overtimeMinutes += day.overtime;
     }
     if (day.status === "Absent") row.absent++;

@@ -1,7 +1,10 @@
-import { CalendarDays, CheckCheck } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarDays, CheckCheck } from "lucide-react";
 import MiniDonut from "@/components/ui/MiniDonut";
 import type { Announcement, DemoUser, EmployeeAttendance, PersonalLeave } from "@/lib/types";
 import { todayLabel } from "@/lib/utils";
+import { daysLeftLabel, formatDate, rowLabel, type DocumentRow } from "@/lib/documents";
+import { holidayName, ramadanOn, keepsRamadanHours, shiftFor, formatClock } from "@/lib/attendance";
+import type { Employee } from "@/lib/types";
 import Badge from "@/components/ui/Badge";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
@@ -20,10 +23,22 @@ const TASKS_DONE = 5;
 const myTasks = [{ name: "Design system review", detail: "Due Oct 29", status: "In progress" }, { name: "Mobile prototype feedback", detail: "Due Oct 30", status: "In progress" }];
 
 /** Employee home as a bento grid: hero, attendance, balances, tasks and announcements. */
-export default function EmployeeDashboard({ user, checkedIn, attendance, onToggleAttendance, leaves, announcements, onNavigate }: { user: DemoUser; checkedIn: boolean; attendance: EmployeeAttendance | null; onToggleAttendance: () => void; leaves: PersonalLeave[]; announcements: Announcement[]; onNavigate: (page: string) => void }) {
+export default function EmployeeDashboard({ user, me, docAlerts = [], checkedIn, attendance, onToggleAttendance, leaves, announcements, onNavigate }: { user: DemoUser; me?: Employee; docAlerts?: DocumentRow[]; checkedIn: boolean; attendance: EmployeeAttendance | null; onToggleAttendance: () => void; leaves: PersonalLeave[]; announcements: Announcement[]; onNavigate: (page: string) => void }) {
   const count = (status: string) => leaves.filter((item) => item.status === status).length;
   const pending = count("Pending");
+  const urgent = docAlerts.some((r) => r.status !== "Renew soon");
+  const now = new Date();
+  const holiday = holidayName(now);
+  const ramadan = me && ramadanOn(now) && keepsRamadanHours(me) ? shiftFor(me, now) : null;
   return <Bento>
+    {docAlerts.length > 0 && <div className={`doc-alert span-12${urgent ? "" : " caution"}`} role="status">
+      {urgent ? <AlertTriangle size={18} aria-hidden="true" /> : <BellRing size={18} aria-hidden="true" />}
+      <div><p><b>{docAlerts.length === 1 ? "One of your documents needs renewing." : `${docAlerts.length} of your documents need renewing.`}</b> Please contact HR to start the renewal. A late Iqama renewal brings government fines.</p>
+        <ul>{docAlerts.map((r) => <li key={r.doc.id}>{rowLabel(r)} {r.doc.number !== "—" ? r.doc.number : ""}: {r.status === "Expired" ? "expired" : "expires"} {formatDate(r.doc.expires)} ({daysLeftLabel(r.daysLeft).toLowerCase()})</li>)}</ul></div>
+    </div>}
+    {(holiday || ramadan) && <div className="doc-alert caution span-12" role="status"><CalendarDays size={18} aria-hidden="true" />
+      <p>{holiday ? <><b>Today is {holiday}.</b> It is a public holiday, so it doesn&apos;t count as leave or absence.</> : ramadan && <><b>Ramadan hours.</b> Your working day is 6 hours, from {formatClock(ramadan.start)} to {formatClock(ramadan.start + ramadan.regularMinutes)}. Late after {formatClock(ramadan.start + ramadan.graceMinutes)}.</>}</p>
+    </div>}
     <HeroTile className="span-7" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
       subtitle={<>You have <b>2 tasks</b> in progress and <b>12 days</b> of leave left this year.</>}
       actions={<><button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Request time off</button><button className="outline" onClick={() => onNavigate("Tasks")}><CheckCheck size={15} /> My tasks</button></>} />

@@ -1,4 +1,4 @@
-import type { Employee, EmployeeAttendance, FieldMark } from "./types";
+import type { Employee, EmployeeAttendance, FieldMark, HolidayCalendar, PublicHoliday, RamadanPeriod } from "./types";
 import { localDateKey } from "./utils";
 
 /**
@@ -22,25 +22,71 @@ export type AttendanceRecord = {
 /** Working hours. Site crews start at 7:00, office staff at 8:00; 15 minutes' grace; absent if not in two hours after the start. */
 export const SITE_SHIFT = { start: 7 * 60, graceMinutes: 15, regularMinutes: 8 * 60, absentAfter: 9 * 60 };
 export const OFFICE_SHIFT = { start: 8 * 60, graceMinutes: 15, regularMinutes: 8 * 60, absentAfter: 10 * 60 };
-export const shiftFor = (employee: Employee) => (employee.workMode === "Site" ? SITE_SHIFT : OFFICE_SHIFT);
-const isLate = (employee: Employee, checkIn: number) => { const shift = shiftFor(employee); return checkIn > shift.start + shift.graceMinutes; };
+/** Saudi labour law: Muslim employees work at most 6 hours a day during Ramadan. */
+export const RAMADAN_MINUTES = 6 * 60;
+export type Shift = { start: number; graceMinutes: number; regularMinutes: number; absentAfter: number; ramadan?: boolean };
+
+/* ---------- Saudi public holidays and Ramadan ---------- */
+
+const addDays = (key: string, n: number) => { const d = new Date(`${key}T00:00:00`); d.setDate(d.getDate() + n); return localDateKey(d); };
 
 /**
- * Saudi public holidays for the private sector (yyyy-mm-dd → name). Eid dates follow the moon
- * sighting, so these are the expected dates (four days each): update them here if the official dates differ.
+ * Default Saudi private-sector calendar. Eid dates follow the moon sighting, so these are the expected dates
+ * (four days each). Admins correct them in Settings → Public holidays & Ramadan once the official dates are announced.
  */
-const eidStarts: [string, string][] = [
-  ["2024-04-10", "Eid al-Fitr"], ["2025-03-30", "Eid al-Fitr"], ["2026-03-20", "Eid al-Fitr"], ["2027-03-10", "Eid al-Fitr"],
-  ["2024-06-15", "Eid al-Adha"], ["2025-06-05", "Eid al-Adha"], ["2026-05-26", "Eid al-Adha"], ["2027-05-15", "Eid al-Adha"],
-];
-export const PUBLIC_HOLIDAYS: Record<string, string> = Object.fromEntries([
-  ...[2024, 2025, 2026, 2027].flatMap((y) => [[`${y}-02-22`, "Founding Day"], [`${y}-09-23`, "National Day"]]),
-  ...eidStarts.flatMap(([first, name]) => Array.from({ length: 4 }, (_, i) => { const d = new Date(`${first}T00:00:00`); d.setDate(d.getDate() + i); return [localDateKey(d), name]; })),
-]);
-export const holidayName = (date: Date): string | undefined => PUBLIC_HOLIDAYS[localDateKey(date)];
+export function seedHolidayCalendar(): HolidayCalendar {
+  const eid: [string, string][] = [
+    ["2024-04-10", "Eid al-Fitr"], ["2025-03-30", "Eid al-Fitr"], ["2026-03-20", "Eid al-Fitr"], ["2027-03-10", "Eid al-Fitr"],
+    ["2024-06-15", "Eid al-Adha"], ["2025-06-05", "Eid al-Adha"], ["2026-05-26", "Eid al-Adha"], ["2027-05-15", "Eid al-Adha"],
+  ];
+  const fixed = [2024, 2025, 2026, 2027].flatMap((y) => [[`${y}-02-22`, "Founding Day"], [`${y}-09-23`, "National Day"]]);
+  const holidays: PublicHoliday[] = [
+    ...eid.map(([start, name]) => ({ name, start, end: addDays(start, 3) })),
+    ...fixed.map(([start, name]) => ({ name, start, end: start })),
+  ].sort((a, b) => a.start.localeCompare(b.start)).map((h, i) => ({ id: i + 1, ...h }));
+  // Ramadan ends the day before Eid al-Fitr.
+  const ramadan: RamadanPeriod[] = [["2024-03-11", "2024-04-09"], ["2025-03-01", "2025-03-29"], ["2026-02-18", "2026-03-19"], ["2027-02-08", "2027-03-09"]]
+    .map(([start, end], i) => ({ id: i + 1, start, end, officeStart: 10 * 60, siteStart: 8 * 60 }));
+  return { holidays, ramadan };
+}
+
+/*
+ * The calendar in use, set once per render by the app shell (like the WFH days and site marks below),
+ * so every attendance table, leave calendar and day count follows the admin's edits.
+ */
+let currentCalendar: HolidayCalendar = seedHolidayCalendar();
+let holidayByDay: Record<string, string> = {};
+let calendarKey = "";
+export function setHolidayCalendar(calendar: HolidayCalendar) {
+  const key = JSON.stringify(calendar);
+  if (key === calendarKey) return;
+  calendarKey = key; currentCalendar = calendar; holidayByDay = {};
+  for (const h of calendar.holidays) for (let day = h.start; day <= (h.end || h.start); day = addDays(day, 1)) holidayByDay[day] = h.name;
+}
+setHolidayCalendar(currentCalendar);
+export const holidayCalendar = () => currentCalendar;
+
+/** Public holiday name for a date, or undefined. */
+export const holidayName = (date: Date): string | undefined => holidayByDay[localDateKey(date)];
+export const holidayOn = (key: string): string | undefined => holidayByDay[key];
+
+/** The Ramadan period a date falls in, if any. */
+export const ramadanOn = (date: Date): RamadanPeriod | undefined => { const key = localDateKey(date); return currentCalendar.ramadan.find((r) => key >= r.start && key <= r.end); };
+/** Ramadan hours apply to Muslim employees. Religion is optional in the employee details; when it is blank the employee counts as Muslim. */
+export const keepsRamadanHours = (employee: Pick<Employee, "details">) => (employee.details?.religion ?? "").toLowerCase() !== "non-muslim";
 
 /** Saudi work week: Sunday to Thursday (Friday and Saturday off). Public holidays are off too. */
 export const isWorkday = (date: Date) => date.getDay() !== 5 && date.getDay() !== 6 && !holidayName(date);
+
+/** The shift that applies to someone on a given day: the normal one, or the 6-hour Ramadan day for Muslim employees. */
+export function shiftFor(employee: Pick<Employee, "workMode" | "details">, date: Date = new Date()): Shift {
+  const normal = employee.workMode === "Site" ? SITE_SHIFT : OFFICE_SHIFT;
+  const ramadan = ramadanOn(date);
+  if (!ramadan || !keepsRamadanHours(employee)) return normal;
+  const start = employee.workMode === "Site" ? ramadan.siteStart : ramadan.officeStart;
+  return { start, graceMinutes: normal.graceMinutes, regularMinutes: RAMADAN_MINUTES, absentAfter: start + 2 * 60, ramadan: true };
+}
+const isLate = (employee: Employee, checkIn: number, date: Date) => { const shift = shiftFor(employee, date); return checkIn > shift.start + shift.graceMinutes; };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const formatClock = (minutes: number | null) => {
@@ -78,7 +124,7 @@ function markRecord(employee: Employee, mark: FieldMark, now: Date): AttendanceR
   const checkOut = mark.checkOutAt ? isoToMinutes(mark.checkOutAt) : null;
   const live = !checkOut && mark.date === localDateKey(now);
   const end = checkOut ?? (live ? minutesNow(now) : checkIn);
-  return { ...base, status: isLate(employee, checkIn) ? "Late" : "On site", checkIn, checkOut, minutes: Math.max(0, end - checkIn), live };
+  return { ...base, status: isLate(employee, checkIn, new Date(`${mark.date}T00:00:00`)) ? "Late" : "On site", checkIn, checkOut, minutes: Math.max(0, end - checkIn), live };
 }
 
 /** Where someone works on a normal day: site crews are mostly On site, office staff mostly Off site. */
@@ -94,7 +140,7 @@ function demoRecord(employee: Employee, date: Date, now: Date): AttendanceRecord
   const mark = fieldMarkFor(employee.id, key);
   if (mark) return markRecord(employee, mark, now);
   const daysAgo = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86400000);
-  const shift = shiftFor(employee);
+  const shift = shiftFor(employee, date);
   const onLeave = (employee.status === "On leave" && daysAgo < 8) || seeded(`${employee.id}${key}leave`) < 0.06;
   if (onLeave) return { ...base, status: "On leave" };
   if (seeded(`${employee.id}${key}absent`) < 0.03) return daysAgo === 0 && minutesNow(now) < shift.absentAfter ? null : { ...base, status: "Absent" };
@@ -103,7 +149,7 @@ function demoRecord(employee: Employee, date: Date, now: Date): AttendanceRecord
   const checkIn = lateArrival ? shift.start + shift.graceMinutes + 1 + Math.floor(seeded(`${key}${employee.id}in`) * 70) // up to ~1h25 late
     : shift.start - 25 + Math.floor(seeded(`${key}${employee.id}in`) * 40);                                                 // 25 min early to on time
   const checkOut = Math.max(checkIn, shift.start) + shift.regularMinutes - 20 + Math.floor(seeded(`${key}${employee.id}out`) * 50);
-  const status: AttendanceStatus = isLate(employee, checkIn) ? "Late" : usualPlace(employee, key);
+  const status: AttendanceStatus = isLate(employee, checkIn, date) ? "Late" : usualPlace(employee, key);
 
   if (daysAgo === 0) {
     const nowMin = minutesNow(now);
@@ -116,11 +162,11 @@ function demoRecord(employee: Employee, date: Date, now: Date): AttendanceRecord
 /** The signed-in employee's real check-in/out replaces the demo record for today. */
 function liveRecord(employee: Employee, attendance: EmployeeAttendance | null, now: Date): AttendanceRecord | null {
   const base = { date: localDateKey(now), employeeId: employee.id, name: employee.name };
-  if (!attendance) return minutesNow(now) >= shiftFor(employee).absentAfter ? { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0 } : null;
+  if (!attendance) return minutesNow(now) >= shiftFor(employee, now).absentAfter ? { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0 } : null;
   const toMin = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
   const checkIn = toMin(attendance.checkInAt);
   const checkOut = attendance.checkOutAt ? toMin(attendance.checkOutAt) : null;
-  const status: AttendanceStatus = isLate(employee, checkIn) ? "Late" : usualPlace(employee, base.date);
+  const status: AttendanceStatus = isLate(employee, checkIn, now) ? "Late" : usualPlace(employee, base.date);
   return { ...base, status, checkIn, checkOut, minutes: Math.max(0, (checkOut ?? minutesNow(now)) - checkIn), live: !checkOut };
 }
 

@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, Clock3, FileText, HardHat, LogIn, LogOut, Ma
 import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool } from "@/lib/types";
 import { claimStatus } from "@/lib/finance";
 import { holidayName, isWorkday } from "@/lib/attendance";
-import { documentIssue } from "@/lib/documents";
+import { daysLeftLabel, documentIssue, formatDate, rowLabel } from "@/lib/documents";
 import { reaches } from "@/lib/audience";
 import { BrandMark } from "@/components/layout/Brand";
 import { clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
@@ -93,7 +93,7 @@ export default function FieldPortal(props: FieldPortalProps) {
       <div><h1>Hello {me.name}</h1><p>{me.role} · {new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" })}</p></div>
     </section>
 
-    {docAlert && <button className="fp-alert" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{docAlert.doc.type} {docAlert.status === "Expired" ? "expired" : "expires soon"}</b>Tap to see your documents</span></button>}
+    {docAlert && <button className="fp-alert" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
 
     <section className="fp-card fp-job">
       <h2><HardHat size={18} /> Today&apos;s job</h2>
@@ -101,7 +101,7 @@ export default function FieldPortal(props: FieldPortalProps) {
         <p className="fp-site">{site.name}</p>
         <p className="fp-muted"><MapPin size={15} /> {site.site}, {site.city}</p>
         <div className="fp-row">
-          <span className="fp-chip"><Clock3 size={15} /> {shiftLabel()}</span>
+          <span className="fp-chip"><Clock3 size={15} /> {shiftLabel(me)}</span>
           <a className="fp-btn ghost" href={mapLink(site)} target="_blank" rel="noreferrer"><Navigation size={17} /> Map</a>
         </div>
         {boss && <div className="fp-boss">

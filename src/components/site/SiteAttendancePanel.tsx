@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { AlarmClock, Download, UserCheck, UserX, Users } from "lucide-react";
 import type { CrewAssignment, Employee, Project } from "@/lib/types";
-import { formatClock } from "@/lib/attendance";
-import { SITE_SHIFT, hoursLabel, siteDay, type SiteDay } from "@/lib/site";
+import { formatClock, holidayName, isWorkday, shiftFor } from "@/lib/attendance";
+import { hoursLabel, siteDay, type SiteDay } from "@/lib/site";
 import { formatDate } from "@/lib/documents";
 import { downloadCsv, localDateKey } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
@@ -26,7 +26,10 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
 
   const [y, m, d] = date.split("-").map(Number);
   const day = new Date(y, m - 1, d);
-  const weekend = day.getDay() === 5 || day.getDay() === 6;
+  const dayOff = !isWorkday(day);
+  const holiday = holidayName(day);
+  // The site shift that day: 7:00 AM normally, the Ramadan start time (6-hour day) during Ramadan.
+  const shift = shiftFor({ workMode: "Site" }, day);
   const records = employees.map((e) => siteDay(e, day, crew)).filter((r): r is SiteDay => !!r);
   const person = (id: string) => employees.find((e) => e.id === id)!;
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
@@ -43,7 +46,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
     return `${person(r.employeeId).name} ${person(r.employeeId).role} ${projectName(r.projectId)}`.toLowerCase().includes(query.toLowerCase());
   }).sort((a, b) => projectName(a.projectId).localeCompare(projectName(b.projectId)) || (a.checkIn ?? 9999) - (b.checkIn ?? 9999));
 
-  const lateBy = (r: SiteDay) => (r.checkIn ?? 0) - SITE_SHIFT.start;
+  const lateBy = (r: SiteDay) => (r.checkIn ?? 0) - shiftFor(person(r.employeeId), day).start;
   const exportCsv = () => {
     downloadCsv(`site-attendance-${date}.csv`, ["Date", "Employee ID", "Worker", "Trade", "Site", "Status", "Check-in", "Check-out", "Hours", "Late by (min)"],
       rows.map((r) => [r.date, r.employeeId, person(r.employeeId).name, person(r.employeeId).role, projectName(r.projectId), r.status, formatClock(r.checkIn), r.live ? "On site" : formatClock(r.checkOut), r.minutes ? hoursLabel(r.minutes) : "", r.status === "Late" ? String(lateBy(r)) : ""]));
@@ -54,8 +57,8 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
     <Bento>
       <StatCard className="span-3" label="Expected on site" value={String(records.length)} hint={`${sites.length} site${sites.length === 1 ? "" : "s"}`} icon={Users} tone="indigo" />
       <StatCard className="span-3" label="Checked in" value={String(present.length)} hint={records.length ? `${Math.round((present.length / records.length) * 100)}% of crew` : "no crew expected"} icon={UserCheck} tone="emerald" />
-      <StatCard className="span-3" label="Late arrivals" value={String(late.length)} hint={`after ${formatClock(SITE_SHIFT.start + SITE_SHIFT.graceMinutes)}`} icon={AlarmClock} tone="amber" />
-      <StatCard className="span-3" label="Absent" value={String(absent.length)} hint={date === today ? `not checked in by ${formatClock(SITE_SHIFT.absentAfter)}` : "no check-in that day"} icon={UserX} tone="coral" />
+      <StatCard className="span-3" label="Late arrivals" value={String(late.length)} hint={`after ${formatClock(shift.start + shift.graceMinutes)}`} icon={AlarmClock} tone="amber" />
+      <StatCard className="span-3" label="Absent" value={String(absent.length)} hint={date === today ? `not checked in by ${formatClock(shift.absentAfter)}` : "no check-in that day"} icon={UserX} tone="coral" />
 
       {sites.map((id) => {
         const here = records.filter((r) => r.projectId === id);
@@ -79,7 +82,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
     </div>
 
     <Card flush>
-      <PanelHeader padded title={date === today ? "Today on site" : `On site · ${formatDate(date)}`} subtitle={`Shift starts ${formatClock(SITE_SHIFT.start)}. Arriving after ${formatClock(SITE_SHIFT.start + SITE_SHIFT.graceMinutes)} counts as late.`} />
+      <PanelHeader padded title={date === today ? "Today on site" : `On site · ${formatDate(date)}`} subtitle={`${shift.ramadan ? "Ramadan hours (6-hour day for Muslim workers). " : ""}Shift starts ${formatClock(shift.start)}. Arriving after ${formatClock(shift.start + shift.graceMinutes)} counts as late.`} />
       <div className="tablewrap" role="region" aria-label="Site attendance" tabIndex={0}>
         <table className="table" aria-label="Site attendance">
           <thead><tr><th scope="col">Worker</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Hours</th><th scope="col">Late by</th></tr></thead>
@@ -97,7 +100,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
           })}</tbody>
         </table>
       </div>
-      {rows.length === 0 && <div className="emptystate" role="status">{weekend ? "Friday and Saturday are days off." : records.length === 0 ? "No crew was assigned to a site that day." : "No workers match these filters."}</div>}
+      {rows.length === 0 && <div className="emptystate" role="status">{dayOff ? (holiday ? `${holiday} is a public holiday. Nobody is marked absent.` : "Friday and Saturday are days off.") : records.length === 0 ? "No crew was assigned to a site that day." : "No workers match these filters."}</div>}
     </Card>
   </>;
 }

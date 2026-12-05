@@ -31,7 +31,7 @@ export default function MyWfhPanel({ requests, onSubmit }: { requests: WfhReques
     event.preventDefault();
     if (!start) { setError("Pick your first day at home on the calendar."); return; }
     if (start < today) { setError("Requests can only be for today or later."); return; }
-    if (days === 0) { setError("Those dates fall on a weekend (Friday or Saturday)."); return; }
+    if (days === 0) { setError("Those dates fall on a weekend or public holiday."); return; }
     if (requests.some((r) => r.status !== "Rejected" && r.start <= until && r.end >= start)) { setError("You already have a request covering some of these days."); return; }
     if (!reason.trim()) { setError("Add a short reason for your manager."); return; }
     setError("");
