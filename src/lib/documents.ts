@@ -8,7 +8,7 @@ import { localDateKey } from "./utils";
  */
 export type ExpiryStatus = "Expired" | "Expiring soon" | "Renew soon" | "Valid";
 /**
- * Where a row comes from: one of the worker's own documents (editable on Worker documents),
+ * Where a row comes from: one of the worker's own documents (editable on Employee documents),
  * a date in the employee details (Qiwa contract end, medical insurance expiry), or a dependent's Iqama / insurance.
  */
 export type DocumentSource = "document" | "employee" | "dependent";
@@ -44,7 +44,7 @@ export function formatDate(date: string) {
 
 const isDate = (value?: string): value is string => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-/** Document types that come from the employee details and dependents (not editable on Worker documents). */
+/** Document types that come from the employee details and dependents (not editable on Employee documents). */
 export const linkedDocumentTypes = ["Qiwa contract", "Medical insurance", "Dependent Iqama", "Dependent insurance"];
 
 /** The worker's own documents plus the expiry dates kept in their details and dependents, as rows (unsorted). */

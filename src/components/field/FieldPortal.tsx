@@ -12,6 +12,7 @@ import { clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, 
 import { DocumentsView, ExpenseView, LeaveView, NewsView, PayslipsView, ReportView, type ClaimDraft, type LeaveDraft, type ReportDraft } from "./WorkerViews";
 import { CrewCard, CrewView, SiteToolsView, WorkerLeaveView } from "./SupervisorViews";
 import { useBackLayer } from "@/lib/backStack";
+import InstallAppCard from "@/components/pwa/InstallAppCard";
 
 export type FieldPortalProps = {
   user: DemoUser; me: Employee; employees: Employee[]; projects: Project[]; crew: CrewAssignment[];
@@ -92,6 +93,8 @@ export default function FieldPortal(props: FieldPortalProps) {
       <span className="fp-avatar" style={{ background: me.color }}>{me.initials}</span>
       <div><h1>Hello {me.name}</h1><p>{me.role} · {new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" })}</p></div>
     </section>
+
+    <InstallAppCard />
 
     {docAlert && <button className="fp-alert" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
 

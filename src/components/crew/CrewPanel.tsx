@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Download, FileWarning, HardHat, UserCheck, UserPlus } from "lucide-react";
 import type { CrewAssignment, Employee, Project } from "@/lib/types";
-import { fieldDepartments } from "@/lib/data";
 import { documentIssue, formatDate } from "@/lib/documents";
 import { downloadCsv, fileSlug } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
@@ -24,22 +23,22 @@ type CrewPanelProps = {
 };
 
 /**
- * Admin page: one row per worker with the site they are on. Changing the "Assigned to" dropdown
+ * Admin page: one row per site worker (work mode "Site", not Inactive) with the site they are on.
+ * Office staff never appear or count here, even if an old assignment points at them. Changing the "Assigned to" dropdown
  * assigns, moves or frees the worker. Above it, a card per active site lists who is there.
  */
 export default function CrewPanel({ employees, projects, crew, onAssign, onOpenProject, notify }: CrewPanelProps) {
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState("Field teams");
   const [show, setShow] = useState("Everyone");
 
-  const people = employees.filter((e) => e.status !== "Inactive");
-  const field = people.filter((e) => fieldDepartments.includes(e.department));
+  // Same rule as the Attendance "By site" tab: only work mode "Site".
+  const field = employees.filter((e) => e.workMode === "Site" && e.status !== "Inactive");
   const assignmentOf = (id: string) => crew.find((c) => c.employeeId === id);
   const projectOf = (id: string) => projects.find((p) => p.id === assignmentOf(id)?.projectId);
   const openProjects = projects.filter((p) => p.status !== "Completed");
   const activeSites = projects.filter((p) => p.status === "Active");
 
-  const rows = (scope === "Field teams" ? field : people).filter((e) => {
+  const rows = field.filter((e) => {
     const project = projectOf(e.id);
     const text = `${e.name} ${e.id} ${e.role} ${e.department} ${project?.name ?? ""} ${project?.city ?? ""}`.toLowerCase();
     if (!text.includes(query.toLowerCase())) return false;
@@ -50,10 +49,10 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
   });
 
   const assignedField = field.filter((e) => projectOf(e.id));
-  const crewWithIssues = people.filter((e) => projectOf(e.id) && documentIssue(e));
+  const crewWithIssues = field.filter((e) => projectOf(e.id) && documentIssue(e));
 
   const exportCsv = () => {
-    downloadCsv(`${["crew", fileSlug(scope), show !== "Everyone" && fileSlug(show), query.trim() && `search-${fileSlug(query)}`].filter(Boolean).join("-")}.csv`,
+    downloadCsv(`${["crew", show !== "Everyone" && fileSlug(show), query.trim() && `search-${fileSlug(query)}`].filter(Boolean).join("-")}.csv`,
       ["Employee ID", "Worker", "Trade", "Department", "Project", "City", "On site since", "Status"],
       rows.map((e) => { const p = projectOf(e.id); return [e.id, e.name, e.role, e.department, p?.name ?? "Available", p?.city ?? "", assignmentOf(e.id)?.since ?? "", e.status]; }));
     notify(`${rows.length} worker${rows.length === 1 ? "" : "s"} exported`);
@@ -61,13 +60,13 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
 
   return <>
     <Bento>
-      <StatCard className="span-3" label="Field workers" value={String(field.length)} hint={`${fieldDepartments.join(" and ")} teams`} icon={HardHat} tone="indigo" />
+      <StatCard className="span-3" label="Site workers" value={String(field.length)} hint="work mode Site" icon={HardHat} tone="indigo" />
       <StatCard className="span-3" label="On a site" value={String(assignedField.length)} hint={`across ${new Set(assignedField.map((e) => projectOf(e.id)?.id)).size} projects`} icon={UserCheck} tone="emerald" />
       <StatCard className="span-3" label="Available" value={String(field.length - assignedField.length)} hint="not assigned to any project" icon={UserPlus} tone="sky" />
       <StatCard className="span-3" label="Crew with document issues" value={String(crewWithIssues.length)} hint="expired or expiring papers" icon={FileWarning} tone="amber" />
 
       {activeSites.map((p) => {
-        const members = crew.filter((c) => c.projectId === p.id).map((c) => employees.find((e) => e.id === c.employeeId)).filter((e): e is Employee => !!e);
+        const members = crew.filter((c) => c.projectId === p.id).map((c) => field.find((e) => e.id === c.employeeId)).filter((e): e is Employee => !!e);
         return <Card className="span-4 site-card" key={p.id}>
           <PanelHeader title={p.name} subtitle={`${p.city} · ${p.type} · supervisor ${employees.find((e) => e.id === p.supervisorId)?.name ?? "not set"}`} />
           {members.length === 0 ? <p className="form-hint">No crew yet. Assign workers in the table below.</p>
@@ -79,7 +78,6 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
 
     <div className="filters page-filters">
       <SearchBox label="Search workers" placeholder="Search name, trade or project…" value={query} onChange={setQuery} />
-      <select className="filterselect" aria-label="Which employees to show" value={scope} onChange={(e) => setScope(e.target.value)}><option>Field teams</option><option>All employees</option></select>
       <select className="filterselect" aria-label="Filter by assignment" value={show} onChange={(e) => setShow(e.target.value)}><option>Everyone</option><option>On a site</option><option>Available</option><option>Document issues</option></select>
       <span className="filters-count">{rows.length} worker{rows.length === 1 ? "" : "s"}</span>
       <button className="outline" disabled={rows.length === 0} onClick={exportCsv}><Download size={15} aria-hidden="true" /> Export CSV</button>

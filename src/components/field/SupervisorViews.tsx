@@ -104,7 +104,7 @@ export function WorkerLeaveView(props: CrewProps & { leaves: Leave[]; onSubmit: 
   if (!workers.length) return <p className="fp-muted center">No workers on your sites.</p>;
   return <>
     <div className="fp-card fp-form"><label>Worker<select value={workerId} onChange={(e) => setWorkerId(e.target.value)}>{workers.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.role}</option>)}</select></label></div>
-    {worker && <LeaveForm submitLabel={`Send for ${worker.name}`} onSubmit={(draft) => props.onSubmit(worker, draft)} />}
+    {worker && <LeaveForm key={worker.id} existing={props.leaves.filter((l) => l.name === worker.name)} who={worker.name} submitLabel={`Send for ${worker.name}`} onSubmit={(draft) => props.onSubmit(worker, draft)} />}
     {worker && <><h2 className="fp-subhead">{worker.name}&apos;s requests</h2><LeaveList items={props.leaves.filter((l) => l.name === worker.name)} empty="No leave requests yet." /></>}
   </>;
 }

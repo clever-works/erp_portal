@@ -57,6 +57,10 @@ import SettingsPanel from "@/components/settings/SettingsPanel";
 import ResetDataModal from "@/components/settings/ResetDataModal";
 import ModulePanel from "@/components/modules/ModulePanel";
 
+/** Old page names (saved notices, browser history) mapped to their current name. */
+const renamedPages: Record<string, string> = { "Worker documents": "Employee documents" };
+const currentPageName = (name: string) => renamedPages[name] ?? name;
+
 type SavedState = { employees?: Employee[]; leaves?: Leave[]; dark?: boolean; checkedIn?: boolean; employeeCheckedIn?: boolean; employeeAttendance?: EmployeeAttendance | null; employeeLeave?: PersonalLeave[]; notices?: InboxNotice[]; departments?: Department[]; announcements?: Announcement[]; wfhRequests?: WfhRequest[]; letterRequests?: LetterRequest[]; projects?: Project[]; crew?: CrewAssignment[]; tools?: Tool[]; incidents?: Incident[]; timesheetApprovals?: Record<string, string>; workModeV2?: boolean; sampleV5?: boolean; backupV1?: boolean; quoteV1?: boolean; typesV1?: boolean; namesV1?: boolean; fieldMarks?: FieldMark[]; skillCatalog?: SkillCategory[]; claims?: ExpenseClaim[]; materials?: Material[]; payroll?: PayrollRecords; holidayCalendar?: HolidayCalendar; expiryDemoV1?: boolean };
 
 /**
@@ -219,13 +223,13 @@ export default function ERPPortal() {
       const when = (r: DocumentRow) => `${r.status === "Expired" ? "expired on" : "expires on"} ${formatDate(r.doc.expires)}`;
       const personal: InboxNotice[] = fresh.map(({ r, key }) => ({ id: id++, key, title: r.status === "Expired" ? `${r.doc.type} expired` : `${r.doc.type} renewal reminder`, body: `Your ${rowLabel(r)} ${when(r)}. Please contact HR to renew it.`, time: "Just now", createdAt: now, page: "Dashboard", read: false, employeeId: r.employee.id }));
       const names = fresh.slice(0, 3).map(({ r }) => `${r.employee.name}'s ${rowLabel(r)} (${formatDate(r.doc.expires)})`).join(", ");
-      const hr: InboxNotice = { id: id++, key: `docs-hr:${now}`, title: fresh.length === 1 ? "Document renewal due" : `${fresh.length} documents due for renewal`, body: fresh.length === 1 ? `${fresh[0].r.employee.name}'s ${rowLabel(fresh[0].r)} ${when(fresh[0].r)}.` : `${names}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`, time: "Just now", createdAt: now, page: "Worker documents", read: false, audience: "admin" };
+      const hr: InboxNotice = { id: id++, key: `docs-hr:${now}`, title: fresh.length === 1 ? "Document renewal due" : `${fresh.length} documents due for renewal`, body: fresh.length === 1 ? `${fresh[0].r.employee.name}'s ${rowLabel(fresh[0].r)} ${when(fresh[0].r)}.` : `${names}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ""}.`, time: "Just now", createdAt: now, page: "Employee documents", read: false, audience: "admin" };
       return [hr, ...personal, ...current];
     });
   }, [employees, hydrated]);
 
   // Phone back swipe: go to the previous page instead of leaving the site; the open mobile menu closes first.
-  useEffect(() => { setPageHandler((previous) => { setPage(previous); setMenu(false); }); return () => setPageHandler(null); }, []);
+  useEffect(() => { setPageHandler((previous) => { setPage(currentPageName(previous)); setMenu(false); }); return () => setPageHandler(null); }, []);
   useBackLayer(menu, () => setMenu(false));
 
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 2600); return () => clearTimeout(timer); }, [toast]);
@@ -262,7 +266,8 @@ export default function ERPPortal() {
 
   const saveTheme = (nextDark: boolean) => { try { localStorage.setItem("nexus-theme", nextDark ? "dark" : "light"); } catch { /* theme still changes for this session */ } setDark(nextDark); };
 
-  const switchPage = (value: string) => {
+  const switchPage = (name: string) => {
+    const value = currentPageName(name);
     if (!canOpenPage(value)) return;
     if (value !== page) pushPage(value);
     setPage(value); setMenu(false);
@@ -390,7 +395,7 @@ export default function ERPPortal() {
     const late = draft.kind === "Sick leave" && draft.start < localDateKey(new Date());
     const reason = by ? `Requested by ${by} (supervisor).${draft.reason ? ` ${draft.reason}` : ""}` : draft.reason || undefined;
     const dates = formatRange(draft.start, draft.end);
-    setLeaves([{ id, name: worker.name, kind: draft.kind, dates, initials: worker.initials, color: worker.color, status: "Pending", late, reason, start: draft.start, end: draft.end }, ...leaves]);
+    setLeaves([{ id, name: worker.name, kind: draft.kind, dates, initials: worker.initials, color: worker.color, status: "Pending", late, reason, attachment: draft.attachment, start: draft.start, end: draft.end }, ...leaves]);
     setNotices([{ id, title: "New leave request", body: `${by ? `${by} requested` : `${worker.name} requested`} ${draft.kind.toLowerCase()} ${by ? `for ${worker.name} ` : ""}on ${dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, audience: "admin" }, ...notices]);
     notify(by ? `Leave request sent for ${worker.name}` : "Leave request sent");
   };
@@ -505,7 +510,7 @@ export default function ERPPortal() {
       case "Safety & incidents": return <SafetyPanel incidents={incidents} projects={projects} employees={employees} reporter={authUser.name} adding={loggingIncident} onCloseAdd={() => setLoggingIncident(false)} onChange={setIncidents} notify={notify} />;
       case "Reports": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <SiteReportsPanel employees={employees} projects={projects} crew={crew} activeCrew={activeCrew} notify={notify} />;
-      case "Worker documents": return <WorkerDocumentsPanel employees={employees} onRenew={(employeeId, doc) => setDocumentTarget({ employeeId, doc })} onRemove={removeDocument}
+      case "Employee documents": return <WorkerDocumentsPanel employees={employees} onRenew={(employeeId, doc) => setDocumentTarget({ employeeId, doc })} onRemove={removeDocument}
         onEditEmployee={setEditingEmployee} onOpenDependents={() => switchPage("Employees")} notify={notify} />;
       case "Work from home": return employeeMode
         ? <MyWfhPanel requests={wfhRequests.filter((r) => r.employeeId === myRecord.id)} onSubmit={submitWfh} />
@@ -522,7 +527,7 @@ export default function ERPPortal() {
   const renderPage = () => {
     if (page === "Dashboard") return employeeMode
       ? <EmployeeDashboard user={authUser} me={myRecord} docAlerts={documentAlertsFor(myRecord)} checkedIn={employeeCheckedIn} attendance={todayAttendance} onToggleAttendance={toggleEmployeeAttendance} leaves={employeeLeave} announcements={myAnnouncements} onNavigate={switchPage} />
-      : <AdminDashboard user={authUser} employees={employees} leaves={leaves} pendingCount={pendingCount} projects={projects} crew={activeCrew} onUpdateLeave={updateLeave} onNavigate={switchPage} onSelectEmployee={setProfileView} canOpen={canOpenPage} />;
+      : <AdminDashboard user={authUser} employees={employees} leaves={leaves} pendingCount={pendingCount} letterRequests={letterRequests} projects={projects} crew={activeCrew} onUpdateLeave={updateLeave} onNavigate={switchPage} onSelectEmployee={setProfileView} canOpen={canOpenPage} />;
     if (page === "Attendance" && employeeMode) return <EmployeeAttendancePanel user={authUser} employee={myRecord} checkedIn={employeeCheckedIn} attendance={todayAttendance} onToggle={toggleEmployeeAttendance} />;
     // Only pages with a real "create" action get a header button (no placeholder buttons).
     const headerActions: Record<string, { label: string; open: (el: HTMLElement) => void }> = {
@@ -530,7 +535,7 @@ export default function ERPPortal() {
       Departments: { label: "New department", open: (el) => { returnFocusRef.current = el; setAddingDepartment(true); } },
       Announcements: { label: "New announcement", open: (el) => { returnFocusRef.current = el; setComposing(true); } },
       Projects: { label: "New project", open: (el) => { returnFocusRef.current = el; setAddingProject(true); } },
-      "Worker documents": { label: "Add document", open: (el) => { returnFocusRef.current = el; setDocumentTarget({}); } },
+      "Employee documents": { label: "Add document", open: (el) => { returnFocusRef.current = el; setDocumentTarget({}); } },
       Inventory: { label: "Add item", open: (el) => { returnFocusRef.current = el; setAddingMaterial(true); } },
       "Tools & equipment": { label: "Add tool", open: (el) => { returnFocusRef.current = el; setAddingTool(true); } },
       "Safety & incidents": { label: "Log incident", open: (el) => { returnFocusRef.current = el; setLoggingIncident(true); } },

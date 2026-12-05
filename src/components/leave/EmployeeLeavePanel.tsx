@@ -5,15 +5,14 @@ import { CalendarDays, Info, Paperclip, X } from "lucide-react";
 import type { PersonalLeave, StoredFile } from "@/lib/types";
 import { localDateKey } from "@/lib/utils";
 import { formatRange, workdaysIn } from "@/lib/wfh";
+import { SICK_LEAVE as SICK, blockedLeaveDays, isLateSubmission, leaveRequestError, readLeaveAttachment } from "@/lib/leaveRules";
 import Badge from "@/components/ui/Badge";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import ListRow from "@/components/ui/ListRow";
 import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
 import AttachmentLink from "@/components/ui/AttachmentLink";
 
-const SICK = "Sick leave";
 const KINDS = ["Annual leave", SICK, "Personal day", "Marriage leave"];
-const MAX_FILE_BYTES = 1024 * 1024; // files are kept in this browser, so keep them small
 
 /**
  * Employee self-service: request time off on a calendar that shows Saudi weekends (Fri, Sat) and public holidays,
@@ -38,18 +37,15 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
   const sick = kind === SICK;
   const until = end || start;
   const days = start ? workdaysIn(start, until).length : 0;
-  const late = sick && !!start && start < today;
+  const late = isLateSubmission(kind, start, today);
   // Business days already covered by an open request (shown on the calendar).
-  const blocked = leaves.filter((l) => l.status !== "Rejected" && l.start && l.end).flatMap((l) => workdaysIn(l.start!, l.end!));
+  const blocked = blockedLeaveDays(leaves);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!start) { setDateError("Pick your first day off on the calendar."); return; }
-    if (!sick && start < today) { setDateError("Only sick leave can be for past dates. Other leave must start today or later."); return; }
-    if (days === 0) { setDateError("Those dates fall on a weekend or public holiday, so there are no leave days to take."); return; }
-    if (leaves.some((l) => l.status !== "Rejected" && l.start && l.end && l.start <= until && l.end >= start)) { setDateError("You already have a leave request covering some of these days."); return; }
-    if (reason.trim().length < 3) { setDateError("Add a short reason so your manager knows why."); return; }
-    setDateError("");
+    const error = leaveRequestError({ kind, start, end, reason, today, existing: leaves });
+    setDateError(error);
+    if (error) return;
     onSubmit({ kind, dates: formatRange(start, until), start, end: until, status: "Pending", late, reason: reason.trim(), attachment });
     setStart(""); setEnd(""); setReason(""); clearFile();
   };
@@ -58,11 +54,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
   const pickFile = (input: HTMLInputElement) => {
     const picked = input.files?.[0];
     if (!picked) { setAttachment(undefined); return; }
-    if (picked.size > MAX_FILE_BYTES) { setDateError("Please attach a file under 1 MB (PDF or image)."); clearFile(); return; }
-    if (!/^(application\/pdf|image\/)/.test(picked.type)) { setDateError("Attach a PDF or an image file."); clearFile(); return; }
-    const reader = new FileReader();
-    reader.onload = () => { setAttachment({ name: picked.name, type: picked.type, dataUrl: String(reader.result) }); setDateError(""); };
-    reader.readAsDataURL(picked);
+    readLeaveAttachment(picked).then(({ file, error }) => { if (error) { setDateError(error); clearFile(); } else { setAttachment(file); setDateError(""); } });
   };
 
   const years = [...new Set(leaves.map((l) => l.start?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();

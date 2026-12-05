@@ -10,7 +10,7 @@ const MAX_FILE_BYTES = 1024 * 1024; // files are kept in this browser, so keep t
 
 export type DocumentTarget = { employeeId?: string; doc?: WorkerDocument };
 
-/** Add a worker document, or renew one (new number, expiry date and optional scan). */
+/** Add an employee document, or renew one (new number, expiry date and optional scan). */
 export default function DocumentModal({ target, employees, onSave, onClose }: { target: DocumentTarget; employees: Employee[]; onSave: (employeeId: string, doc: WorkerDocument) => void; onClose: () => void }) {
   const renewing = !!target.doc;
   const standard = !target.doc || documentTypes.includes(target.doc.type);
@@ -40,7 +40,7 @@ export default function DocumentModal({ target, employees, onSave, onClose }: { 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const finalType = type === "Other" ? otherType.trim() : type;
-    if (!employeeId) { setError("Choose the worker."); return; }
+    if (!employeeId) { setError("Choose the employee."); return; }
     if (!finalType) { setError("Type the name of the document."); return; }
     if (!number.trim()) { setError("Enter the document number."); return; }
     if (!expires) { setError("Choose the expiry date."); return; }
@@ -51,12 +51,12 @@ export default function DocumentModal({ target, employees, onSave, onClose }: { 
   };
 
   return <Modal labelledBy="document-modal-title" onClose={onClose}>
-    <h2 id="document-modal-title">{renewing ? `Renew ${target.doc!.type}` : "Add a worker document"}</h2>
-    <p>{renewing ? `Enter the details from ${worker?.name ?? "the worker"}'s new document.` : "We'll flag it automatically before it expires."}</p>
+    <h2 id="document-modal-title">{renewing ? `Renew ${target.doc!.type}` : "Add an employee document"}</h2>
+    <p>{renewing ? `Enter the details from ${worker?.name ?? "the employee"}'s new document.` : "We'll flag it automatically before it expires."}</p>
     <form onSubmit={submit} noValidate>
-      <div className="formrow"><label htmlFor="doc-worker">Worker</label>
+      <div className="formrow"><label htmlFor="doc-worker">Employee</label>
         <select id="doc-worker" autoFocus={!renewing} disabled={renewing} value={employeeId} onChange={(e) => { setEmployeeId(e.target.value); setError(""); }}>
-          <option value="">Choose a worker…</option>
+          <option value="">Choose an employee…</option>
           <optgroup label="Field teams">{field.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</optgroup>
           <optgroup label="Office staff">{office.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</optgroup>
         </select></div>

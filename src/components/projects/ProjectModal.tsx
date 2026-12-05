@@ -28,7 +28,7 @@ export default function ProjectModal({ project, projects, crew, employees, onUpd
     .filter((c): c is CrewAssignment & { employee: Employee } => !!c.employee);
 
   // Workers that can be added: active people not already on this project, field teams first.
-  const candidates = employees.filter((e) => e.status !== "Inactive" && !members.some((m) => m.employeeId === e.id));
+  const candidates = employees.filter((e) => e.workMode === "Site" && e.status !== "Inactive" && !members.some((m) => m.employeeId === e.id));
   const projectOf = (employeeId: string) => projects.find((p) => p.id === crew.find((c) => c.employeeId === employeeId)?.projectId);
   const available = candidates.filter((e) => fieldDepartments.includes(e.department) && !projectOf(e.id));
   const elsewhere = candidates.filter((e) => fieldDepartments.includes(e.department) && projectOf(e.id));

@@ -291,6 +291,9 @@ h1, h2, h3 { color: var(--text); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
 @media (min-width: 1200px) { .stats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .stat { padding: 18px 20px; min-width: 0; }
+.stat.stat-clickable { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.stat.stat-clickable:hover { border-color: var(--primary); }
+.stat.stat-clickable:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 /* Small caps-style label so card sub-headings read differently from body text */
 .stathead { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--label); font-size: 13.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .staticon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 10px; }
@@ -831,6 +834,14 @@ h1, h2, h3 { color: var(--text); }
 .range-cal-day.holiday { background: var(--info-soft); color: var(--info); font-weight: 600; }
 .range-cal-key .k-holiday { background: var(--info-soft); border-color: var(--info); }
 .range-cal-holidays { margin: 10px 0 0; color: var(--info); font-size: 12px; font-weight: 600; }
+/* Phone portal: full-width calendar with big tap targets. */
+.range-cal.compact { width: 100%; padding: 12px 10px; }
+.range-cal.compact .range-cal-head .iconbtn { width: 44px; height: 44px; }
+.range-cal.compact .range-cal-head strong { font-size: 16px; }
+.range-cal.compact .range-cal-grid { gap: 3px; }
+.range-cal.compact .range-cal-dow { font-size: 12.5px; }
+.range-cal.compact .range-cal-day { min-height: 40px; font-size: 16px; border-radius: 12px; }
+.range-cal.compact .range-cal-key { font-size: 13px; }
 /* Settings → Public holidays & Ramadan */
 .holiday-settings { margin-top: 16px; }
 .holiday-table { display: grid; gap: 8px; margin-top: 8px; }
@@ -1131,7 +1142,7 @@ h1, h2, h3 { color: var(--text); }
 }
 
 /* ==================================================================
-   Sites: projects, crew assignment, worker documents
+   Sites: projects, crew assignment, employee documents
    ================================================================== */
 .bento + .filters, .bento + .doc-alert, .doc-alert + .filters { margin-top: 16px; }
 .doc-alert { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: var(--radius); background: var(--danger-soft); color: var(--danger); }
@@ -1359,6 +1370,14 @@ select { white-space: nowrap; }
 .fp-choice button { min-height: 52px; padding: 6px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text-2); font-size: 15px; font-weight: 700; cursor: pointer; }
 .fp-choice button.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }
 .fp-error { margin: 0; color: var(--danger); font-weight: 700; font-size: 14px; }
+/* Phone leave form: picked days and the optional certificate. */
+.fp-picked { display: grid; gap: 2px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--surface-2); }
+.fp-picked b { font-size: 17px; }
+.fp-picked small { color: var(--muted); font-size: 14px; }
+.fp-picked .late-tag { justify-self: start; margin-top: 6px; }
+.fp-form .fp-file span { display: inline-flex; align-items: center; gap: 6px; }
+.fp-form .fp-file input[type="file"] { min-height: 52px; padding: 12px; border-style: dashed; font-size: 14px; }
+.fp-form .fp-file small { color: var(--muted); font-weight: 500; font-size: 13px; }
 .fp-news { display: grid; gap: 10px; }
 .fp-news small { color: var(--muted); font-weight: 700; }
 .fp-news h2 { margin: 4px 0 6px; color: var(--text); font-size: 17px; }
@@ -1451,3 +1470,15 @@ select { white-space: nowrap; }
 
 /* Sign-in: no role switch any more, so the heading needs its own space above the form. */
 .auth-card h2 + form { margin-top: 22px; }
+
+/* "Get the Bcore app" card on the worker and supervisor home screen (phone install). */
+.fp-install { position: relative; display: flex; align-items: flex-start; gap: 12px; padding-right: 44px; }
+.fp-install > img { flex: none; width: 48px; height: 48px; border-radius: 12px; }
+.fp-install > div { display: grid; gap: 4px; min-width: 0; }
+.fp-install > div > b { font-family: var(--font-display); font-size: 16.5px; }
+.fp-install p { margin: 0; color: var(--muted); font-size: 14px; }
+.fp-install ol { margin: 2px 0 0; padding-left: 18px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.fp-install ol svg { display: inline-block; vertical-align: -2px; color: var(--primary); }
+.fp-install-btn { justify-self: start; margin-top: 6px; background: var(--brand-gradient); color: var(--on-primary); border: 0; }
+.fp-install-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.fp-install-close:hover { background: var(--soft); }

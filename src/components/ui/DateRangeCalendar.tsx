@@ -13,9 +13,9 @@ export const isWeekend = (d: Date) => d.getDay() === 5 || d.getDay() === 6;
  * Month calendar for picking a date range. Business days (Sun–Thu) are clickable;
  * Friday and Saturday are shaded as the weekend, and Saudi public holidays (Eid, Founding Day, National Day)
  * are marked and can't be picked. Click a start day, then an end day.
- * `minDate` (yyyy-mm-dd) disables earlier days, e.g. today for annual leave.
+ * `minDate` (yyyy-mm-dd) disables earlier days, e.g. today for annual leave. `compact` is the phone portal layout.
  */
-export default function DateRangeCalendar({ start, end, onChange, minDate, blocked = [] }: { start: string; end: string; onChange: (start: string, end: string) => void; minDate?: string; blocked?: string[] }) {
+export default function DateRangeCalendar({ start, end, onChange, minDate, blocked = [], compact = false }: { start: string; end: string; onChange: (start: string, end: string) => void; minDate?: string; blocked?: string[]; /** Phone layout: full width, bigger days and buttons. */ compact?: boolean }) {
   const first = start ? new Date(`${start}T00:00:00`) : new Date();
   const [view, setView] = useState(new Date(first.getFullYear(), first.getMonth(), 1));
   const today = localDateKey(new Date());
@@ -42,7 +42,7 @@ export default function DateRangeCalendar({ start, end, onChange, minDate, block
   const monthHolidays = groups.map((g) => `${g.name} (${g.from.toLocaleDateString("en-US", { month: "short", day: "numeric" })}${g.to > g.from ? ` – ${g.to.getDate()}` : ""})`);
   const move = (n: number) => setView(new Date(view.getFullYear(), view.getMonth() + n, 1));
 
-  return <div className="range-cal">
+  return <div className={`range-cal${compact ? " compact" : ""}`}>
     <div className="range-cal-head">
       <button type="button" className="iconbtn" aria-label="Previous month" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
       <strong>{view.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>

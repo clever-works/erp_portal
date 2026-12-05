@@ -1,39 +1,73 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Camera, Download, Send } from "lucide-react";
+import { Camera, Download, Paperclip, Send, X } from "lucide-react";
 import type { Announcement, Employee, ExpenseClaim, Incident, IncidentType, Leave, Project, StoredFile } from "@/lib/types";
 import { expenseCategories } from "@/lib/finance";
 import { daysLeftLabel, daysUntil, expiryStatus, formatDate } from "@/lib/documents";
 import { breakdown, formatSAR, recentPeriods } from "@/lib/payroll";
 import { downloadPayslip } from "@/lib/payslip";
-import { formatRange } from "@/lib/wfh";
+import { formatRange, workdaysIn } from "@/lib/wfh";
+import { SICK_LEAVE, blockedLeaveDays, isLateSubmission, leaveRequestError, readLeaveAttachment } from "@/lib/leaveRules";
 import Badge from "@/components/ui/Badge";
+import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
 import { FIELD_LEAVE_KINDS, leaveBalance, leaveDays, todayKey } from "./fieldLib";
 
-export type LeaveDraft = { kind: string; start: string; end: string; reason: string };
+export type LeaveDraft = { kind: string; start: string; end: string; reason: string; attachment?: StoredFile };
 export type ReportDraft = { type: IncidentType; projectId: string; description: string };
 
-/** Leave form with big type buttons, then this person's requests and their status. */
-export function LeaveForm({ onSubmit, submitLabel = "Send request" }: { onSubmit: (draft: LeaveDraft) => void; submitLabel?: string }) {
+/**
+ * Phone leave form: big type buttons, the same calendar and rules as the office staff form
+ * (Saudi weekend and holidays greyed out, no overlap with open requests, only sick leave in the past),
+ * a required reason and an optional PDF or photo (e.g. a medical certificate).
+ * `existing` is the requests of the person the leave is for; `who` names them when a supervisor asks for someone else.
+ */
+export function LeaveForm({ onSubmit, existing, who, submitLabel = "Send request" }: { onSubmit: (draft: LeaveDraft) => void; existing: Leave[]; who?: string; submitLabel?: string }) {
+  const today = todayKey();
   const [kind, setKind] = useState(FIELD_LEAVE_KINDS[0]);
-  const [start, setStart] = useState(todayKey());
-  const [end, setEnd] = useState(todayKey());
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
+  const [attachment, setAttachment] = useState<StoredFile>();
+  const [fileKey, setFileKey] = useState(0); // bump to clear the file input
   const [error, setError] = useState("");
+  const sick = kind === SICK_LEAVE;
+  const until = end || start;
+  const days = start ? workdaysIn(start, until).length : 0;
+  const late = isLateSubmission(kind, start, today);
+
+  const chooseKind = (next: string) => {
+    setKind(next); setError("");
+    if (next !== SICK_LEAVE && start && start < today) { setStart(""); setEnd(""); }
+  };
+  const clearFile = () => { setAttachment(undefined); setFileKey((k) => k + 1); };
+  const pickFile = (file?: File) => {
+    if (!file) return setAttachment(undefined);
+    readLeaveAttachment(file).then((r) => { if (r.error) { setError(r.error); clearFile(); } else { setAttachment(r.file); setError(""); } });
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!start || !end || end < start) return setError("Pick a start day and an end day on or after it.");
-    if (kind !== "Sick leave" && start < todayKey()) return setError("Only sick leave can be for past days.");
-    onSubmit({ kind, start, end, reason: reason.trim() });
+    const problem = leaveRequestError({ kind, start, end, reason, today, existing, who });
+    setError(problem);
+    if (!problem) onSubmit({ kind, start, end: until, reason: reason.trim(), attachment });
   };
-  return <form className="fp-card fp-form" onSubmit={submit} noValidate>
-    <div className="fp-choice" role="group" aria-label="Leave type">{FIELD_LEAVE_KINDS.map((k) => <button key={k} type="button" className={kind === k ? "active" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{k.replace(" leave", "")}</button>)}</div>
-    <div className="fp-two">
-      <label>From<input type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); setError(""); }} /></label>
-      <label>To<input type="date" value={end} min={start} onChange={(e) => { setEnd(e.target.value); setError(""); }} /></label>
+
+  return <form className="fp-card fp-form fp-leave" onSubmit={submit} noValidate>
+    <div className="fp-choice" role="group" aria-label="Leave type">{FIELD_LEAVE_KINDS.map((k) => <button key={k} type="button" className={kind === k ? "active" : ""} aria-pressed={kind === k} onClick={() => chooseKind(k)}>{k.replace(" leave", "")}</button>)}</div>
+    <p className="fp-muted small">{sick ? "Sick leave can be for past days. It will be marked as a late submission." : "Pick days from today on. Only sick leave can be for past days."}</p>
+    <DateRangeCalendar compact start={start} end={end} minDate={sick ? undefined : today} blocked={blockedLeaveDays(existing)}
+      onChange={(s, e) => { setStart(s); setEnd(e); setError(""); }} />
+    <div className="fp-picked" aria-live="polite">
+      <b>{start ? formatRange(start, until) : "No days picked yet"}</b>
+      <small>{start ? `${days} work day${days === 1 ? "" : "s"} (Sun–Thu)` : "Tap the first day, then the last day"}</small>
+      {late && <span className="late-tag">Late submission</span>}
     </div>
-    <label>Reason (optional)<textarea rows={2} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Family visit" /></label>
+    <label>Reason<textarea rows={2} maxLength={200} value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }} placeholder={sick ? "e.g. Fever, saw a doctor" : "e.g. Family visit"} /></label>
+    <label className="fp-file"><span><Paperclip size={16} aria-hidden="true" /> Medical certificate or document (optional)</span>
+      <input key={fileKey} type="file" accept="application/pdf,image/*" onChange={(e) => pickFile(e.target.files?.[0])} />
+      <small>PDF or photo, under 1 MB</small>
+    </label>
+    {attachment && <button type="button" className="fp-btn ghost" onClick={clearFile}><X size={17} /> Remove {attachment.name}</button>}
     {error && <p className="fp-error" role="alert">{error}</p>}
     <button className="fp-bigbtn small" type="submit"><Send size={20} /> {submitLabel}</button>
   </form>;
@@ -50,7 +84,7 @@ export function LeaveView({ me, leaves, onSubmit }: { me: Employee; leaves: Leav
   const mine = leaves.filter((l) => l.name === me.name);
   return <>
     <p className="fp-balance"><b>{leaveBalance(leaves, me.name)}</b> annual leave days left this year</p>
-    <LeaveForm onSubmit={onSubmit} />
+    <LeaveForm onSubmit={onSubmit} existing={mine} />
     <h2 className="fp-subhead">My requests</h2>
     <LeaveList items={mine} empty="No leave requests yet." />
   </>;

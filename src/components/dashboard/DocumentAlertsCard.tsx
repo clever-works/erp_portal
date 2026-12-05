@@ -5,7 +5,7 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import ListRow from "@/components/ui/ListRow";
 
-/** Dashboard card: the most urgent expired / expiring worker documents (Iqama, passport, Qiwa, insurance, dependents). */
+/** Dashboard card: the most urgent expired / expiring employee documents (Iqama, passport, Qiwa, insurance, dependents). */
 export default function DocumentAlertsCard({ rows, onViewAll, limit = 4, className = "" }: { rows: DocumentRow[]; onViewAll: () => void; limit?: number; className?: string }) {
   const urgent = rows.filter((r) => r.status !== "Valid");
   const expired = urgent.filter((r) => r.status === "Expired").length;

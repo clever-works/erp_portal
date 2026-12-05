@@ -364,16 +364,16 @@ export const adminHiddenPages = ["Tasks"];
  * HR portal (R, 2026-12-05): the admin pages for people only. No payroll, salaries, finance, projects or company settings;
  * Settings shows just public holidays and Ramadan. Admin still sees everything.
  */
-export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Letter requests", "Worker documents", "Announcements", "Settings"];
+export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Letter requests", "Employee documents", "Announcements", "Settings"];
 export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Letter requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
-  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
+  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
     { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
-    { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" }, { label: "Worker documents", icon: FileBadge, count: "docs" },
+    { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" },
   ] },
   { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
   { title: "Operations", items: [{ label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
@@ -424,7 +424,7 @@ export const pageDescriptions: Record<string, string> = {
   Skills: "Who can do what.",
   "Tools & equipment": "What was issued to which site or worker, what came back, and what is overdue.",
   "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
-  "Worker documents": `Iqama, passport, visa, licence, Qiwa contract, medical insurance and dependents' Iqama expiry dates. Anything expiring within ${EXPIRY_NOTICE_DAYS} days is flagged, and within ${EXPIRY_WARNING_DAYS} days it turns urgent.`,
+  "Employee documents": `Iqama, passport, visa, licence, Qiwa contract, medical insurance and dependents' Iqama expiry dates. Anything expiring within ${EXPIRY_NOTICE_DAYS} days is flagged, and within ${EXPIRY_WARNING_DAYS} days it turns urgent.`,
   Documents: "Find and organize your team's shared files.",
   Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
   Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
