@@ -38,6 +38,7 @@
 
   --success: #00696e; --success-soft: #dcfafb;   /* tropical_teal 300 */
   --warning: #ad5503; --warning-soft: #fff0e3;   /* soft_apricot 200 / 800 */
+  --caution: #7a5c00; --caution-soft: #fff6cc;   /* early renewal reminder (yellow) */
   --danger: #bb1e12;  --danger-soft: #fce2e0;    /* vibrant_coral 300 / 900 */
   --info: #006787;    --info-soft: #e3f5fa;      /* cerulean 400 */
   --violet: #004d65;  --violet-soft: #bbefff;    /* cerulean 300 / 900 */
@@ -91,6 +92,7 @@
   --chart-last: #ad5503;    /* soft_apricot 200 */
   --success: #7cf8ff; --success-soft: rgba(0, 175, 185, .16);     /* tropical_teal */
   --warning: #fdad62; --warning-soft: rgba(253, 173, 98, .14);    /* soft_apricot 400 */
+  --caution: #f2d35b; --caution-soft: rgba(242, 211, 91, .14);
   --danger: #f38c84;  --danger-soft: rgba(240, 113, 103, .16);    /* vibrant_coral 600 */
   --info: #76dfff;    --info-soft: rgba(0, 129, 167, .22);        /* cerulean */
   --violet: #bbefff;  --violet-soft: rgba(0, 103, 135, .3);       /* cerulean 900 */
@@ -359,6 +361,7 @@ h1, h2, h3 { color: var(--text); }
 .badge.info { background: var(--info-soft); color: var(--info); }
 .badge.violet { background: var(--violet-soft); color: var(--violet); }
 .badge.neutral { background: var(--soft); color: var(--muted); }
+.badge.caution { background: var(--caution-soft); color: var(--caution); }
 
 /* Tables */
 .tablewrap { position: relative; overflow-x: auto; }
@@ -825,6 +828,28 @@ h1, h2, h3 { color: var(--text); }
 .range-cal-key .k-work { background: var(--surface); border-color: var(--muted); }
 .range-cal-key .k-picked { background: var(--primary); border-color: var(--primary); }
 .range-cal-key .k-blocked { background: var(--soft); }
+.range-cal-day.holiday { background: var(--info-soft); color: var(--info); font-weight: 600; }
+.range-cal-key .k-holiday { background: var(--info-soft); border-color: var(--info); }
+.range-cal-holidays { margin: 10px 0 0; color: var(--info); font-size: 12px; font-weight: 600; }
+/* Settings → Public holidays & Ramadan */
+.holiday-settings { margin-top: 16px; }
+.holiday-table { display: grid; gap: 8px; margin-top: 8px; }
+.holiday-row { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) 32px; gap: 8px; align-items: center; }
+.holiday-row.head { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.holiday-row input, .holiday-ramadan input { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 13px; min-width: 0; width: 100%; }
+.holiday-add { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+.holiday-sub { margin: 22px 0 4px; font-size: 15px; }
+.holiday-ramadan { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)) 32px; gap: 10px; align-items: start; }
+.holiday-ramadan > .iconbtn { margin-top: 22px; }
+.holiday-ramadan label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.holiday-ramadan small { font-weight: 400; }
+.holiday-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .holiday-row { grid-template-columns: 1fr 1fr 32px; }
+  .holiday-row input:first-child { grid-column: 1 / -1; }
+  .holiday-row.head { display: none; }
+  .holiday-ramadan { grid-template-columns: 1fr 1fr; }
+}
 /* One column on small screens, in the order you fill it: leave type → calendar → selected days → reason → submit */
 @media (max-width: 900px) {
   .leave-request-form.calendar-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -918,6 +943,14 @@ h1, h2, h3 { color: var(--text); }
 .wfh-item { align-items: flex-start; flex-wrap: wrap; }
 .wfh-reason { margin: 6px 0 0; color: var(--text-2); font-size: 13.5px; }
 @media (max-width: 640px) { .wfh-form { grid-template-columns: 1fr; } }
+
+/* Letter requests */
+.letter-form select { height: 42px; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; outline: 0; }
+.letter-form select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
+.letter-form > .form-hint { margin: -4px 0 0; }
+.letter-purpose-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -6px; }
+.letter-purpose-chips .chip { padding: 5px 11px; font-size: 12.5px; }
+.letter-hr-note { color: var(--danger, #c0392b); }
 
 /* All card and section sub-headings share the --label colour (light and dark) */
 .app .paneltitle h2, .split-cols h3, .profile-group h3, .setting-label h3, .announcement-title h2, .dropdown-head h2, .employee-profile-row h2 { color: var(--label); }
@@ -1110,6 +1143,12 @@ h1, h2, h3 { color: var(--text); }
 .doc-tag.warning { background: var(--warning-soft); color: var(--warning); }
 .danger-cell { color: var(--danger) !important; font-weight: 600; }
 .warning-cell { color: var(--warning) !important; font-weight: 600; }
+.doc-tag.caution { background: var(--caution-soft); color: var(--caution); }
+.caution-cell { color: var(--caution) !important; font-weight: 600; }
+.doc-alert.caution { background: var(--caution-soft); color: var(--caution); }
+.doc-alert.caution b { color: var(--caution); }
+.doc-alert ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.doc-alert .linkbtn { margin-left: auto; flex: none; }
 .project-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; background: var(--brand-gradient); color: var(--on-primary); }
 .project-notes { margin: 14px 0 0; }
 .project-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }

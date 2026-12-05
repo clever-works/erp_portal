@@ -17,7 +17,7 @@ export type EmployeeDetails = Partial<Record<
   | "fatherName" | "nationality" | "dob" | "gender" | "maritalStatus" | "education" | "homeAddress"
   | "gosiStart" | "qiwaStart" | "qiwaEnd" | "visaType" | "manager" | "workLocation" | "sponsor" | "profession"
   | "hireDate" | "lastWorkingDate" | "insuranceNo" | "insuranceClass" | "insuranceStart" | "insuranceExpiry"
-  | "endOfService" | "bankName" | "iban" | "costCenter", string>>;
+  | "endOfService" | "bankName" | "iban" | "costCenter" | "religion", string>>;
 /** A family member on the employee's sponsorship or insurance (the "Dependents" sheet). */
 export type Dependent = {
   id: number; category: string; name: string; relation: string; gender: string; iqamaNo: string; iqamaExpiry: string; dob: string;
@@ -80,20 +80,38 @@ export type Incident = {
 export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
 /** A group of skills on Skills and in the Add employee form (admins can add skills). */
 export type SkillCategory = { name: string; skills: string[] };
-export type DemoUser = { email: string; password: string; name: string; role: "admin" | "employee" | "supervisor" | "worker"; department: string; jobTitle: string; initials: string; employeeId: string };
+/** "hr" uses the admin portal with only the people pages (no payroll, salaries, projects or company settings). */
+export type UserRole = "admin" | "hr" | "employee" | "supervisor" | "worker";
+export type DemoUser = { email: string; password: string; name: string; role: UserRole; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
 export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string };
 export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile };
 /** Who a notice or announcement is for: admins only, everyone, or a list of departments. */
 export type Audience = "admin" | "everyone" | string[];
 /** `employeeId` targets one employee (e.g. "your WFH request was approved"). */
-export type InboxNotice = { id: number; title: string; body: string; time: string; page: string; read: boolean; audience?: Audience; createdAt?: string; fromAnnouncement?: boolean; employeeId?: string };
+/** `key` marks an automatic reminder (e.g. a document expiry stage) so the same one is never sent twice. */
+export type InboxNotice = { id: number; title: string; body: string; time: string; page: string; read: boolean; audience?: Audience; createdAt?: string; fromAnnouncement?: boolean; employeeId?: string; key?: string };
+/** A Saudi public holiday (one day or a range, yyyy-mm-dd). Nobody is marked absent and no leave is counted on these days. */
+export type PublicHoliday = { id: number; name: string; start: string; end: string };
+/**
+ * Ramadan for one year (yyyy-mm-dd). Saudi labour law limits Muslim employees to 6 hours a day,
+ * so attendance and late marks use these start times (minutes after midnight) and a 6-hour day.
+ */
+export type RamadanPeriod = { id: number; start: string; end: string; officeStart: number; siteStart: number };
+/** The official calendar admins keep up to date in Settings (Eid dates follow the moon, so they are editable). */
+export type HolidayCalendar = { holidays: PublicHoliday[]; ramadan: RamadanPeriod[] };
 export type Department = { name: string; head: string; headcount: number; budget: number; status: string };
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "docs" | "incidents" | "claims"; employeeOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims"; employeeOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
+/** An office employee's request for an HR letter (salary certificate, NOC…). `refNo` and `issuedOn` are set when HR approves it. */
+export type LetterRequest = {
+  id: number; employeeId: string; name: string; initials: string; color: string;
+  type: string; addressedTo: string; purpose: string; note?: string;
+  status: "Pending" | "Approved" | "Rejected"; requestedAt: string; decidedOn?: string; refNo?: string; issuedOn?: string; hrNote?: string;
+};
 export type NavGroup = { title: string; items: NavItem[] };
 export type Dataset = { columns: string[]; rows: string[][] };
 /** "admin" is the built-in administrator profile card. */

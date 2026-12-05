@@ -1,4 +1,4 @@
-import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench } from "lucide-react";
+import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench } from "lucide-react";
 import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
@@ -100,8 +100,10 @@ function dayOffset(n: number) {
 
 /** Document types offered in the forms (anything else can be typed under "Other"). */
 export const documentTypes = ["Iqama", "Passport", "Work visa", "Driving licence", "Medical fitness", "Safety training", "Other"];
-/** Days before expiry that a document starts showing as "Expiring soon". */
+/** Days before expiry that a document starts showing as "Expiring soon" (red/amber: renew now). */
 export const EXPIRY_WARNING_DAYS = 30;
+/** Days before expiry of the early "Renew soon" reminder (yellow), so HR can start an Iqama renewal before government fines apply. */
+export const EXPIRY_NOTICE_DAYS = 60;
 
 /** Demo documents per employee: [type, number, days until expiry]. Some are expired or close on purpose. */
 const seedDocs: Record<string, [string, string, number][]> = {
@@ -114,7 +116,7 @@ const seedDocs: Record<string, [string, string, number][]> = {
   "EMP-1066": [["Iqama", "2521 774 309", 90], ["Passport", "J2290318", 350], ["Safety training", "OSHA-10 #55247", 55]],
   "EMP-1050": [["Iqama", "2311 506 842", 60], ["Passport", "L7712093", 820]],
   "EMP-1048": [["Iqama", "2298 431 607", 240], ["Passport", "Z8805416", 1000]],
-  "EMP-1046": [["Iqama", "2342 077 915", 330], ["Passport", "V3319582", 540]],
+  "EMP-1046": [["Iqama", "2342 077 915", 45], ["Passport", "V3319582", 540]], // Iqama due in 45 days so the staff demo shows the renewal banner
   "EMP-1038": [["Iqama", "2275 918 340", 18], ["Passport", "C4471065", 760]],
   "EMP-1042": [["Iqama", "2289 334 571", 140], ["Passport", "U2209817", 650]],
   "EMP-1035": [["Iqama", "2433 870 126", 75], ["Passport", "AB5530291", 480]],
@@ -349,6 +351,7 @@ export const seedPersonalLeave: PersonalLeave[] = [
 
 export const demoUsers: DemoUser[] = [
   { email: "cleversadmin@acme.co", password: "CleversAdmin123!", name: "CleversAdmin", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "AD", employeeId: "EMP-1001" },
+  { email: "clevershr@acme.co", password: "CleversHR123!", name: "CleversHR", role: "hr", department: "Human Resources", jobTitle: "HR Manager", initials: "HR", employeeId: "EMP-1002" },
   { email: "cleversstaff@acme.co", password: "CleversStaff123!", name: "CleversStaff", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "ST", employeeId: "EMP-1046" },
   { email: "cleverssupervisor@acme.co", password: "CleversSupervisor123!", name: "CleversSupervisor", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "SV", employeeId: "EMP-1060" },
   { email: "cleverssiteworker@acme.co", password: "CleversSiteWorker123!", name: "CleversSiteWorker", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "SW", employeeId: "EMP-1061" },
@@ -357,11 +360,16 @@ export const demoUsers: DemoUser[] = [
 
 /** Pages hidden from the admin menu for now (R, 2026-12-03: Tasks was template sample data). The office staff portal still shows them. */
 export const adminHiddenPages = ["Tasks"];
-export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
+/**
+ * HR portal (R, 2026-12-05): the admin pages for people only. No payroll, salaries, finance, projects or company settings;
+ * Settings shows just public holidays and Ramadan. Admin still sees everything.
+ */
+export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Letter requests", "Worker documents", "Announcements", "Settings"];
+export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Letter requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
-  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
+  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
     { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
@@ -401,7 +409,7 @@ export const toneByStatus: Record<string, string> = {
   Absent: "danger", "Not in yet": "neutral", "In store": "success", Issued: "info", "Under repair": "warning", Lost: "danger",
   Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
   Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
-  Expired: "danger", "Expiring soon": "warning", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
+  Expired: "danger", "Expiring soon": "warning", "Renew soon": "caution", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
   "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
 };
 
@@ -416,7 +424,7 @@ export const pageDescriptions: Record<string, string> = {
   Skills: "Who can do what.",
   "Tools & equipment": "What was issued to which site or worker, what came back, and what is overdue.",
   "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
-  "Worker documents": `Iqama, passport, visa and licence expiry dates. Anything expiring within ${EXPIRY_WARNING_DAYS} days is flagged.`,
+  "Worker documents": `Iqama, passport, visa, licence, Qiwa contract, medical insurance and dependents' Iqama expiry dates. Anything expiring within ${EXPIRY_NOTICE_DAYS} days is flagged, and within ${EXPIRY_WARNING_DAYS} days it turns urgent.`,
   Documents: "Find and organize your team's shared files.",
   Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
   Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
@@ -425,6 +433,7 @@ export const pageDescriptions: Record<string, string> = {
   Reports: "Manpower per site and labour cost per project. Every table exports to CSV.",
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
+  "Letter requests": "Salary certificates, experience letters, NOCs and other HR letters. Approved letters download as a PDF.",
   "My skills": "Keep your skills and certificates up to date so the company knows what you can do.",
   Settings: "Set up your workspace and organization preferences.",
 };
