@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { company, insurers, workModes } from "@/lib/data";
+import { NEW_USER_PASSWORD, company, insurers, workModes } from "@/lib/data";
+import { accountTypeOf, adminAccounts } from "@/lib/approvals";
 import { breakdown, formatSAR, grossOf } from "@/lib/payroll";
 import { banks, genders, insuranceClasses, maritalStatuses, visaTypes, type DetailKey } from "@/lib/employeeSheet";
-import type { Employee, EmployeeDetails, NewEmployee, SkillCategory, WorkerDocument, WorkMode } from "@/lib/types";
+import type { AccountType, Employee, EmployeeDetails, NewEmployee, SkillCategory, WorkerDocument, WorkMode } from "@/lib/types";
 import SkillPicker from "@/components/skills/SkillPicker";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 
@@ -37,10 +38,25 @@ type Props = {
   employee?: Employee; onSave?: (id: string, patch: Partial<Employee>) => void;
   /** Off for HR: the salary and bank section is hidden, and an edit keeps the existing pay and bank details. */
   showPay?: boolean;
+  /** Manager portal accounts to choose from: the chosen one approves this person's leave, letters and claims before Admin. */
+  managers?: Employee[];
+  /** Everyone on the team: people added as Admin show up in the "Reports to (Admin)" list. */
+  people?: Employee[];
 };
 
 /** Add or edit an employee with every column of the client's Employee Detail sheet, grouped into sections. */
-export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true }: Props) {
+export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true, managers = [], people = [] }: Props) {
+  const [managerId, setManagerId] = useState(employee?.managerId ?? "");
+  const admins = adminAccounts(people).filter((a) => a.employeeId !== employee?.id);
+  const [reportsToAdmin, setReportsToAdmin] = useState(employee?.reportsToAdmin ?? admins[0]?.employeeId ?? "");
+  // First choice (R, 2026-12-08): Admin, Manager or Site worker decides which portal the person signs in to.
+  const savedType = employee ? accountTypeOf(employee) : "Site worker";
+  const [accountType, setAccountType] = useState<AccountType | "">(savedType === "Office staff" ? "" : savedType);
+  const chooseType = (type: AccountType | "") => {
+    setAccountType(type);
+    if (type === "Manager" || type === "Admin") setManagerId(""); // managers' and admins' own requests go straight to Admin
+    if (type && !editing) setForm((current) => ({ ...current, workMode: type === "Site worker" ? "Site" : "Office" }));
+  };
   const editing = !!employee;
   const [skills, setSkills] = useState<string[]>([]);
   const toggleSkill = (name: string) => setSkills((current) => (current.includes(name) ? current.filter((s) => s !== name) : [...current, name]));
@@ -79,7 +95,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     // HR can't see pay: keep whatever salary and bank details Admin entered.
     const cleanDetails: EmployeeDetails = showPay ? { ...details, iban: iban ? iban.replace(/(.{4})/g, "$1 ").trim() : "" } : { ...details, endOfService: employee?.details?.endOfService ?? details.endOfService, bankName: employee?.details?.bankName ?? "", iban: employee?.details?.iban ?? "" };
     const ids = [{ type: "Iqama", number: form.iqamaNo, expires: form.iqamaExpiry }, { type: "Passport", number: form.passportNo, expires: form.passportExpiry }];
-    const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary: showPay ? salary : employee?.salary ?? salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails };
+    const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary: showPay ? salary : employee?.salary ?? salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails, managerId, accountType: accountType || undefined, reportsToAdmin: accountType === "Manager" ? reportsToAdmin : undefined };
     if (editing && employee && onSave) onSave(employee.id, { ...common, documents: mergeIdDocs(employee.documents ?? [], ids) });
     else onCreate?.({ ...common, documents: mergeIdDocs([], ids), dependents: [], skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
   };
@@ -94,8 +110,23 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     <h2 id="employee-modal-title">{editing ? `Edit ${employee?.name}` : "Add a team member"}</h2>
     <p>{showPay ? "All the fields from the Employee Detail sheet. Only name, mobile and basic salary are required." : "All the fields from the Employee Detail sheet except salary and bank, which Admin fills in. Only name and mobile are required."}</p>
     <form className="employee-form" onSubmit={submit} noValidate>
+      <fieldset><legend>User type</legend>
+        {field("employee-type", "Admin, manager or site worker", <select id="employee-type" autoFocus value={accountType} onChange={(e) => chooseType(e.target.value as AccountType | "")}>
+          <option value="Site worker">Site worker</option>
+          <option value="Manager">Manager</option>
+          <option value="Admin">Admin</option>
+          {editing && accountType === "" && <option value="">Office staff (no portal sign-in)</option>}
+        </select>)}
+        {accountType === "Manager" && field("employee-admin", "Reports to (Admin)", <select id="employee-admin" value={reportsToAdmin} onChange={(e) => setReportsToAdmin(e.target.value)}>
+          {admins.map((a) => <option key={a.employeeId} value={a.employeeId}>{a.name} · {a.jobTitle}</option>)}
+        </select>)}
+        <p className="form-hint wide">{accountType === "Admin" ? "Opens the Admin portal with full access: employees, payroll, projects and the final approval of every request. Managers can be set to report to them."
+          : accountType === "Manager" ? "Opens the Manager portal: their team, projects, crew, skills and tools, and first approval of the team's leave, letters and claims."
+          : accountType === "Site worker" ? "Opens the site worker portal on their phone: check-in, leave, claims and payslips. Their requests go to the approving manager below first."
+          : "Pick Admin, Manager or Site worker to give this person a portal sign-in."}{!editing && accountType && ` They sign in with their work email and the password ${NEW_USER_PASSWORD}.`}</p>
+      </fieldset>
       <fieldset><legend>Personal</legend>
-        {field("employee-name", "Employee Name", <input id="employee-name" autoFocus placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
+        {field("employee-name", "Employee Name", <input id="employee-name" placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
         {dText("fatherName", "Father's Name")}
         {dText("nationality", "Nationality", "e.g. Indian")}
         {dDate("dob", "Date of Birth")}
@@ -114,6 +145,10 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         {field("employee-dept", "Division", <select id="employee-dept" value={form.department} onChange={(e) => set("department")(e.target.value)}>{departments.map((dept) => <option key={dept}>{dept}</option>)}</select>)}
         {field("employee-mode", "Work mode", <select id="employee-mode" value={form.workMode} onChange={(e) => set("workMode")(e.target.value)}>{workModes.map((mode) => <option key={mode}>{mode}</option>)}</select>)}
         {dText("manager", "Manager")}
+        {managers.length > 0 && accountType !== "Manager" && accountType !== "Admin" && field("employee-approver", "Approving manager", <select id="employee-approver" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+          <option value="">None (requests go straight to Admin)</option>
+          {managers.filter((m) => m.id !== employee?.id).map((m) => <option key={m.id} value={m.id}>{m.name} · {m.role}</option>)}
+        </select>)}
         {dText("workLocation", "Work Location", "Site or office")}
         {dText("costCenter", "Cost Center", "e.g. CC-110 Site works")}
         {dDate("hireDate", "Hire Date")}

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { Employee } from "@/lib/types";
-import { formatClock, formatHours, holidaysBetween, periodOptions, recordsBetween, summarize, type AttendanceRecord, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
+import { formatClock, formatHours, holidaysBetween, workHours, periodOptions, recordsBetween, summarize, type AttendanceRecord, type LiveAttendance, type PeriodKind } from "@/lib/attendance";
 import { downloadCsv } from "@/lib/utils";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import AttendanceTable from "./AttendanceTable";
@@ -24,15 +24,22 @@ function holidayGroups(days: { date: string; name: string }[]) {
  * Attendance history with filters: employee (admins only), period type (week / month / year)
  * and which week, month or year. Shows a summary and the matching records.
  */
-export default function AttendanceHistory({ employees, showEmployeeFilter = true, live, title = "Attendance history", statusOf, soFar = true }: { employees: Employee[]; showEmployeeFilter?: boolean; live?: LiveAttendance; title?: string; statusOf?: (record: AttendanceRecord) => string; soFar?: boolean }) {
+export default function AttendanceHistory({ employees, showEmployeeFilter = true, live, title = "Attendance history", statusOf, soFar = true, sites, siteOn }: { employees: Employee[]; showEmployeeFilter?: boolean; live?: LiveAttendance; title?: string; statusOf?: (record: AttendanceRecord) => string; soFar?: boolean;
+  /** Optional site filter: the sites to pick from, and the site someone worked at on a day (null when not on a site). */
+  sites?: { id: string; name: string }[]; siteOn?: (employeeId: string, date: string) => string | null }) {
   const [person, setPerson] = useState("all");
+  const [site, setSite] = useState("all");
   const [kind, setKind] = useState<PeriodKind>("month");
   const options = useMemo(() => periodOptions(kind), [kind]);
   const [periodValue, setPeriodValue] = useState(options[0].value);
   const period = options.find((option) => option.value === periodValue) ?? options[0];
 
   const people = useMemo(() => (person === "all" ? employees : employees.filter((e) => e.id === person)), [employees, person]);
-  const records = useMemo(() => recordsBetween(people, period.start, period.end, live), [people, period, live]);
+  const records = useMemo(() => {
+    const all = recordsBetween(people, period.start, period.end, live);
+    if (site === "all" || !siteOn) return all;
+    return all.filter((r) => (siteOn(r.employeeId, r.date) ?? "none") === site);
+  }, [people, period, live, site, siteOn]);
   const sum = summarize(records);
   // With statusOf (admin Attendance), office staff count as "Office" rather than On site / Off site.
   const label = (r: AttendanceRecord) => (statusOf ? statusOf(r) : r.status);
@@ -43,8 +50,8 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
 
   const changeKind = (next: PeriodKind) => { setKind(next); setPeriodValue(periodOptions(next)[0].value); };
   const exportCsv = () => downloadCsv(`attendance-${period.value}${person === "all" ? "" : `-${people[0]?.name.toLowerCase()}`}.csv`,
-    ["Date", "Employee", "Status", "Check in", "Check out", "Hours"],
-    records.map((r) => [r.date, r.name, r.status, formatClock(r.checkIn), r.live ? "Working" : formatClock(r.checkOut), formatHours(r.minutes)]));
+    ["Date", "Employee", ...(siteOn ? ["Site"] : []), "Status", "Check in", "Check out", "Hours", "OT hours"],
+    records.map((r) => [r.date, r.name, ...(siteOn ? [sites?.find((s) => s.id === siteOn(r.employeeId, r.date))?.name ?? "Not on a site"] : []), r.status, formatClock(r.checkIn), r.live ? "Working" : formatClock(r.checkOut), formatHours(r.minutes), r.overtime ? formatHours(r.overtime) : ""]));
 
   return <Card flush>
     <PanelHeader padded title={title} subtitle={`${period.label}${person === "all" || !showEmployeeFilter ? "" : ` · ${people[0]?.name}`}`}
@@ -52,6 +59,9 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
     <div className="history-filters">
       {showEmployeeFilter && <label className="filter-field"><span>Employee</span>
         <select className="filterselect" value={person} onChange={(event) => setPerson(event.target.value)}><option value="all">All employees</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
+      </label>}
+      {sites && siteOn && <label className="filter-field"><span>Site</span>
+        <select className="filterselect" value={site} onChange={(event) => setSite(event.target.value)}><option value="all">All sites</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}<option value="none">Not on a site (office)</option></select>
       </label>}
       <div className="filter-field"><span>View by</span>
         <div className="role-switch period-switch" role="group" aria-label="Period type">{(["week", "month", "year"] as PeriodKind[]).map((value) => <button key={value} type="button" className={kind === value ? "active" : ""} aria-pressed={kind === value} onClick={() => changeKind(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div>
@@ -67,9 +77,11 @@ export default function AttendanceHistory({ employees, showEmployeeFilter = true
       <div><span>Absent</span><strong>{sum.absent}</strong></div>
       <div><span>On leave</span><strong>{sum.leave}</strong></div>
       <div><span>Total hours</span><strong>{formatHours(sum.totalMinutes)}</strong></div>
+      <div><span>Overtime</span><strong>{formatHours(sum.overtimeMinutes)}</strong></div>
       <div><span>Average per day</span><strong>{formatHours(sum.averageMinutes)}</strong></div>
     </div>
+    <p className="holiday-note">OT is time worked beyond the {workHours()}-hour working day set in Settings (6 hours in Ramadan for Muslim employees). Friday is the weekly day off.</p>
     {holidays.length > 0 && <p className="holiday-note">Public holidays in this period (nobody is marked absent): {holidayGroups(holidays).join(" · ")}</p>}
-    <AttendanceTable key={`${person}-${period.value}`} records={records} showEmployee={showEmployeeFilter && person === "all"} statusOf={statusOf} soFar={soFar} />
+    <AttendanceTable key={`${person}-${site}-${period.value}`} records={records} showEmployee={showEmployeeFilter && person === "all"} statusOf={statusOf} soFar={soFar} />
   </Card>;
 }

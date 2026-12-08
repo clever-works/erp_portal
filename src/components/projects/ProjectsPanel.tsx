@@ -25,7 +25,7 @@ type ProjectsPanelProps = {
 };
 
 /** Admin page: every project / site with client, type of work, supervisor and crew size. Click a project to manage it. */
-export default function ProjectsPanel({ projects, crew, employees, onUpdate, onAssign, notify }: ProjectsPanelProps) {
+export default function ProjectsPanel({ projects, crew, employees, onUpdate, onAssign, notify, crewPool }: ProjectsPanelProps & { crewPool?: Employee[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -94,6 +94,6 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
       {filtered.length === 0 && <div className="emptystate" role="status">No projects match these filters.</div>}
     </Card>
 
-    {opened && <ProjectModal project={opened} crew={crew} employees={employees} projects={projects} onUpdate={onUpdate} onAssign={onAssign} onClose={() => setOpenId(null)} />}
+    {opened && <ProjectModal project={opened} crewPool={crewPool} crew={crew} employees={employees} projects={projects} onUpdate={onUpdate} onAssign={onAssign} onClose={() => setOpenId(null)} />}
   </>;
 }

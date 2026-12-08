@@ -6,9 +6,10 @@ import { demoUsers } from "@/lib/data";
 import type { DemoUser } from "@/lib/types";
 import Brand from "@/components/layout/Brand";
 import LoginShowcase from "./LoginShowcase";
+import LanguageToggle from "@/components/i18n/LanguageToggle";
 
 /** Short role names for the demo logins list. Each account opens its own portal after sign-in. */
-const ROLE_SHORT = { admin: "Admin", hr: "HR", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
+const ROLE_SHORT = { admin: "Admin", hr: "HR", manager: "Manager", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
 
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */
@@ -32,7 +33,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
     <div className="auth-blob blob-3" aria-hidden="true" />
 
     <section className="auth-intro-side">
-      <Brand className="auth-brand" />
+      <Brand variant="logo" className="auth-brand" />
       <div className="auth-headline">
         <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Bcore · People &amp; operations</p>
         <h1>Your whole company, <em>one calm</em> workspace.</h1>
@@ -44,7 +45,8 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
 
     <section className="auth-form-side">
       <div className="auth-card" aria-labelledby="sign-in-title">
-        <Brand className="auth-card-brand" />
+        <LanguageToggle className="auth-lang" />
+        <Brand variant="logo" className="auth-card-brand" />
         <h2 id="sign-in-title">Welcome back</h2>
         <form onSubmit={onSubmit}>
           <label className="field">

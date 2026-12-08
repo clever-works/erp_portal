@@ -15,9 +15,12 @@ export function reaches(audience: Audience, department: string) {
 /**
  * Whether a notice belongs in this user's bell.
  * Admins see admin and company-wide notices, but not copies of announcements they sent themselves.
+ * Managers see their own notices, their team's requests and announcements for their department.
  * HR sees the same, limited to the pages HR can open (leave, documents, letters…; not finance or safety).
  */
 export function noticeVisibleTo(notice: InboxNotice, role: UserRole, department: string, employeeId?: string): boolean {
+  // A team request waiting for one manager: only that manager sees it (not Admin, HR or the team).
+  if (notice.managerId) return role === "manager" && notice.managerId === employeeId;
   if (role === "hr") return !notice.employeeId && hrNavLabels.includes(notice.page) && noticeVisibleTo(notice, "admin", department);
   if (notice.employeeId) return role !== "admin" && notice.employeeId === employeeId;
   const audience = noticeAudience(notice);

@@ -6,6 +6,7 @@ import type { Employee, LetterRequest } from "@/lib/types";
 import { downloadLetter, letterPurposes, letterType, letterTypes } from "@/lib/letters";
 import { timeAgo } from "@/lib/audience";
 import Badge from "@/components/ui/Badge";
+import { approvalLabel } from "@/lib/approvals";
 import { Card, PanelHeader } from "@/components/ui/Card";
 
 export type LetterDraft = Pick<LetterRequest, "type" | "addressedTo" | "purpose" | "note">;
@@ -70,8 +71,9 @@ export default function MyLettersPanel({ me, requests, onSubmit }: { me: Employe
           <small>{r.addressedTo} · requested {timeAgo(r.requestedAt)}{r.refNo ? ` · Ref ${r.refNo}` : ""}</small>
           <p className="wfh-reason">Purpose: {r.purpose}{r.note ? ` · Note: ${r.note}` : ""}</p>
           {r.status === "Rejected" && r.hrNote && <p className="wfh-reason letter-hr-note">HR: {r.hrNote}</p>}
+          {r.managerReview?.status === "Rejected" && <p className="wfh-reason letter-hr-note">Manager: {r.managerReview.note || `rejected by ${r.managerReview.by ?? "your manager"}`}</p>}
         </div>
-        <Badge value={r.status} />
+        <Badge value={approvalLabel(r)} />
         {r.status === "Approved" && <button className="outline" onClick={() => downloadLetter(me, r)}><Download size={14} /> PDF</button>}
       </div>)}</div>
     </Card>

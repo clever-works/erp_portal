@@ -1,0 +1,165 @@
+"use client";
+
+import { AR, AR_BLOCKS, AR_PATTERNS } from "./ar";
+
+export type Lang = "en" | "ar";
+const KEY = "bcore-lang";
+const listeners = new Set<() => void>();
+
+export function getLang(): Lang {
+  if (typeof window === "undefined") return "en";
+  try { return localStorage.getItem(KEY) === "ar" ? "ar" : "en"; } catch { return "en"; }
+}
+
+export function setLang(lang: Lang) {
+  try { localStorage.setItem(KEY, lang); } catch { /* still switches for this visit */ }
+  applyDocumentLang(lang);
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeLang(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** Sets <html lang> and dir so the whole layout flips to right-to-left for Arabic. */
+export function applyDocumentLang(lang: Lang) {
+  const root = document.documentElement;
+  root.lang = lang;
+  root.dir = lang === "ar" ? "rtl" : "ltr";
+}
+
+/** Arabic for one piece of English text, or null when the phrase book has no entry. */
+export function translate(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed || !/[A-Za-z]/.test(trimmed)) return null;
+  const hit = AR[trimmed];
+  if (hit) return text.replace(trimmed, hit);
+  // "Site:" style labels: look the word up without the colon.
+  const colon = trimmed.match(/^(.*?)\s*:$/);
+  if (colon && AR[colon[1]]) return text.replace(trimmed, `${AR[colon[1]]}:`);
+  for (const [pattern, render] of AR_PATTERNS) {
+    const match = trimmed.match(pattern);
+    if (match) return text.replace(trimmed, render(...match.slice(1)));
+  }
+  return null;
+}
+
+/** Cheap pre-check so whole-sentence matching only runs near text that can start one. */
+const BLOCK_HINT = /attention today|All caught up|sites are active|^Hello /;
+const ATTRS = ["placeholder", "aria-label", "title"] as const;
+const SKIP = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA", "NOSCRIPT"]);
+
+/**
+ * Translates the page in place while Arabic is on, and keeps translating
+ * whatever React renders next. Switching back to English restores every
+ * original string. Mark an element with data-no-translate to leave it alone.
+ */
+export function startDomTranslator(root: HTMLElement) {
+  const textOriginals = new Map<Text, { en: string; ar: string }>();
+  const attrOriginals = new Map<Element, Record<string, { en: string; ar: string }>>();
+
+  // Sentences built from several text pieces: the first piece gets the Arabic sentence, the rest are emptied.
+  const blocks = new Map<Element, { nodes: Text[]; en: string[]; ar: string[] }>();
+  const blockOf = new WeakMap<Text, Element>();
+  const restoreBlock = (el: Element) => {
+    const block = blocks.get(el); if (!block) return;
+    block.nodes.forEach((node, i) => { if (node.nodeValue === block.ar[i]) node.nodeValue = block.en[i]; blockOf.delete(node); });
+    blocks.delete(el);
+  };
+  const tryBlock = (el: Element) => {
+    if (el.childElementCount > 6 || !el.firstChild) return false;
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n && nodes.length < 40; n = walker.nextNode()) nodes.push(n as Text);
+    // Read the English, even for pieces that were already translated one by one.
+    const en = nodes.map((node) => { const seen = textOriginals.get(node); return seen && node.nodeValue === seen.ar ? seen.en : node.nodeValue ?? ""; });
+    const full = en.join("").replace(/\s+/g, " ").trim();
+    if (!full || full.length > 300) return false;
+    for (const [pattern, render] of AR_BLOCKS) {
+      const match = full.match(pattern);
+      if (!match) continue;
+      const sentence = render(...match.slice(1));
+      const ar = nodes.map((_, i) => (i === 0 ? sentence : ""));
+      nodes.forEach((node, i) => { textOriginals.delete(node); blockOf.set(node, el); node.nodeValue = ar[i]; });
+      blocks.set(el, { nodes, en, ar });
+      return true;
+    }
+    return false;
+  };
+
+  const skipped = (el: Element | null) => !!el && (SKIP.has(el.tagName) || !!el.closest("[data-no-translate]"));
+
+  const doText = (node: Text) => {
+    if (skipped(node.parentElement)) return;
+    const owner = blockOf.get(node);
+    if (owner) {
+      const block = blocks.get(owner);
+      const i = block ? block.nodes.indexOf(node) : -1;
+      if (block && i >= 0 && node.nodeValue === block.ar[i]) return; // our own write
+      // React changed part of a translated sentence: put the English back, keep React's new piece, and redo it.
+      if (block && i >= 0) { block.ar[i] = node.nodeValue ?? ""; block.en[i] = node.nodeValue ?? ""; }
+      restoreBlock(owner);
+      if (tryBlock(owner)) return;
+    }
+    if (BLOCK_HINT.test(node.nodeValue ?? "")) for (let up = node.parentElement, depth = 0; up && depth < 3; up = up.parentElement, depth++) {
+      if (!blocks.has(up) && tryBlock(up)) return;
+    }
+    const value = node.nodeValue ?? "";
+    const seen = textOriginals.get(node);
+    if (seen && value === seen.ar) return; // our own write
+    const ar = translate(value);
+    if (ar === null) { if (seen) textOriginals.delete(node); return; }
+    textOriginals.set(node, { en: value, ar });
+    node.nodeValue = ar;
+  };
+
+  const doAttrs = (el: Element) => {
+    if (skipped(el)) return;
+    for (const name of ATTRS) {
+      const value = el.getAttribute(name);
+      if (value === null) continue;
+      const store = attrOriginals.get(el) ?? {};
+      if (store[name] && store[name].ar === value) continue;
+      const ar = translate(value);
+      if (ar === null) continue;
+      store[name] = { en: value, ar };
+      attrOriginals.set(el, store);
+      el.setAttribute(name, ar);
+    }
+  };
+
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { doText(node as Text); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as Element;
+    if (skipped(el)) return;
+    doAttrs(el);
+    // Option labels inside <select> are text nodes too, so the walker covers them.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let current = walker.nextNode();
+    while (current) {
+      if (current.nodeType === Node.TEXT_NODE) doText(current as Text); else doAttrs(current as Element);
+      current = walker.nextNode();
+    }
+  };
+
+  walk(root);
+  const observer = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.type === "characterData") doText(mutation.target as Text);
+      else if (mutation.type === "attributes") doAttrs(mutation.target as Element);
+      else mutation.addedNodes.forEach(walk);
+    }
+  });
+  observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...ATTRS] });
+
+  return () => {
+    observer.disconnect();
+    [...blocks.keys()].forEach(restoreBlock);
+    textOriginals.forEach(({ en, ar }, node) => { if (node.isConnected && node.nodeValue === ar) node.nodeValue = en; });
+    attrOriginals.forEach((store, el) => {
+      for (const [name, { en, ar }] of Object.entries(store)) if (el.getAttribute(name) === ar) el.setAttribute(name, en);
+    });
+  };
+}

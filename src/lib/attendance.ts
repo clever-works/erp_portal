@@ -16,12 +16,22 @@ export type AttendanceRecord = {
   checkIn: number | null;  // minutes after midnight
   checkOut: number | null;
   minutes: number;         // worked minutes (0 on leave / absent / not checked in)
+  overtime: number;        // minutes worked beyond the day's working hours (set in Settings)
   live?: boolean;          // checked in, not yet out
 };
 
+/*
+ * Standard working hours a day for all employees, set by Admin in Settings (8 by default).
+ * Anything worked beyond it (check-out minus check-in) is overtime. Set once per render by the app shell.
+ */
+export const DEFAULT_WORK_HOURS = 8;
+let currentWorkMinutes = DEFAULT_WORK_HOURS * 60;
+export function setWorkHours(hours: number) { if (hours > 0 && hours <= 16) { currentWorkMinutes = Math.round(hours * 60); SITE_SHIFT.regularMinutes = currentWorkMinutes; OFFICE_SHIFT.regularMinutes = currentWorkMinutes; } }
+export const workHours = () => currentWorkMinutes / 60;
+
 /** Working hours. Site crews start at 7:00, office staff at 8:00; 15 minutes' grace; absent if not in two hours after the start. */
-export const SITE_SHIFT = { start: 7 * 60, graceMinutes: 15, regularMinutes: 8 * 60, absentAfter: 9 * 60 };
-export const OFFICE_SHIFT = { start: 8 * 60, graceMinutes: 15, regularMinutes: 8 * 60, absentAfter: 10 * 60 };
+export const SITE_SHIFT = { start: 7 * 60, graceMinutes: 15, regularMinutes: DEFAULT_WORK_HOURS * 60, absentAfter: 9 * 60 };
+export const OFFICE_SHIFT = { start: 8 * 60, graceMinutes: 15, regularMinutes: DEFAULT_WORK_HOURS * 60, absentAfter: 10 * 60 };
 /** Saudi labour law: Muslim employees work at most 6 hours a day during Ramadan. */
 export const RAMADAN_MINUTES = 6 * 60;
 export type Shift = { start: number; graceMinutes: number; regularMinutes: number; absentAfter: number; ramadan?: boolean };
@@ -75,8 +85,10 @@ export const ramadanOn = (date: Date): RamadanPeriod | undefined => { const key 
 /** Ramadan hours apply to Muslim employees. Religion is optional in the employee details; when it is blank the employee counts as Muslim. */
 export const keepsRamadanHours = (employee: Pick<Employee, "details">) => (employee.details?.religion ?? "").toLowerCase() !== "non-muslim";
 
-/** Saudi work week: Sunday to Thursday (Friday and Saturday off). Public holidays are off too. */
-export const isWorkday = (date: Date) => date.getDay() !== 5 && date.getDay() !== 6 && !holidayName(date);
+/** Company work week: Saturday to Thursday, with Friday the only weekly day off. Public holidays are off too. */
+export const WEEKLY_OFF_DAY = 5; // Friday
+export const isWeeklyOff = (date: Date) => date.getDay() === WEEKLY_OFF_DAY;
+export const isWorkday = (date: Date) => !isWeeklyOff(date) && !holidayName(date);
 
 /** The shift that applies to someone on a given day: the normal one, or the 6-hour Ramadan day for Muslim employees. */
 export function shiftFor(employee: Pick<Employee, "workMode" | "details">, date: Date = new Date()): Shift {
@@ -84,7 +96,7 @@ export function shiftFor(employee: Pick<Employee, "workMode" | "details">, date:
   const ramadan = ramadanOn(date);
   if (!ramadan || !keepsRamadanHours(employee)) return normal;
   const start = employee.workMode === "Site" ? ramadan.siteStart : ramadan.officeStart;
-  return { start, graceMinutes: normal.graceMinutes, regularMinutes: RAMADAN_MINUTES, absentAfter: start + 2 * 60, ramadan: true };
+  return { start, graceMinutes: normal.graceMinutes, regularMinutes: Math.min(RAMADAN_MINUTES, normal.regularMinutes), absentAfter: start + 2 * 60, ramadan: true };
 }
 const isLate = (employee: Employee, checkIn: number, date: Date) => { const shift = shiftFor(employee, date); return checkIn > shift.start + shift.graceMinutes; };
 
@@ -119,12 +131,12 @@ export const isoToMinutes = (iso: string) => { const d = new Date(iso); return d
 /** A real site mark as an attendance record. */
 function markRecord(employee: Employee, mark: FieldMark, now: Date): AttendanceRecord {
   const base = { date: mark.date, employeeId: employee.id, name: employee.name };
-  if (mark.status === "Absent" || !mark.checkInAt) return { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0 };
+  if (mark.status === "Absent" || !mark.checkInAt) return { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0, overtime: 0 };
   const checkIn = isoToMinutes(mark.checkInAt);
   const checkOut = mark.checkOutAt ? isoToMinutes(mark.checkOutAt) : null;
   const live = !checkOut && mark.date === localDateKey(now);
   const end = checkOut ?? (live ? minutesNow(now) : checkIn);
-  return { ...base, status: isLate(employee, checkIn, new Date(`${mark.date}T00:00:00`)) ? "Late" : "On site", checkIn, checkOut, minutes: Math.max(0, end - checkIn), live };
+  return { ...base, status: isLate(employee, checkIn, new Date(`${mark.date}T00:00:00`)) ? "Late" : "On site", checkIn, checkOut, minutes: Math.max(0, end - checkIn), overtime: 0, live };
 }
 
 /** Where someone works on a normal day: site crews are mostly On site, office staff mostly Off site. */
@@ -136,7 +148,7 @@ function usualPlace(employee: Employee, key: string): "On site" | "Off site" {
 /** Demo record for one employee on one workday. Null when they haven't checked in yet today and it isn't past the absent cut-off. */
 function demoRecord(employee: Employee, date: Date, now: Date): AttendanceRecord | null {
   const key = localDateKey(date);
-  const base = { date: key, employeeId: employee.id, name: employee.name, checkIn: null, checkOut: null, minutes: 0 };
+  const base = { date: key, employeeId: employee.id, name: employee.name, checkIn: null, checkOut: null, minutes: 0, overtime: 0 };
   const mark = fieldMarkFor(employee.id, key);
   if (mark) return markRecord(employee, mark, now);
   const daysAgo = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86400000);
@@ -162,12 +174,12 @@ function demoRecord(employee: Employee, date: Date, now: Date): AttendanceRecord
 /** The signed-in employee's real check-in/out replaces the demo record for today. */
 function liveRecord(employee: Employee, attendance: EmployeeAttendance | null, now: Date): AttendanceRecord | null {
   const base = { date: localDateKey(now), employeeId: employee.id, name: employee.name };
-  if (!attendance) return minutesNow(now) >= shiftFor(employee, now).absentAfter ? { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0 } : null;
+  if (!attendance) return minutesNow(now) >= shiftFor(employee, now).absentAfter ? { ...base, status: "Absent", checkIn: null, checkOut: null, minutes: 0, overtime: 0 } : null;
   const toMin = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
   const checkIn = toMin(attendance.checkInAt);
   const checkOut = attendance.checkOutAt ? toMin(attendance.checkOutAt) : null;
   const status: AttendanceStatus = isLate(employee, checkIn, now) ? "Late" : usualPlace(employee, base.date);
-  return { ...base, status, checkIn, checkOut, minutes: Math.max(0, (checkOut ?? minutesNow(now)) - checkIn), live: !checkOut };
+  return { ...base, status, checkIn, checkOut, minutes: Math.max(0, (checkOut ?? minutesNow(now)) - checkIn), overtime: 0, live: !checkOut };
 }
 
 export type LiveAttendance = { employeeId: string; attendance: EmployeeAttendance | null };
@@ -186,6 +198,8 @@ export function recordsBetween(employees: Employee[], start: Date, end: Date, li
       const record = isToday && live && live.employeeId === employee.id ? liveRecord(employee, live.attendance, now) : demoRecord(employee, day, now);
       // Today only counts once someone has checked in, is on leave, or is past the absent cut-off.
       if (!record) continue;
+      // Overtime: everything worked beyond that day's working hours (6 in Ramadan for Muslim employees).
+      record.overtime = overtimeMinutes(record.minutes, shiftFor(employee, day));
       if (record.status === "On site" && remote[employee.id]?.includes(record.date)) record.status = "Off site";
       out.push(record);
     }
@@ -236,14 +250,17 @@ export function holidaysBetween(start: Date, end: Date) {
   const out: { date: string; name: string }[] = [];
   for (let d = startOfDay(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const name = holidayName(d);
-    if (name && d.getDay() !== 5 && d.getDay() !== 6) out.push({ date: localDateKey(d), name });
+    if (name && !isWeeklyOff(d)) out.push({ date: localDateKey(d), name });
   }
   return out;
 }
+
+/** Minutes worked beyond the shift's working hours (0 when not over). */
+export const overtimeMinutes = (worked: number, shift: Pick<Shift, "regularMinutes">) => Math.max(0, worked - shift.regularMinutes);
 
 export function summarize(records: AttendanceRecord[]) {
   const count = (status: AttendanceStatus) => records.filter((r) => r.status === status).length;
   const worked = records.filter((r) => r.minutes > 0);
   const total = worked.reduce((sum, r) => sum + r.minutes, 0);
-  return { onSite: count("On site"), offSite: count("Off site"), late: count("Late"), absent: count("Absent"), leave: count("On leave"), totalMinutes: total, averageMinutes: worked.length ? Math.round(total / worked.length) : 0 };
+  return { onSite: count("On site"), offSite: count("Off site"), late: count("Late"), absent: count("Absent"), leave: count("On leave"), totalMinutes: total, overtimeMinutes: records.reduce((sum, r) => sum + (r.overtime || 0), 0), averageMinutes: worked.length ? Math.round(total / worked.length) : 0 };
 }

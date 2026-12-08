@@ -7,6 +7,7 @@ import { localDateKey } from "@/lib/utils";
 import { formatRange, workdaysIn } from "@/lib/wfh";
 import { SICK_LEAVE as SICK, blockedLeaveDays, isLateSubmission, leaveRequestError, readLeaveAttachment } from "@/lib/leaveRules";
 import Badge from "@/components/ui/Badge";
+import { approvalLabel } from "@/lib/approvals";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import ListRow from "@/components/ui/ListRow";
 import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
@@ -101,7 +102,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
       {shown.length === 0 && <div className="emptystate">{leaves.length ? "No requests match these filters." : "You haven't requested any leave yet."}</div>}
       <div className="list">{shown.map((leave, index) => <ListRow key={leave.id ?? `${leave.kind}-${leave.dates}-${index}`} leading={<span className="staticon sky small"><CalendarDays size={15} /></span>} title={leave.kind} subtitle={leave.reason ? `${leave.dates} · ${leave.reason}` : leave.dates}>
         {leave.attachment && <AttachmentLink file={leave.attachment}><Paperclip size={13} /> Attachment</AttachmentLink>}
-        {leave.late && <span className="late-tag">Late submission</span>}<Badge value={leave.status} />
+        {leave.late && <span className="late-tag">Late submission</span>}<Badge value={approvalLabel(leave)} />
       </ListRow>)}</div>
     </Card>
   </>;

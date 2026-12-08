@@ -6,6 +6,7 @@ import type { Employee, Project, Tool, ToolMovement } from "@/lib/types";
 import { toolCategories, toolConditions } from "@/lib/data";
 import { daysUntil, formatDate } from "@/lib/documents";
 import { downloadCsv, localDateKey } from "@/lib/utils";
+import { isManager, managerOf } from "@/lib/approvals";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
@@ -18,12 +19,14 @@ type Props = {
   tools: Tool[]; projects: Project[]; employees: Employee[];
   adding: boolean; onCloseAdd: () => void;
   onChange: (tools: Tool[]) => void; notify: (message: string) => void;
+  /** Managers issue and take back tools (R, 2026-12-08). Admin only sees where each tool is. */
+  canIssue?: boolean;
 };
 
 const overdue = (t: Tool) => t.status === "Issued" && !!t.dueBack && daysUntil(t.dueBack) < 0;
 
-/** Admin page: the tool store. Issue a tool to a site and/or worker, take it back with its condition, and see the history. */
-export default function ToolsPanel({ tools, projects, employees, adding, onCloseAdd, onChange, notify }: Props) {
+/** The tool store. Managers issue tools to a site or worker and take them back with their condition; Admin sees status and history only. */
+export default function ToolsPanel({ tools, projects, employees, adding, onCloseAdd, onChange, notify, canIssue = false }: Props) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All tools");
   const [site, setSite] = useState("All sites");
@@ -33,12 +36,18 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
 
   const projectName = (id?: string) => projects.find((p) => p.id === id)?.name;
   const personName = (id?: string) => employees.find((e) => e.id === id)?.name;
+  /** The manager responsible for a tool: the holder's approving manager, or the holder if they are a manager (R, 2026-12-08). */
+  const managerName = (t: Tool) => {
+    const person = employees.find((e) => e.id === t.employeeId);
+    if (!person) return undefined;
+    return isManager(person) ? person.name : managerOf(employees, person.id)?.name;
+  };
   const holder = (t: Tool) => [projectName(t.projectId), personName(t.employeeId)].filter(Boolean).join(" · ") || "—";
 
   const rows = tools.filter((t) => {
     if (status === "Overdue" ? !overdue(t) : status !== "All tools" && t.status !== status) return false;
     if (site !== "All sites" && t.projectId !== site) return false;
-    return `${t.id} ${t.name} ${t.category} ${t.serial} ${holder(t)}`.toLowerCase().includes(query.toLowerCase());
+    return `${t.id} ${t.name} ${t.category} ${t.serial} ${holder(t)} ${managerName(t) ?? ""}`.toLowerCase().includes(query.toLowerCase());
   });
   const save = (tool: Tool) => onChange(tools.map((t) => (t.id === tool.id ? tool : t)));
 
@@ -66,19 +75,21 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
     </div>
 
     <Card flush>
-      <PanelHeader padded title="Tools and equipment" subtitle="Issue a tool from the store, take it back with its condition, and open History to see every movement." />
+      <PanelHeader padded title="Tools and equipment" subtitle={canIssue ? "Issue a tool from the store, take it back with its condition, and open History to see every movement." : "Where every tool is right now. Managers issue and take back tools; open History to see every movement."} />
       <div className="tablewrap" role="region" aria-label="Tools" tabIndex={0}>
         <table className="table" aria-label="Tools and equipment">
-          <thead><tr><th scope="col">Tool</th><th scope="col">Category</th><th scope="col">Serial no.</th><th scope="col">Status</th><th scope="col">With</th><th scope="col">Issued</th><th scope="col">Due back</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Tool</th><th scope="col">Category</th><th scope="col">Serial no.</th>{canIssue && <th scope="col">Status</th>}<th scope="col">Project</th><th scope="col">Worker</th><th scope="col">Manager</th><th scope="col">Issued</th><th scope="col">Due back</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((t) => <tr key={t.id} className={t.status === "Lost" ? "row-inactive" : undefined}>
             <td><strong className="strong-cell">{t.name}</strong><span className="person-sub">{t.id}</span></td>
             <td className="muted-cell">{t.category}</td>
             <td className="nowrap">{t.serial}</td>
-            <td><Badge value={overdue(t) ? "Overdue" : t.status} /></td>
-            <td>{t.status === "Issued" ? holder(t) : "—"}</td>
+            {canIssue && <td><Badge value={overdue(t) ? "Overdue" : t.status} /></td>}
+            <td>{t.status === "Issued" ? projectName(t.projectId) ?? "—" : "—"}</td>
+            <td>{t.status === "Issued" ? personName(t.employeeId) ?? "—" : "—"}</td>
+            <td>{t.status === "Issued" ? managerName(t) ?? "—" : "—"}</td>
             <td className="muted-cell">{t.status === "Issued" ? formatDate(t.issuedOn ?? "") : "—"}</td>
             <td className={overdue(t) ? "danger-cell" : "muted-cell"}>{t.status === "Issued" && t.dueBack ? formatDate(t.dueBack) : "—"}</td>
-            <td className="actions-col"><div className="row-actions">
+            <td className="actions-col">{!canIssue ? <div className="row-actions"><button className="outline small-btn" onClick={() => setHistory(t)}>History</button></div> : <div className="row-actions">
               {t.status === "In store" && <button className="outline small-btn" onClick={() => setIssuing(t)}><ArrowUpFromLine size={14} aria-hidden="true" /> Issue</button>}
               {t.status === "Issued" && <button className="outline small-btn" onClick={() => setReturning(t)}><ArrowDownToLine size={14} aria-hidden="true" /> Return</button>}
               <TableActionMenu label={`${t.name} ${t.serial}`}>
@@ -87,7 +98,7 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
                 {t.status === "Lost" && <button onClick={() => { save({ ...t, status: "In store" }); notify(`${t.name} found and back in store`); }}>Mark found</button>}
                 {t.status === "In store" && <button onClick={() => { save({ ...t, status: "Under repair" }); notify(`${t.name} sent for repair`); }}>Send for repair</button>}
               </TableActionMenu>
-            </div></td>
+            </div>}</td>
           </tr>)}</tbody>
         </table>
       </div>

@@ -11,7 +11,7 @@ import { displayCell, sheetColumns } from "@/lib/employeeSheet";
 import type { Employee } from "@/lib/types";
 
 /** The Employee Detail sheet fields, grouped for the admin profile. */
-const sheetGroups: [string, string[]][] = [
+export const sheetGroups: [string, string[]][] = [
   ["Personal", ["Employee ID", "Father's Name", "Nationality", "Date of Birth", "Gender", "Marital Status", "Education"]],
   ["Job", ["Position", "Division", "Manager", "Work Location", "Cost Center", "Hire Date", "Last Working Date"]],
   ["Iqama, passport and visa", ["Iqama No", "Iqama Expiry Date", "Passport No", "Passport Expiry Date", "Visa Type", "Sponsor", "Profession"]],
@@ -19,9 +19,9 @@ const sheetGroups: [string, string[]][] = [
   ["Medical insurance", ["Insurance Company", "Insurance No", "Insurance Class", "Insurance Start Date", "Insurance Expiry Date"]],
   ["Salary and bank", ["Gross Salary (SAR)", "Basic (SAR)", "Housing (SAR)", "Transport (SAR)", "Deductions (SAR)", "End of services Included YES/NO", "Salary account Bank Name", "BANK IBAN"]],
 ];
-const sheetValue = (e: Employee, header: string) => { const c = sheetColumns.find((col) => col.header === header); return c ? displayCell(c, c.value(e, 0)) : "—"; };
+export const sheetValue = (e: Employee, header: string) => { const c = sheetColumns.find((col) => col.header === header); return c ? displayCell(c, c.value(e, 0)) : "—"; };
 
-function DetailGroup({ title, items }: { title: string; items: [string, ReactNode][] }) {
+export function DetailGroup({ title, items }: { title: string; items: [string, ReactNode][] }) {
   return <section className="profile-group">
     <h3>{title}</h3>
     <div className="profile-details">{items.map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
@@ -56,7 +56,7 @@ export default function ProfileModal({ profile, account = demoUsers[0], onClose,
       <DetailGroup title="Contact" items={[["Email", profile.email], ["Phone", profile.phone], ["Extension", profile.extension], ["Employee ID", profile.id]]} />
       <DetailGroup title="Work" items={[["Department", profile.department], ["Job title", profile.role], ["Work mode", <Badge key="mode" value={profile.workMode} />], ["Status", <Badge key="status" value={profile.status} />]]} />
       <DetailGroup title="Medical insurance" items={[["Insurance provider", profile.insurance.provider], ["Insured company", profile.insurance.insuredCompany]]} />
-      <section className="profile-group"><h3>Skills</h3><SkillChips skills={profile.skills ?? []} /></section>
+      <section className="profile-group"><h3>Skills</h3><SkillChips skills={profile.skills ?? []} hideLevel /></section>
       {(profile.documents ?? []).length > 0 && <DetailGroup title="ID and permits" items={documentRows([{ ...profile, status: "Active" }]).map((r): [string, ReactNode] => [r.doc.type, <span key={r.doc.id}>{r.doc.number} · expires {formatDate(r.doc.expires)} {r.status !== "Valid" && <Badge value={r.status} />}</span>])} />}
       <section className="profile-group"><h3>Certificates</h3><CertificateList certificates={profile.certificates ?? []} /></section>
       {showSalary && <section className="profile-group"><h3>Monthly salary</h3><SalaryBreakdown salary={profile.salary} compact /></section>}

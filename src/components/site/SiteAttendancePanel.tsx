@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlarmClock, Download, UserCheck, UserX, Users } from "lucide-react";
 import type { CrewAssignment, Employee, Project } from "@/lib/types";
-import { formatClock, holidayName, isWorkday, shiftFor } from "@/lib/attendance";
+import { formatClock, formatHours, holidayName, isWorkday, shiftFor } from "@/lib/attendance";
 import { hoursLabel, siteDay, type SiteDay } from "@/lib/site";
 import { formatDate } from "@/lib/documents";
 import { downloadCsv, localDateKey } from "@/lib/utils";
@@ -48,8 +48,8 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
 
   const lateBy = (r: SiteDay) => (r.checkIn ?? 0) - shiftFor(person(r.employeeId), day).start;
   const exportCsv = () => {
-    downloadCsv(`site-attendance-${date}.csv`, ["Date", "Employee ID", "Worker", "Trade", "Site", "Status", "Check-in", "Check-out", "Hours", "Late by (min)"],
-      rows.map((r) => [r.date, r.employeeId, person(r.employeeId).name, person(r.employeeId).role, projectName(r.projectId), r.status, formatClock(r.checkIn), r.live ? "On site" : formatClock(r.checkOut), r.minutes ? hoursLabel(r.minutes) : "", r.status === "Late" ? String(lateBy(r)) : ""]));
+    downloadCsv(`site-attendance-${date}.csv`, ["Date", "Employee ID", "Worker", "Trade", "Site", "Status", "Check-in", "Check-out", "Hours", "OT hours", "Late by (min)"],
+      rows.map((r) => [r.date, r.employeeId, person(r.employeeId).name, person(r.employeeId).role, projectName(r.projectId), r.status, formatClock(r.checkIn), r.live ? "On site" : formatClock(r.checkOut), r.minutes ? hoursLabel(r.minutes) : "", r.overtime ? formatHours(r.overtime) : "", r.status === "Late" ? String(lateBy(r)) : ""]));
     notify(`${rows.length} record${rows.length === 1 ? "" : "s"} exported`);
   };
 
@@ -82,10 +82,10 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
     </div>
 
     <Card flush>
-      <PanelHeader padded title={date === today ? "Today on site" : `On site · ${formatDate(date)}`} subtitle={`${shift.ramadan ? "Ramadan hours (6-hour day for Muslim workers). " : ""}Shift starts ${formatClock(shift.start)}. Arriving after ${formatClock(shift.start + shift.graceMinutes)} counts as late.`} />
+      <PanelHeader padded title={date === today ? "Today on site" : `On site · ${formatDate(date)}`} subtitle={`${shift.ramadan ? "Ramadan hours (6-hour day for Muslim workers). " : ""}Shift starts ${formatClock(shift.start)}. Arriving after ${formatClock(shift.start + shift.graceMinutes)} counts as late. Time beyond ${shift.regularMinutes / 60} hours is OT.`} />
       <div className="tablewrap" role="region" aria-label="Site attendance" tabIndex={0}>
         <table className="table" aria-label="Site attendance">
-          <thead><tr><th scope="col">Worker</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Hours</th><th scope="col">Late by</th></tr></thead>
+          <thead><tr><th scope="col">Worker</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Hours</th><th scope="col" title="Overtime: hours worked beyond the standard working hours">OT</th><th scope="col">Late by</th></tr></thead>
           <tbody>{rows.map((r) => {
             const e = person(r.employeeId);
             return <tr key={r.employeeId}>
@@ -95,12 +95,13 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
               <td className="nowrap">{formatClock(r.checkIn)}</td>
               <td className="nowrap">{r.live ? <span className="live-tag">On site now</span> : formatClock(r.checkOut)}</td>
               <td className="nowrap">{r.live || r.minutes ? hoursLabel(r.minutes) : "—"}</td>
+              <td className={r.overtime ? "nowrap ot-cell" : "muted-cell"}>{r.overtime ? formatHours(r.overtime) : "—"}</td>
               <td className={r.status === "Late" ? "warning-cell" : "muted-cell"}>{r.status === "Late" ? `${lateBy(r)} min` : "—"}</td>
             </tr>;
           })}</tbody>
         </table>
       </div>
-      {rows.length === 0 && <div className="emptystate" role="status">{dayOff ? (holiday ? `${holiday} is a public holiday. Nobody is marked absent.` : "Friday and Saturday are days off.") : records.length === 0 ? "No crew was assigned to a site that day." : "No workers match these filters."}</div>}
+      {rows.length === 0 && <div className="emptystate" role="status">{dayOff ? (holiday ? `${holiday} is a public holiday. Nobody is marked absent.` : "Friday is the weekly day off.") : records.length === 0 ? "No crew was assigned to a site that day." : "No workers match these filters."}</div>}
     </Card>
   </>;
 }

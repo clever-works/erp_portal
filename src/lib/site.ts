@@ -1,12 +1,12 @@
 import type { CrewAssignment, Employee, Project } from "./types";
-import { fieldMarkFor, isoToMinutes, isWorkday, seeded, shiftFor, SITE_SHIFT } from "./attendance";
+import { fieldMarkFor, isoToMinutes, isWorkday, seeded, shiftFor, SITE_SHIFT, workHours } from "./attendance";
 import { localDateKey } from "./utils";
 
-/** Site working day (defined in attendance.ts): shift starts 7:00 AM, 15 minutes' grace, 8 regular hours (6 in Ramadan for Muslim workers); anything over is overtime. */
+/** Site working day (defined in attendance.ts): shift starts 7:00 AM, 15 minutes' grace, the working hours set in Settings (8 by default; 6 in Ramadan for Muslim workers); anything over is overtime. */
 export { SITE_SHIFT };
-/** Overtime is paid at 1.5 × the basic hourly rate; basic hourly = basic ÷ 30 days ÷ 8 hours. */
+/** Overtime is paid at 1.5 × the basic hourly rate; basic hourly = basic ÷ 30 days ÷ the daily working hours (Settings). */
 export const OVERTIME_MULTIPLIER = 1.5;
-export const hourlyBasic = (employee: Employee) => employee.salary.basic / 30 / 8;
+export const hourlyBasic = (employee: Employee) => employee.salary.basic / 30 / workHours();
 /** Labour cost of one day on site (gross monthly package ÷ 30). */
 export const dailyCost = (employee: Employee) => (employee.salary.basic + employee.salary.housing + employee.salary.transport + employee.salary.other) / 30;
 

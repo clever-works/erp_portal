@@ -1,15 +1,21 @@
-/** Bcore logo mark: a "B" monogram with a small core dot, drawn on the brand gradient tile. */
+/* eslint-disable @next/next/no-img-element -- small static logo files from /public/brand */
+
+/** Bcore logo mark: the gold-and-blue diamond from the Bcore logo. */
 export function BrandMark({ size = 20 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-    <path d="M6.5 4.5v15h7a4 4 0 0 0 0-8h-7m0 0h5.5a3.5 3.5 0 0 0 0-7H6.5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="19" cy="5" r="1.9" fill="currentColor" opacity=".75" />
-  </svg>;
+  return <img className="brandmark-img" src="/brand/bcore-mark.png" width={size} height={size} alt="" aria-hidden="true" draggable={false} />;
 }
 
-/** Bcore logo mark and wordmark. */
-export default function Brand({ className = "" }: { className?: string }) {
+/**
+ * Bcore brand.
+ * - default: logo mark plus the BCORE wordmark (used in the sidebar, where it folds down to the mark).
+ * - variant="logo": the full horizontal Bcore logo image (used on the sign-in page).
+ */
+export default function Brand({ className = "", variant = "mark" }: { className?: string; variant?: "mark" | "logo" }) {
+  if (variant === "logo") return <div className={`brand brand-logo${className ? ` ${className}` : ""}`} data-no-translate>
+    <img src="/brand/bcore-logo.png" alt="Bcore" width={637} height={167} draggable={false} />
+  </div>;
   return <div className={`brand${className ? ` ${className}` : ""}`} aria-label="Bcore">
-    <div className="brandmark"><BrandMark /></div>
-    <div className="brandname">Bcore<small>ERP Workspace</small></div>
+    <div className="brandmark"><BrandMark size={34} /></div>
+    <div className="brandname"><span className="brandword" data-no-translate><b>B</b>CORE</span><small>ERP Workspace</small></div>
   </div>;
 }

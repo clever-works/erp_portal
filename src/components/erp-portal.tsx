@@ -2,8 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Megaphone, Plus } from "lucide-react";
-import { adminHiddenPages, avatarTints, cleverEmail, demoUsers, employeeNavLabels, hrNavLabels, legacyLogins, legacyPeople, nav, renamedDemoPeople, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
-import type { Announcement, CrewAssignment, Department, DemoUser, Employee, EmployeeAttendance, ExpenseClaim, FieldMark, Material, PayrollRecords, HolidayCalendar, Incident, InboxNotice, Leave, NewEmployee, PersonalLeave, ProfileTarget, Project, SkillCategory, Tool, WfhRequest, WorkerDocument, LetterRequest } from "@/lib/types";
+import { NEW_USER_PASSWORD, adminHiddenPages, avatarTints, cleverEmail, demoUsers, employeeNavLabels, hrNavLabels, managerNavLabels, legacyLogins, legacyPeople, nav, renamedDemoPeople, navGroups, retiredDepartments, seedAnnouncements, seedCrew, seedDepartments, seedEmployees, seedIncidents, seedLeaves, seedNotices, seedPersonalLeave, seedProjects, seedSkillCategories, seedTools, seedWfhRequests, withEmployeeDefaults } from "@/lib/data";
+import type { Announcement, CrewAssignment, Department, DemoUser, Employee, EmployeeAttendance, ExpenseClaim, FieldMark, Material, PayrollRecords, HolidayCalendar, Incident, InboxNotice, Leave, NewEmployee, PersonalLeave, ProfileTarget, Project, SkillCategory, Tool, WfhRequest, WorkerDocument, LetterRequest, ManagerReview } from "@/lib/types";
+import { accountFor, awaitingAdmin, awaitingManager, isManager, managerOf, newReview } from "@/lib/approvals";
+import MyProfilePage from "@/components/employees/MyProfilePage";
+import ManagerDashboard from "@/components/manager/ManagerDashboard";
+import ManagerClaimsPanel from "@/components/manager/ManagerClaimsPanel";
 import SkillsTradesPanel from "@/components/site/SkillsTradesPanel";
 import ToolsPanel from "@/components/site/ToolsPanel";
 import SafetyPanel from "@/components/site/SafetyPanel";
@@ -14,12 +18,14 @@ import PayrollPanel from "@/components/finance/PayrollPanel";
 import { monthLabel, payMonthFor, seedClaims, seedMaterials } from "@/lib/finance";
 import { documentAlertCount, documentAlertsFor, documentRows, formatDate, reminderStage, rowLabel, type DocumentRow } from "@/lib/documents";
 import ProjectsPanel from "@/components/projects/ProjectsPanel";
+import ClientsPanel from "@/components/clients/ClientsPanel";
+import { seedClientBook, type ClientBook } from "@/lib/clients";
 import AddProjectModal, { type NewProject } from "@/components/projects/AddProjectModal";
 import CrewPanel from "@/components/crew/CrewPanel";
 import WorkerDocumentsPanel from "@/components/documents/WorkerDocumentsPanel";
 import DocumentModal, { type DocumentTarget } from "@/components/documents/DocumentModal";
 import { formatRange, remoteOverrides } from "@/lib/wfh";
-import { seedHolidayCalendar, setFieldMarks, setHolidayCalendar, setRemoteDays } from "@/lib/attendance";
+import { DEFAULT_WORK_HOURS, seedHolidayCalendar, setFieldMarks, setHolidayCalendar, setRemoteDays, setWorkHours } from "@/lib/attendance";
 import FieldPortal from "@/components/field/FieldPortal";
 import { pushPage, replacePage, setPageHandler, useBackLayer } from "@/lib/backStack";
 import type { ClaimDraft, LeaveDraft, ReportDraft } from "@/components/field/WorkerViews";
@@ -61,7 +67,23 @@ import ModulePanel from "@/components/modules/ModulePanel";
 const renamedPages: Record<string, string> = { "Worker documents": "Employee documents" };
 const currentPageName = (name: string) => renamedPages[name] ?? name;
 
-type SavedState = { employees?: Employee[]; leaves?: Leave[]; dark?: boolean; checkedIn?: boolean; employeeCheckedIn?: boolean; employeeAttendance?: EmployeeAttendance | null; employeeLeave?: PersonalLeave[]; notices?: InboxNotice[]; departments?: Department[]; announcements?: Announcement[]; wfhRequests?: WfhRequest[]; letterRequests?: LetterRequest[]; projects?: Project[]; crew?: CrewAssignment[]; tools?: Tool[]; incidents?: Incident[]; timesheetApprovals?: Record<string, string>; workModeV2?: boolean; sampleV5?: boolean; backupV1?: boolean; quoteV1?: boolean; typesV1?: boolean; namesV1?: boolean; fieldMarks?: FieldMark[]; skillCatalog?: SkillCategory[]; claims?: ExpenseClaim[]; materials?: Material[]; payroll?: PayrollRecords; holidayCalendar?: HolidayCalendar; expiryDemoV1?: boolean };
+/*
+ * Manager approval step (R, 2026-12-08). Requests from the demo manager's team that were already pending
+ * (sample data, or saved before the Manager portal existed) go to that manager first, once (managerV1).
+ */
+const seedManagerOf = (employeeId?: string) => seedEmployees.find((e) => e.id === employeeId)?.managerId;
+const seedLeaveOwner = (leave: Leave) => leave.employeeId ?? seedEmployees.find((e) => e.name === leave.name)?.id;
+function routeToManager<T extends { status: string; managerReview?: ManagerReview }>(items: T[], ownerOf: (item: T) => string | undefined): T[] {
+  return items.map((item) => {
+    const managerId = item.status === "Pending" && !item.managerReview ? seedManagerOf(ownerOf(item)) : undefined;
+    return managerId ? { ...item, managerReview: { managerId, status: "Pending" as const } } : item;
+  });
+}
+/** The employee's own copy of a leave request follows the shared one (same id). */
+const syncPersonalLeave = (personal: PersonalLeave[], all: Leave[]) => personal.map((p) => { const shared = p.id ? all.find((l) => l.id === p.id) : undefined; return shared?.managerReview ? { ...p, managerReview: shared.managerReview } : p; });
+const routedSeedLeaves = () => routeToManager(seedLeaves, seedLeaveOwner);
+
+type SavedState = { employees?: Employee[]; leaves?: Leave[]; dark?: boolean; checkedIn?: boolean; employeeCheckedIn?: boolean; employeeAttendance?: EmployeeAttendance | null; employeeLeave?: PersonalLeave[]; notices?: InboxNotice[]; departments?: Department[]; announcements?: Announcement[]; wfhRequests?: WfhRequest[]; letterRequests?: LetterRequest[]; projects?: Project[]; crew?: CrewAssignment[]; tools?: Tool[]; incidents?: Incident[]; timesheetApprovals?: Record<string, string>; workModeV2?: boolean; sampleV5?: boolean; backupV1?: boolean; quoteV1?: boolean; typesV1?: boolean; namesV1?: boolean; fieldMarks?: FieldMark[]; skillCatalog?: SkillCategory[]; claims?: ExpenseClaim[]; materials?: Material[]; payroll?: PayrollRecords; holidayCalendar?: HolidayCalendar; workHours?: number; clientBook?: ClientBook; expiryDemoV1?: boolean; managerV1?: boolean };
 
 /**
  * App shell: holds the portal state (saved to localStorage), handles sign-in,
@@ -88,7 +110,7 @@ export default function ERPPortal() {
   const [departments, setDepartments] = useState(seedDepartments);
   const [announcements, setAnnouncements] = useState(seedAnnouncements);
   const [wfhRequests, setWfhRequests] = useState<WfhRequest[]>(seedWfhRequests);
-  const [letterRequests, setLetterRequests] = useState<LetterRequest[]>(seedLetterRequests);
+  const [letterRequests, setLetterRequests] = useState<LetterRequest[]>(() => routeToManager(seedLetterRequests(), (r) => r.employeeId));
   const [projects, setProjects] = useState<Project[]>(seedProjects);
   const [crew, setCrew] = useState<CrewAssignment[]>(seedCrew);
   const [addingProject, setAddingProject] = useState(false);
@@ -100,18 +122,23 @@ export default function ERPPortal() {
   const [loggingIncident, setLoggingIncident] = useState(false);
   const [fieldMarks, setFieldMarksState] = useState<FieldMark[]>([]);
   const [skillCatalog, setSkillCatalog] = useState<SkillCategory[]>(seedSkillCategories);
-  const [claims, setClaims] = useState<ExpenseClaim[]>(seedClaims);
+  const [claims, setClaims] = useState<ExpenseClaim[]>(() => routeToManager(seedClaims(), (c) => c.employeeId));
   const [materials, setMaterials] = useState<Material[]>(seedMaterials);
   const [payroll, setPayroll] = useState<PayrollRecords>({});
   // Saudi public holidays and Ramadan dates; admins edit them in Settings.
   const [holidayCal, setHolidayCal] = useState<HolidayCalendar>(seedHolidayCalendar);
+  // Standard working hours a day for everyone (Admin → Settings). Time worked beyond it is overtime.
+  const [workHours, setWorkHoursState] = useState(DEFAULT_WORK_HOURS);
   const [addingMaterial, setAddingMaterial] = useState(false);
+  // Client management (Admin): clients, their purchase orders and the invoices on each PO.
+  const [clientBook, setClientBook] = useState<ClientBook>(seedClientBook);
+  const [addingClient, setAddingClient] = useState(false);
 
   const [employees, setEmployees] = useState(seedEmployees);
-  const [leaves, setLeaves] = useState(seedLeaves);
+  const [leaves, setLeaves] = useState<Leave[]>(routedSeedLeaves);
   const [notices, setNotices] = useState(seedNotices);
   const [checkedIn, setCheckedIn] = useState(false);
-  const [employeeLeave, setEmployeeLeave] = useState(seedPersonalLeave);
+  const [employeeLeave, setEmployeeLeave] = useState<PersonalLeave[]>(() => syncPersonalLeave(seedPersonalLeave, routedSeedLeaves()));
   const [employeeCheckedIn, setEmployeeCheckedIn] = useState(false);
   const [employeeAttendance, setEmployeeAttendance] = useState<EmployeeAttendance | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -147,7 +174,9 @@ export default function ERPPortal() {
         if (state.leaves) {
           // Older saves held demo requests without ids (so approvals couldn't reach the employee); swap those for the current demo list.
           const tracked = state.leaves.filter((leave) => leave.id).map((leave) => migratePerson(leave, legacyPeople));
-          setLeaves(tracked.length === state.leaves.length ? tracked : [...tracked, ...seedLeaves.filter((seed) => !tracked.some((leave) => leave.id === seed.id))]);
+          const loaded = tracked.length === state.leaves.length ? tracked : [...tracked, ...seedLeaves.filter((seed) => !tracked.some((leave) => leave.id === seed.id))];
+          state.leaves = state.managerV1 ? loaded : routeToManager(loaded, seedLeaveOwner);
+          setLeaves(state.leaves);
         }
         const savedTheme = localStorage.getItem("nexus-theme");
         setDark(savedTheme ? savedTheme === "dark" : !!state.dark);
@@ -160,7 +189,8 @@ export default function ERPPortal() {
           // Older saves stored demo requests without real dates; swap those for the current demo requests.
           const dated = state.employeeLeave.filter((leave) => leave.start && leave.end)
             .map((leave) => leave.id ? leave : { ...leave, id: seedPersonalLeave.find((seed) => seed.kind === leave.kind && seed.start === leave.start)?.id });
-          setEmployeeLeave(dated.length === state.employeeLeave.length ? dated : [...dated, ...seedPersonalLeave.filter((seed) => !dated.some((leave) => leave.kind === seed.kind && leave.start === seed.start))]);
+          const personal = dated.length === state.employeeLeave.length ? dated : [...dated, ...seedPersonalLeave.filter((seed) => !dated.some((leave) => leave.kind === seed.kind && leave.start === seed.start))];
+          setEmployeeLeave(state.managerV1 ? personal : syncPersonalLeave(personal, state.leaves ?? routedSeedLeaves()));
         }
         // Add departments that were introduced after the data was saved (e.g. Installation, Maintenance).
         // Sample upgrade also drops the old office-style departments (Design, Marketing…).
@@ -181,29 +211,33 @@ export default function ERPPortal() {
         if (state.incidents) setIncidents(state.incidents);
         // Timesheets used to be approved a whole month at a time; approvals are now per person ("yyyy-mm|EMP-…").
         if (state.timesheetApprovals) setTimesheetApprovals(Object.fromEntries(Object.entries(state.timesheetApprovals).filter(([key]) => key.includes("|"))));
-        if (state.claims) setClaims(state.claims);
+        if (state.claims) setClaims(state.managerV1 ? state.claims : routeToManager(state.claims, (c) => c.employeeId));
         if (state.materials) setMaterials(state.materials);
         if (state.payroll) setPayroll(state.payroll);
         if (state.holidayCalendar) setHolidayCal(state.holidayCalendar);
+        if (state.workHours) setWorkHoursState(state.workHours);
+        if (state.clientBook) setClientBook(state.clientBook);
         if (state.announcements) setAnnouncements(state.sampleV5 ? state.announcements : state.announcements.map((a) => seedAnnouncements.find((seed) => seed.id === a.id && a.title === "Design team showcase") ?? a));
         if (state.wfhRequests) setWfhRequests(state.sampleV5 ? state.wfhRequests : state.wfhRequests.map((r) => (r.id === 9001 && r.employeeId === "EMP-1042" ? seedWfhRequests().find((seed) => seed.id === 9001) ?? r : r)));
-        if (state.letterRequests) setLetterRequests(state.letterRequests);
+        if (state.letterRequests) setLetterRequests(state.managerV1 ? state.letterRequests : routeToManager(state.letterRequests, (r) => r.employeeId));
         if (state.notices) setNotices(state.notices.map((notice) => ({ ...notice, body: Object.entries(legacyPeople).reduce((body, [oldName, person]) => body.replaceAll(oldName, person.name), notice.body) })));
       } else {
         setDark(localStorage.getItem("nexus-theme") === "dark");
       }
       const savedEmail = localStorage.getItem("nexus-auth");
       const signedInEmail = savedEmail ? legacyLogins[savedEmail] ?? savedEmail : null;
-      if (signedInEmail) { setAuthUser(demoUsers.find((user) => user.email === signedInEmail) ?? null); localStorage.setItem("nexus-auth", signedInEmail); replacePage("Dashboard"); }
+      // People Admin added as a Manager or Site worker sign in with their work email too (accountFor).
+      const savedPeople = (JSON.parse(localStorage.getItem("nexus-erp") ?? "{}") as SavedState).employees ?? seedEmployees;
+      if (signedInEmail) { setAuthUser(demoUsers.find((user) => user.email === signedInEmail) ?? accountFor(savedPeople, signedInEmail)); localStorage.setItem("nexus-auth", signedInEmail); replacePage("Dashboard"); }
     } catch { /* use demo defaults */ } finally { setHydrated(true); }
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     // Uploaded certificate files live here too; if the browser's storage is full, keep working and say so.
-    try { localStorage.setItem("nexus-erp", JSON.stringify({ employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, letterRequests, projects, crew, tools, incidents, timesheetApprovals, workModeV2: true, sampleV5: true, backupV1: true, quoteV1: true, typesV1: true, namesV1: true, expiryDemoV1: true, fieldMarks, skillCatalog, claims, materials, payroll, holidayCalendar: holidayCal })); }
+    try { localStorage.setItem("nexus-erp", JSON.stringify({ employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, letterRequests, projects, crew, tools, incidents, timesheetApprovals, workModeV2: true, sampleV5: true, backupV1: true, quoteV1: true, typesV1: true, namesV1: true, expiryDemoV1: true, managerV1: true, fieldMarks, skillCatalog, claims, materials, payroll, holidayCalendar: holidayCal, workHours, clientBook })); }
     catch { setToast("Browser storage is full: remove a large certificate file so changes can be saved"); }
-  }, [employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, letterRequests, projects, crew, tools, incidents, timesheetApprovals, fieldMarks, skillCatalog, claims, materials, payroll, holidayCal, hydrated]);
+  }, [employees, leaves, dark, checkedIn, employeeCheckedIn, employeeAttendance, employeeLeave, notices, departments, announcements, wfhRequests, letterRequests, projects, crew, tools, incidents, timesheetApprovals, fieldMarks, skillCatalog, claims, materials, payroll, holidayCal, workHours, clientBook, hydrated]);
 
   /*
    * Iqama / passport / Qiwa / insurance reminders: when a document reaches 60 days, 30 days or its expiry date,
@@ -248,16 +282,22 @@ export default function ERPPortal() {
   const employeeMode = authUser?.role === "employee";
   // HR portal: the admin layout and pages, limited to people work (hrNavLabels). No payroll or salaries.
   const hrMode = authUser?.role === "hr";
-  const canSeePay = !hrMode;
-  const canOpenPage = (value: string) => employeeMode ? employeeNavLabels.includes(value)
+  // Manager portal: the admin layout with their team, first approvals and site work (managerNavLabels). No pay.
+  const managerMode = authUser?.role === "manager";
+  const canSeePay = !hrMode && !managerMode;
+  const canOpenPage = (value: string) => value === "My profile" || (employeeMode ? employeeNavLabels.includes(value)
     : hrMode ? hrNavLabels.includes(value)
-    : !nav.find((item) => item.label === value)?.employeeOnly && !adminHiddenPages.includes(value);
+    : managerMode ? managerNavLabels.includes(value)
+    : !nav.find((item) => item.label === value)?.employeeOnly && !nav.find((item) => item.label === value)?.managerOnly && !adminHiddenPages.includes(value));
+  /** A new request goes to the person's manager first (a notice only they see), or straight to Admin when they have none. */
+  const firstApprover = (review?: ManagerReview): Pick<InboxNotice, "audience" | "managerId"> => (review ? { managerId: review.managerId } : { audience: "admin" });
   /** Who is on which site right now (the full `crew` list also keeps past assignments for timesheets). */
   const activeCrew = crew.filter((c) => !c.until);
 
   const signIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const account = demoUsers.find((user) => user.email.toLowerCase() === loginEmail.trim().toLowerCase() && user.password === loginPassword);
+    const account = demoUsers.find((user) => user.email.toLowerCase() === loginEmail.trim().toLowerCase() && user.password === loginPassword)
+      ?? accountFor(employees, loginEmail, loginPassword);
     if (!account) { setLoginError("Email or password is incorrect."); return; }
     setAuthUser(account); setPage("Dashboard"); setLoginError(""); setLoginPassword(""); replacePage("Dashboard");
     localStorage.setItem("nexus-auth", account.email);
@@ -277,7 +317,8 @@ export default function ERPPortal() {
   const createEmployee = (draft: NewEmployee) => {
     const nextNumber = Math.max(1050, ...employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
     setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email: `clever${draft.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
-    setAddingEmployee(false); notify("Employee added successfully");
+    const email = `clever${draft.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`;
+    setAddingEmployee(false); notify(draft.accountType ? `${draft.accountType} added. Sign-in: ${email} / ${NEW_USER_PASSWORD}` : "Employee added successfully");
   };
   const createDepartment = (department: Department) => {
     setDepartments([...departments, department]); setAddingDepartment(false);
@@ -356,9 +397,10 @@ export default function ERPPortal() {
     const me = employees.find((e) => e.id === authUser?.employeeId);
     if (!me) return;
     const now = new Date().toISOString(); const id = Date.now();
-    setLetterRequests([{ ...draft, id, employeeId: me.id, name: me.name, initials: me.initials, color: me.color, status: "Pending", requestedAt: now }, ...letterRequests]);
-    setNotices([{ id, title: "New letter request", body: `${me.name} asked for a ${draft.type} (${draft.purpose}).`, time: "Just now", createdAt: now, page: "Letter requests", read: false, audience: "admin" }, ...notices]);
-    notify("Letter request sent to HR");
+    const managerReview = newReview(employees, me.id);
+    setLetterRequests([{ ...draft, id, employeeId: me.id, name: me.name, initials: me.initials, color: me.color, status: "Pending", requestedAt: now, managerReview }, ...letterRequests]);
+    setNotices([{ id, title: "New letter request", body: `${me.name} asked for a ${draft.type} (${draft.purpose}).`, time: "Just now", createdAt: now, page: "Letter requests", read: false, ...firstApprover(managerReview) }, ...notices]);
+    notify(managerReview ? "Letter request sent to your manager" : "Letter request sent to HR");
   };
   const decideLetter = (id: number, status: "Approved" | "Rejected", note?: string) => {
     const request = letterRequests.find((r) => r.id === id);
@@ -380,12 +422,13 @@ export default function ERPPortal() {
   const submitLeave = (request: PersonalLeave) => {
     const me = employees.find((e) => e.id === authUser?.employeeId);
     const id = Date.now();
-    setEmployeeLeave([{ ...request, id }, ...employeeLeave]);
+    const managerReview = newReview(employees, me?.id);
+    setEmployeeLeave([{ ...request, id, managerReview }, ...employeeLeave]);
     if (me) {
-      setLeaves([{ id, name: me.name, kind: request.kind, dates: request.dates, initials: me.initials, color: me.color, status: "Pending", late: request.late, reason: request.reason, attachment: request.attachment, start: request.start, end: request.end }, ...leaves]);
-      setNotices([{ id, title: request.late ? "Late sick leave submitted" : "New leave request", body: `${me.name} requested ${request.kind.toLowerCase()} for ${request.dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, audience: "admin" }, ...notices]);
+      setLeaves([{ id, employeeId: me.id, name: me.name, kind: request.kind, dates: request.dates, initials: me.initials, color: me.color, status: "Pending", late: request.late, reason: request.reason, attachment: request.attachment, start: request.start, end: request.end, managerReview }, ...leaves]);
+      setNotices([{ id, title: request.late ? "Late sick leave submitted" : "New leave request", body: `${me.name} requested ${request.kind.toLowerCase()} for ${request.dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, ...firstApprover(managerReview) }, ...notices]);
     }
-    notify(request.late ? "Sick leave submitted (marked as late)" : "Your leave request was submitted");
+    notify(request.late ? `Sick leave submitted (marked as late)${managerReview ? " to your manager" : ""}` : managerReview ? "Your leave request was sent to your manager" : "Your leave request was submitted");
   };
 
   /* ---------- site worker & supervisor portals ---------- */
@@ -395,9 +438,10 @@ export default function ERPPortal() {
     const late = draft.kind === "Sick leave" && draft.start < localDateKey(new Date());
     const reason = by ? `Requested by ${by} (supervisor).${draft.reason ? ` ${draft.reason}` : ""}` : draft.reason || undefined;
     const dates = formatRange(draft.start, draft.end);
-    setLeaves([{ id, name: worker.name, kind: draft.kind, dates, initials: worker.initials, color: worker.color, status: "Pending", late, reason, attachment: draft.attachment, start: draft.start, end: draft.end }, ...leaves]);
-    setNotices([{ id, title: "New leave request", body: `${by ? `${by} requested` : `${worker.name} requested`} ${draft.kind.toLowerCase()} ${by ? `for ${worker.name} ` : ""}on ${dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, audience: "admin" }, ...notices]);
-    notify(by ? `Leave request sent for ${worker.name}` : "Leave request sent");
+    const managerReview = newReview(employees, worker.id);
+    setLeaves([{ id, employeeId: worker.id, name: worker.name, kind: draft.kind, dates, initials: worker.initials, color: worker.color, status: "Pending", late, reason, attachment: draft.attachment, start: draft.start, end: draft.end, managerReview }, ...leaves]);
+    setNotices([{ id, title: "New leave request", body: `${by ? `${by} requested` : `${worker.name} requested`} ${draft.kind.toLowerCase()} ${by ? `for ${worker.name} ` : ""}on ${dates}.`, time: "Just now", createdAt: new Date().toISOString(), page: "Leave management", read: false, ...firstApprover(managerReview) }, ...notices]);
+    notify(`${by ? `Leave request sent for ${worker.name}` : "Leave request sent"}${managerReview ? " to the manager" : ""}`);
   };
   const reportFieldIssue = (draft: ReportDraft) => {
     const now = new Date(); const id = Math.max(8000, ...incidents.map((i) => i.id)) + 1;
@@ -412,9 +456,10 @@ export default function ERPPortal() {
     const me = employees.find((e) => e.id === authUser?.employeeId);
     if (!me) return;
     const now = new Date(); const id = Date.now();
-    setClaims([{ ...draft, id, employeeId: me.id, date: localDateKey(now), status: "Pending", submittedAt: now.toISOString() }, ...claims]);
-    setNotices([{ id, title: "New expense claim", body: `${me.name} sent a ${draft.category.toLowerCase()} bill for SAR ${draft.amount.toFixed(2)}.`, time: "Just now", createdAt: now.toISOString(), page: "Finance", read: false, audience: "admin" }, ...notices]);
-    notify("Claim sent to the office");
+    const managerReview = newReview(employees, me.id);
+    setClaims([{ ...draft, id, employeeId: me.id, date: localDateKey(now), status: "Pending", submittedAt: now.toISOString(), managerReview }, ...claims]);
+    setNotices([{ id, title: "New expense claim", body: `${me.name} sent a ${draft.category.toLowerCase()} bill for SAR ${draft.amount.toFixed(2)}.`, time: "Just now", createdAt: now.toISOString(), page: managerReview ? "Expense claims" : "Finance", read: false, ...firstApprover(managerReview) }, ...notices]);
+    notify(managerReview ? "Claim sent to your manager" : "Claim sent to the office");
   };
   const decideClaim = (id: number, status: "Approved" | "Rejected", note?: string) => {
     const claim = claims.find((c) => c.id === id);
@@ -423,6 +468,49 @@ export default function ERPPortal() {
     setClaims(claims.map((c) => (c.id === id ? { ...c, status, decidedOn: localDateKey(new Date()), payMonth, note: note || undefined } : c)));
     const name = employees.find((e) => e.id === claim.employeeId)?.name ?? "The";
     notify(status === "Approved" ? `${name}'s claim approved: paid with ${monthLabel(payMonth!).split(" ")[0]} salary` : `${name}'s claim rejected`);
+  };
+
+  /* ---------- manager portal: first approval ---------- */
+  const managerStep = (status: "Approved" | "Rejected", note?: string): ManagerReview => ({ managerId: authUser?.employeeId ?? "", status, by: authUser?.name, on: localDateKey(new Date()), note: note || undefined });
+  /** Approved: the request goes on to Admin / HR. Rejected: it ends there and the employee is told. */
+  const managerNotices = (status: "Approved" | "Rejected", employeeId: string | undefined, toAdmin: Omit<InboxNotice, "id" | "time" | "read">, toEmployee: Omit<InboxNotice, "id" | "time" | "read">) => {
+    const now = new Date().toISOString(); const id = Date.now();
+    const fresh: InboxNotice[] = status === "Approved"
+      ? [{ ...toAdmin, id, time: "Just now", createdAt: now, read: false, audience: "admin" }, ...(employeeId ? [{ ...toEmployee, id: id + 1, time: "Just now", createdAt: now, read: false, employeeId }] : [])]
+      : employeeId ? [{ ...toEmployee, id, time: "Just now", createdAt: now, read: false, employeeId }] : [];
+    setNotices([...fresh, ...notices]);
+  };
+  const managerDecideLeave = (target: Leave, status: "Approved" | "Rejected") => {
+    const review = managerStep(status);
+    const patch = status === "Approved" ? { managerReview: review } : { managerReview: review, status: "Rejected" };
+    setLeaves(leaves.map((l) => (l === target ? { ...l, ...patch } : l)));
+    if (target.id) setEmployeeLeave(employeeLeave.map((l) => (l.id === target.id ? { ...l, ...patch } : l)));
+    const owner = target.employeeId ?? employees.find((e) => e.name === target.name)?.id;
+    managerNotices(status, owner,
+      { title: "Leave approved by manager", body: `${authUser?.name} approved ${target.name}'s ${target.kind.toLowerCase()} for ${target.dates}. It needs your final approval.`, page: "Leave management" },
+      { title: status === "Approved" ? "Leave approved by your manager" : "Leave request rejected", body: status === "Approved" ? `Your ${target.kind.toLowerCase()} for ${target.dates} was approved by ${authUser?.name} and sent to Admin for final approval.` : `Your ${target.kind.toLowerCase()} for ${target.dates} was rejected by ${authUser?.name}.`, page: "Leave management" });
+    notify(status === "Approved" ? `${target.name}'s leave approved and sent to Admin` : `${target.name}'s leave rejected`);
+  };
+  const managerDecideLetter = (id: number, status: "Approved" | "Rejected", note?: string) => {
+    const request = letterRequests.find((r) => r.id === id);
+    if (!request) return;
+    const review = managerStep(status, note);
+    setLetterRequests(letterRequests.map((r) => (r.id !== id ? r : status === "Approved" ? { ...r, managerReview: review } : { ...r, managerReview: review, status, decidedOn: review.on })));
+    managerNotices(status, request.employeeId,
+      { title: "Letter request approved by manager", body: `${authUser?.name} approved ${request.name}'s ${request.type}. It is ready for HR to issue.`, page: "Letter requests" },
+      { title: status === "Approved" ? "Letter request approved by your manager" : "Letter request rejected", body: status === "Approved" ? `Your ${request.type} was approved by ${authUser?.name} and sent to HR.` : `Your ${request.type} request was rejected by ${authUser?.name}${note ? `: ${note}` : "."}`, page: "Letter requests" });
+    notify(status === "Approved" ? `${request.name}'s ${request.type} sent to HR` : `${request.name}'s letter request rejected`);
+  };
+  const managerDecideClaim = (id: number, status: "Approved" | "Rejected", note?: string) => {
+    const claim = claims.find((c) => c.id === id);
+    if (!claim) return;
+    const review = managerStep(status, note);
+    const name = employees.find((e) => e.id === claim.employeeId)?.name ?? "The employee";
+    setClaims(claims.map((c) => (c.id !== id ? c : status === "Approved" ? { ...c, managerReview: review } : { ...c, managerReview: review, status, decidedOn: review.on, note: note || undefined })));
+    managerNotices(status, claim.employeeId,
+      { title: "Expense claim approved by manager", body: `${authUser?.name} approved ${name}'s ${claim.category.toLowerCase()} claim for SAR ${claim.amount.toFixed(2)}. It needs your final approval.`, page: "Finance" },
+      { title: status === "Approved" ? "Claim approved by your manager" : "Expense claim rejected", body: status === "Approved" ? `Your ${claim.category.toLowerCase()} claim was approved by ${authUser?.name} and sent to the office.` : `Your ${claim.category.toLowerCase()} claim was rejected by ${authUser?.name}${note ? `: ${note}` : "."}`, page: "Expense claims" });
+    notify(status === "Approved" ? `${name}'s claim approved and sent to Admin` : `${name}'s claim rejected`);
   };
 
   const toggleEmployeeAttendance = () => {
@@ -443,6 +531,7 @@ export default function ERPPortal() {
 
   /* ---------- signed-out / loading ---------- */
   setHolidayCalendar(holidayCal);
+  setWorkHours(workHours);
   if (!hydrated) return <div className="auth-loading" aria-label="Loading workspace"><span className="spinner" aria-hidden="true" />Loading workspace…</div>;
   if (!authUser) { setFieldMarks(fieldMarks); return <LoginScreen dark={dark} email={loginEmail} password={loginPassword} error={loginError} onEmailChange={setLoginEmail} onPasswordChange={setLoginPassword} onSubmit={signIn} onDemoFill={(user) => { setLoginEmail(user.email); setLoginPassword(user.password); setLoginError(""); }} />; }
   setFieldMarks(fieldMarks);
@@ -453,7 +542,7 @@ export default function ERPPortal() {
     return <>
       <FieldPortal user={authUser} me={me} employees={employees} projects={projects} crew={activeCrew} marks={fieldMarks} onSaveMarks={saveFieldMarks}
         leaves={leaves} onRequestLeave={requestFieldLeave} announcements={announcements} tools={tools} incidents={incidents} onReport={reportFieldIssue}
-        claims={claims} payroll={payroll} onClaim={submitClaim}
+        claims={claims} payroll={payroll} onClaim={submitClaim} reportsTo={managerOf(employees, me.id)}
         notify={notify} dark={dark} onToggleTheme={() => saveTheme(!dark)} onSignOut={signOut} />
       <Toast message={toast} />
     </>;
@@ -467,21 +556,51 @@ export default function ERPPortal() {
   const officeWfh = wfhRequests.filter((r) => employees.find((e) => e.id === r.employeeId)?.workMode !== "Site");
   const navItems = nav.filter(allowed);
   const visibleGroups = navGroups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length);
-  const pendingCount = leaves.filter((leave) => leave.status === "Pending").length;
-  const badges = employeeMode ? {} : { leave: pendingCount, wfh: officeWfh.filter((r) => r.status === "Pending").length, letters: letterRequests.filter((r) => r.status === "Pending").length, docs: documentAlertCount(employees), ...(hrMode ? {} : { claims: claims.filter((c) => c.status === "Pending").length, incidents: incidents.filter((i) => i.status === "Open").length }) };
+  // Admin / HR only count requests with no manager step left.
+  const pendingCount = leaves.filter(awaitingAdmin).length;
+  // Manager portal: the team (employees whose approving manager is this account) and their requests.
+  const myTeam = managerMode ? employees.filter((e) => e.managerId === authUser.employeeId) : [];
+  const forMe = (item: { status: string; managerReview?: ManagerReview }) => awaitingManager(item) && item.managerReview?.managerId === authUser.employeeId;
+  const ofTeam = (employeeId: string | undefined, review?: ManagerReview) => review?.managerId === authUser.employeeId || myTeam.some((e) => e.id === employeeId);
+  const teamLeaves = leaves.filter((l) => ofTeam(l.employeeId ?? employees.find((e) => e.name === l.name)?.id, l.managerReview));
+  const teamLetters = letterRequests.filter((r) => ofTeam(r.employeeId, r.managerReview));
+  const teamClaims = claims.filter((c) => ofTeam(c.employeeId, c.managerReview));
+  const managerBadges = { leave: teamLeaves.filter(forMe).length, letters: teamLetters.filter(forMe).length, claims: teamClaims.filter(forMe).length };
+  // Approving managers to pick from: everyone added with the Manager user type.
+  const managerAccounts = employees.filter((e) => isManager(e) && e.status !== "Inactive");
+  const badges = employeeMode ? {} : managerMode ? managerBadges : { leave: pendingCount, wfh: officeWfh.filter((r) => r.status === "Pending").length, letters: letterRequests.filter(awaitingAdmin).length, docs: documentAlertCount(employees), ...(hrMode ? {} : { claims: claims.filter(awaitingAdmin).length, incidents: incidents.filter((i) => i.status === "Open").length }) };
   const visibleNotices = notices.filter((notice) => noticeVisibleTo(notice, authUser.role, myRecord.department, myRecord.id));
   setRemoteDays(remoteOverrides(wfhRequests));
-  const myAnnouncements = employeeMode ? announcements.filter((item) => reaches(item.audience, myRecord.department)) : announcements;
+  const myAnnouncements = employeeMode || managerMode ? announcements.filter((item) => reaches(item.audience, myRecord.department)) : announcements;
   const departmentNames = departments.map((dept) => dept.name);
   const departmentDataset = {
     columns: ["Department", "Department head", "Team size", "Annual budget", "Status"],
     rows: departments.map((dept) => [dept.name, dept.head, String(dept.headcount + employees.filter((e) => e.department === dept.name && !seedEmployees.some((s) => s.id === e.id)).length), `SAR ${dept.budget.toLocaleString("en-US")}`, dept.status]),
   };
   const todayAttendance = employeeAttendance?.date === localDateKey(new Date()) ? employeeAttendance : null;
-  const myProfile: ProfileTarget = employeeMode ? myRecord : "admin";
+  const myProfile: ProfileTarget = employeeMode || managerMode ? myRecord : "admin";
   const goToSettings = authUser.role === "admin" ? () => switchPage("Settings") : undefined;
 
+  /** Manager portal pages: the same panels, limited to the manager's team, with the manager's first approval. */
+  const renderManagerPage = () => {
+    switch (page) {
+      case "Attendance": return <TeamAttendancePanel team employees={myTeam.filter((e) => e.status !== "Inactive")} projects={projects} crew={crew} notify={notify} />;
+      case "My team": return <EmployeeDirectory employees={myTeam} showPay={false} editDependents={false} onSelect={setProfileView} onExported={(n) => notify(`${n} team member${n === 1 ? "" : "s"} exported`)} notify={notify} onDependentsChange={() => undefined} />;
+      case "Leave management": return <LeaveRequestsPanel leaves={teamLeaves} subtitle="Your team's leave requests. Ones you approve go to Admin for the final approval." canDecide={forMe} onUpdate={(index, status) => managerDecideLeave(teamLeaves[index], status as "Approved" | "Rejected")} />;
+      case "Letter requests": return <LetterRequestsPanel requests={teamLetters} employees={employees} canDecide={forMe} waitingFor="you" onDecide={managerDecideLetter} />;
+      case "Expense claims": return <ManagerClaimsPanel claims={teamClaims} employees={employees} projects={projects} records={payroll} managerId={authUser.employeeId} onDecide={managerDecideClaim} />;
+      case "Projects": return <ProjectsPanel projects={projects} crew={activeCrew} employees={employees} crewPool={myTeam} onUpdate={updateProject} onAssign={assignWorker} notify={notify} />;
+      case "Crew assignment": return <CrewPanel employees={myTeam} projects={projects} crew={activeCrew} onAssign={assignWorker} onOpenProject={() => switchPage("Projects")} notify={notify} />;
+      case "Skills": return <SkillsTradesPanel employees={myTeam} projects={projects} crew={activeCrew} catalog={skillCatalog} notify={notify}
+        onAddSkill={(category, name) => { setSkillCatalog(skillCatalog.map((c) => (c.name === category ? { ...c, skills: [...c.skills, name] } : c))); notify(`${name} added to ${category}`); }}
+        onChangeSkills={(id, skills) => setEmployees(employees.map((e) => (e.id === id ? { ...e, skills } : e)))} />;
+      default: return null;
+    }
+  };
+
   const renderPageBody = () => {
+    const managerPage = managerMode ? renderManagerPage() : null;
+    if (managerPage) return managerPage;
     switch (page) {
       case "Employees": return <EmployeeDirectory employees={employees} showPay={canSeePay} onSelect={setProfileView} onExported={(n) => notify(`${n} employee${n === 1 ? "" : "s"} exported`)} notify={notify}
         onDependentsChange={(id, dependents) => setEmployees((list) => list.map((e) => (e.id === id ? { ...e, dependents } : e)))} />;
@@ -499,6 +618,7 @@ export default function ERPPortal() {
       case "Crew assignment": return <CrewPanel employees={employees} projects={projects} crew={activeCrew} onAssign={assignWorker} onOpenProject={() => switchPage("Projects")} notify={notify} />;
       case "Inventory": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <InventoryPanel materials={materials} projects={projects} by={authUser.name} adding={addingMaterial} onCloseAdd={() => setAddingMaterial(false)} onChange={setMaterials} notify={notify} />;
+      case "Clients": return <ClientsPanel book={clientBook} projects={projects} adding={addingClient} onCloseAdd={() => setAddingClient(false)} onChange={setClientBook} notify={notify} />;
       case "Finance": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <FinancePanel employees={employees} projects={projects} crew={crew} claims={claims} materials={materials} records={payroll} onDecide={decideClaim} onOpenPayroll={() => switchPage("Payroll")} notify={notify} />;
       case "Payroll": return <PayrollPanel employees={employees} claims={claims} records={payroll} notify={notify}
@@ -506,7 +626,7 @@ export default function ERPPortal() {
       case "Skills": return <SkillsTradesPanel employees={employees} projects={projects} crew={activeCrew} catalog={skillCatalog} notify={notify}
         onAddSkill={(category, name) => { setSkillCatalog(skillCatalog.map((c) => (c.name === category ? { ...c, skills: [...c.skills, name] } : c))); notify(`${name} added to ${category}`); }}
         onChangeSkills={(id, skills) => setEmployees(employees.map((e) => (e.id === id ? { ...e, skills } : e)))} />;
-      case "Tools & equipment": return <ToolsPanel tools={tools} projects={projects} employees={employees} adding={addingTool} onCloseAdd={() => setAddingTool(false)} onChange={setTools} notify={notify} />;
+      case "Tools & equipment": return <ToolsPanel tools={tools} projects={projects} employees={employees} adding={addingTool} onCloseAdd={() => setAddingTool(false)} onChange={setTools} notify={notify} canIssue={managerMode} />;
       case "Safety & incidents": return <SafetyPanel incidents={incidents} projects={projects} employees={employees} reporter={authUser.name} adding={loggingIncident} onCloseAdd={() => setLoggingIncident(false)} onChange={setIncidents} notify={notify} />;
       case "Reports": return employeeMode ? <ModulePanel key={page} page={page} notify={notify} employeeMode />
         : <SiteReportsPanel employees={employees} projects={projects} crew={crew} activeCrew={activeCrew} notify={notify} />;
@@ -519,12 +639,16 @@ export default function ERPPortal() {
         ? <MyLettersPanel me={myRecord} requests={letterRequests.filter((r) => r.employeeId === myRecord.id)} onSubmit={submitLetter} />
         : <LetterRequestsPanel requests={letterRequests} employees={employees} onDecide={decideLetter} />;
       case "Announcements": return <AnnouncementFeed announcements={myAnnouncements} showAudience={!employeeMode} emptyText={employeeMode ? "No announcements for your department yet." : "No announcements yet. Publish one with New announcement."} />;
-      case "Settings": return <SettingsPanel holidaysOnly={hrMode} dark={dark} notify={notify} calendar={holidayCal} onCalendarChange={setHolidayCal} onThemeChange={(mode) => saveTheme(mode === "Dark" || (mode === "System default" && window.matchMedia("(prefers-color-scheme: dark)").matches))} />;
+      case "My profile": return <MyProfilePage me={myRecord} account={authUser} adminAccount={myProfile === "admin"} people={employees} reportsTo={managerOf(employees, myRecord.id)}
+        team={myProfile === "admin" ? employees.filter((e) => e.status !== "Inactive" && (isManager(e) || !managerOf(employees, e.id))) : employees.filter((e) => e.managerId === myRecord.id)} />;
+      case "Settings": return <SettingsPanel holidaysOnly={hrMode} dark={dark} notify={notify} calendar={holidayCal} onCalendarChange={setHolidayCal} workHours={workHours} onWorkHoursChange={setWorkHoursState} onThemeChange={(mode) => saveTheme(mode === "Dark" || (mode === "System default" && window.matchMedia("(prefers-color-scheme: dark)").matches))} />;
       default: return <ModulePanel key={page} page={page} notify={notify} employeeMode={employeeMode} />;
     }
   };
 
   const renderPage = () => {
+    if (page === "Dashboard" && managerMode) return <ManagerDashboard user={authUser} team={myTeam} projects={projects} crew={activeCrew}
+      waitingLeave={teamLeaves.filter(forMe)} waitingLetters={teamLetters.filter(forMe)} waitingClaims={teamClaims.filter(forMe)} onNavigate={switchPage} onSelectEmployee={setProfileView} />;
     if (page === "Dashboard") return employeeMode
       ? <EmployeeDashboard user={authUser} me={myRecord} docAlerts={documentAlertsFor(myRecord)} checkedIn={employeeCheckedIn} attendance={todayAttendance} onToggleAttendance={toggleEmployeeAttendance} leaves={employeeLeave} announcements={myAnnouncements} onNavigate={switchPage} />
       : <AdminDashboard user={authUser} employees={employees} leaves={leaves} pendingCount={pendingCount} letterRequests={letterRequests} projects={projects} crew={activeCrew} onUpdateLeave={updateLeave} onNavigate={switchPage} onSelectEmployee={setProfileView} canOpen={canOpenPage} />;
@@ -536,11 +660,13 @@ export default function ERPPortal() {
       Announcements: { label: "New announcement", open: (el) => { returnFocusRef.current = el; setComposing(true); } },
       Projects: { label: "New project", open: (el) => { returnFocusRef.current = el; setAddingProject(true); } },
       "Employee documents": { label: "Add document", open: (el) => { returnFocusRef.current = el; setDocumentTarget({}); } },
+      Clients: { label: "Add client", open: (el) => { returnFocusRef.current = el; setAddingClient(true); } },
       Inventory: { label: "Add item", open: (el) => { returnFocusRef.current = el; setAddingMaterial(true); } },
       "Tools & equipment": { label: "Add tool", open: (el) => { returnFocusRef.current = el; setAddingTool(true); } },
       "Safety & incidents": { label: "Log incident", open: (el) => { returnFocusRef.current = el; setLoggingIncident(true); } },
     };
-    const action = employeeMode ? undefined : headerActions[page];
+    // Managers can create projects and add tools; the other create buttons stay with Admin / HR.
+    const action = employeeMode || (managerMode && !["Projects", "Tools & equipment"].includes(page)) ? undefined : headerActions[page];
     return <>
       <PageHeader title={title} description={pageDescription(page)} actions={action && <button className="primary" onClick={(event) => action.open(event.currentTarget)}>{page === "Announcements" ? <Megaphone size={15} /> : <Plus size={15} />} {action.label}</button>} />
       {renderPageBody()}
@@ -556,9 +682,9 @@ export default function ERPPortal() {
         onMarkAllRead={() => setNotices(notices.map((item) => visibleNotices.some((visible) => visible.id === item.id) ? { ...item, read: true } : item))}
         onOpenNotice={(notice) => { setNotices(notices.map((item) => item.id === notice.id ? { ...item, read: true } : item)); switchPage(notice.page); }}
         dark={dark} onToggleTheme={() => saveTheme(!dark)}
-        user={authUser} onViewProfile={(trigger) => { returnFocusRef.current = trigger; setProfileView(myProfile); }} onOpenSettings={goToSettings} onResetData={() => setConfirmingReset(true)} onSignOut={signOut} />
+        user={authUser} onViewProfile={() => switchPage("My profile")} onOpenSettings={goToSettings} onResetData={() => setConfirmingReset(true)} onSignOut={signOut} />
       {menu && <MobileDrawer groups={visibleGroups} page={page} onNavigate={switchPage} badges={badges} onClose={() => setMenu(false)} />}
-      <MobileTabBar labels={employeeMode ? ["Dashboard", "Attendance", "Leave management", "My salary"] : ["Dashboard", "Employees", "Attendance", "Leave management"]} items={navItems} page={page} onNavigate={switchPage} menuOpen={menu} onToggleMenu={() => setMenu(!menu)} />
+      <MobileTabBar labels={employeeMode ? ["Dashboard", "Attendance", "Leave management", "My salary"] : managerMode ? ["Dashboard", "My team", "Leave management", "Projects"] : ["Dashboard", "Employees", "Attendance", "Leave management"]} items={navItems} page={page} onNavigate={switchPage} menuOpen={menu} onToggleMenu={() => setMenu(!menu)} />
       <div className="content">
         {page !== "Dashboard" && <SectionTabs groups={visibleGroups} page={page} onNavigate={switchPage} />}
         {renderPage()}
@@ -566,13 +692,13 @@ export default function ERPPortal() {
       </div>
     </main>
     <Toast message={toast} />
-    {addingEmployee && <AddEmployeeModal showPay={canSeePay} departments={departmentNames} skillCatalog={skillCatalog} onCreate={createEmployee} onClose={() => setAddingEmployee(false)} />}
+    {addingEmployee && <AddEmployeeModal managers={managerAccounts} people={employees} showPay={canSeePay} departments={departmentNames} skillCatalog={skillCatalog} onCreate={createEmployee} onClose={() => setAddingEmployee(false)} />}
     {addingDepartment && <AddDepartmentModal existing={departments} people={[authUser.name, ...employees.map((e) => e.name)]} onCreate={createDepartment} onClose={() => setAddingDepartment(false)} />}
     {addingProject && <AddProjectModal employees={employees} onCreate={createProject} onClose={() => setAddingProject(false)} />}
     {documentTarget && <DocumentModal target={documentTarget} employees={employees} onSave={saveDocument} onClose={() => setDocumentTarget(null)} />}
     {confirmingReset &&<ResetDataModal onClose={() => setConfirmingReset(false)} />}
     {composing && <AnnouncementComposer departments={departmentNames} onPublish={publishAnnouncement} onClose={() => setComposing(false)} />}
-    {editingEmployee && <AddEmployeeModal showPay={canSeePay} departments={departmentNames} employee={editingEmployee} onClose={() => setEditingEmployee(null)}
+    {editingEmployee && <AddEmployeeModal managers={managerAccounts} people={employees} showPay={canSeePay} departments={departmentNames} employee={editingEmployee} onClose={() => setEditingEmployee(null)}
       onSave={(id, patch) => {
         setEmployees((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)));
         if (profileView && profileView !== "admin" && profileView.id === id) setProfileView({ ...profileView, ...patch });
@@ -580,8 +706,8 @@ export default function ERPPortal() {
         notify("Employee details saved");
       }} />}
     {profileView && !editingEmployee && <ProfileModal profile={profileView} account={authUser} showSalary={canSeePay} onClose={() => setProfileView(null)} onOpenSettings={goToSettings && (() => { setProfileView(null); goToSettings(); })}
-      onEdit={employeeMode || profileView === "admin" ? undefined : () => setEditingEmployee(profileView)}
-      onSetStatus={employeeMode ? undefined : (id, status) => {
+      onEdit={employeeMode || managerMode || profileView === "admin" ? undefined : () => setEditingEmployee(profileView)}
+      onSetStatus={employeeMode || managerMode ? undefined : (id, status) => {
         setEmployees(employees.map((e) => (e.id === id ? { ...e, status } : e)));
         setProfileView(profileView === "admin" ? profileView : { ...profileView, status });
         notify(status === "Inactive" ? "Employee marked as inactive" : "Employee reactivated");

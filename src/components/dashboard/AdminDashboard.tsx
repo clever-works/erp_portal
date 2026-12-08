@@ -1,6 +1,7 @@
 import { Building2, CalendarDays, FileSignature, FileWarning, Users } from "lucide-react";
 import type { CrewAssignment, DemoUser, Employee, Leave, LetterRequest, Project } from "@/lib/types";
 import { documentRows } from "@/lib/documents";
+import { awaitingAdmin } from "@/lib/approvals";
 import DocumentAlertsCard from "./DocumentAlertsCard";
 import { localDateKey, todayLabel } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
@@ -33,7 +34,7 @@ type AdminDashboardProps = {
 /** Admin home as a bento command center. */
 export default function AdminDashboard({ user, employees, leaves, pendingCount, letterRequests, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee, canOpen = () => true }: AdminDashboardProps) {
   const headcount = employees.length + 236;
-  const pendingLetters = letterRequests.filter((r) => r.status === "Pending");
+  const pendingLetters = letterRequests.filter(awaitingAdmin);
   const todayKey = localDateKey(new Date());
   const newLettersToday = pendingLetters.filter((r) => localDateKey(new Date(r.requestedAt)) === todayKey).length;
   const onLeaveToday = leaves.filter((leave) => leave.status === "Approved").length + 8;

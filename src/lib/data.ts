@@ -1,4 +1,4 @@
-import { Activity, Banknote, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench } from "lucide-react";
+import { Activity, Banknote, Receipt, UsersRound, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench, Handshake } from "lucide-react";
 import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
@@ -180,9 +180,17 @@ const dependentsFor = (id: string): Dependent[] => (seedDependentRows[id] ?? [])
   insuranceCompany: insurerOf[insuranceNo.slice(0, 3)] ?? "", insuranceNo, insuranceClass, insuranceStart: "2026-04-01", insuranceExpiry: "2027-03-31",
 }));
 
-const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id), details: detailsFor(e.id), dependents: dependentsFor(e.id) });
+/** The demo Manager portal account (CleversManager) and the team whose requests it approves first (R, 2026-12-08). */
+export const DEMO_MANAGER_ID = "EMP-1070";
+/** First password for people Admin adds as a Manager or Site worker (demo sign-in, kept in this browser). */
+export const NEW_USER_PASSWORD = "Bcore@123";
+export const seedManagerTeam = ["EMP-1060", "EMP-1061", "EMP-1062", "EMP-1063", "EMP-1064", "EMP-1065", "EMP-1066", "EMP-1042", "EMP-1035", "EMP-1046"];
+const managerFor = (id: string) => (seedManagerTeam.includes(id) ? { managerId: DEMO_MANAGER_ID } : id === DEMO_MANAGER_ID ? { accountType: "Manager" as const } : {});
+
+const withTalent = (e: Omit<Employee, "skills" | "certificates" | "documents">): Employee => ({ ...e, ...(seedTalent[e.id] ?? { skills: [], certificates: [] }), documents: docsFor(e.id), details: detailsFor(e.id), dependents: dependentsFor(e.id), ...managerFor(e.id) });
 
 export const seedEmployees: Employee[] = ([
+  { id: "EMP-1070", name: "CleversManager", email: "cleversmanager@acme.co", department: "Projects", role: "Projects Manager", status: "Active", initials: "MG", color: avatarTints[4], phone: "+966 50 455 7070", extension: "2300", workMode: "Office", salary: pay(18000, 1500), insurance: insured("Bupa Arabia") },
   { id: "EMP-1060", name: "CleversSupervisor", email: "cleverssupervisor@acme.co", department: "Lifts & Escalators", role: "Site Supervisor", status: "Active", initials: "SV", color: avatarTints[0], phone: "+966 50 618 2290", extension: "—", workMode: "Site", salary: pay(9000, 800), insurance: insured("Tawuniya") },
   { id: "EMP-1061", name: "CleversSiteWorker", email: "cleverssiteworker@acme.co", department: "Lifts & Escalators", role: "Lift Technician", status: "Active", initials: "SW", color: avatarTints[1], phone: "+966 53 204 7716", extension: "—", workMode: "Site", salary: pay(5500, 400), insurance: insured("Tawuniya") },
   { id: "EMP-1062", name: "Salim", email: "cleversalim@acme.co", department: "Plumbing", role: "Plumber", status: "Active", initials: "SA", color: avatarTints[2], phone: "+966 54 771 0382", extension: "—", workMode: "Site", salary: pay(4800, 400), insurance: insured("Tawuniya") },
@@ -349,11 +357,13 @@ export const seedPersonalLeave: PersonalLeave[] = [
   { kind: "Annual leave", dates: "Aug 2 – 6, 2026", start: "2026-08-02", end: "2026-08-06", status: "Rejected", reason: "Summer trip; clashed with the product launch." },
 ];
 
+/**
+ * Sign-in accounts. HR, office staff and supervisor logins were removed for now (R, 2026-12-08); their portals stay in the code.
+ * People Admin adds as a Manager or Site worker can also sign in, with NEW_USER_PASSWORD (see accountFor).
+ */
 export const demoUsers: DemoUser[] = [
   { email: "cleversadmin@acme.co", password: "CleversAdmin123!", name: "CleversAdmin", role: "admin", department: "Operations", jobTitle: "Super Admin", initials: "AD", employeeId: "EMP-1001" },
-  { email: "clevershr@acme.co", password: "CleversHR123!", name: "CleversHR", role: "hr", department: "Human Resources", jobTitle: "HR Manager", initials: "HR", employeeId: "EMP-1002" },
-  { email: "cleversstaff@acme.co", password: "CleversStaff123!", name: "CleversStaff", role: "employee", department: "Projects", jobTitle: "Document Controller", initials: "ST", employeeId: "EMP-1046" },
-  { email: "cleverssupervisor@acme.co", password: "CleversSupervisor123!", name: "CleversSupervisor", role: "supervisor", department: "Lifts & Escalators", jobTitle: "Site Supervisor", initials: "SV", employeeId: "EMP-1060" },
+  { email: "cleversmanager@acme.co", password: "CleversManager123!", name: "CleversManager", role: "manager", department: "Projects", jobTitle: "Projects Manager", initials: "MG", employeeId: "EMP-1070" },
   { email: "cleverssiteworker@acme.co", password: "CleversSiteWorker123!", name: "CleversSiteWorker", role: "worker", department: "Lifts & Escalators", jobTitle: "Lift Technician", initials: "SW", employeeId: "EMP-1061" },
 ];
 
@@ -365,18 +375,23 @@ export const adminHiddenPages = ["Tasks"];
  * Settings shows just public holidays and Ramadan. Admin still sees everything.
  */
 export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Letter requests", "Employee documents", "Announcements", "Settings"];
+/**
+ * Manager portal (R, 2026-12-08): their team's details, first approval of the team's leave, letters and claims,
+ * and site work (projects, crew, skills, tools). No payroll, salaries, finance or company settings.
+ */
+export const managerNavLabels = ["Dashboard", "My team", "Attendance", "Leave management", "Letter requests", "Expense claims", "Projects", "Crew assignment", "Skills", "Tools & equipment", "Announcements"];
 export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Letter requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
-  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
+  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "My team", icon: UsersRound, managerOnly: true }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "Expense claims", icon: Receipt, count: "claims", managerOnly: true }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
     { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
     { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" },
   ] },
   { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
-  { title: "Operations", items: [{ label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
+  { title: "Operations", items: [{ label: "Clients", icon: Handshake }, { label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
   { title: "System", items: [{ label: "Settings", icon: Settings }] },
 ];
 export const nav: NavItem[] = navGroups.flatMap((group) => group.items);
@@ -410,13 +425,14 @@ export const toneByStatus: Record<string, string> = {
   Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
   Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
   Expired: "danger", "Expiring soon": "warning", "Renew soon": "caution", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
-  "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
+  "With manager": "warning", "Manager approved": "info", Admin: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral",
+  "Partly paid": "info", Unpaid: "neutral", "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
 };
 
 export const pageDescriptions: Record<string, string> = {
   Employees: "Manage your people, profiles, and employee records.",
   Departments: "Organize teams, department leads, and budgets.",
-  Attendance: "Who is in today, with check-in times, hours and history. Open By site to see each site's crew against the 7:00 AM shift.",
+  Attendance: "Who is in today, with check-in times, hours, overtime (OT) and history. Open By site to see each site's crew against the 7:00 AM shift.",
   "Leave management": "Review requests and keep time off moving smoothly.",
   Tasks: "Plan work, assign owners, and track what is moving.",
   Projects: "Every site you are working on: client, type of work, quote, supervisor and crew.",
@@ -427,6 +443,7 @@ export const pageDescriptions: Record<string, string> = {
   "Employee documents": `Iqama, passport, visa, licence, Qiwa contract, medical insurance and dependents' Iqama expiry dates. Anything expiring within ${EXPIRY_NOTICE_DAYS} days is flagged, and within ${EXPIRY_WARNING_DAYS} days it turns urgent.`,
   Documents: "Find and organize your team's shared files.",
   Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
+  Clients: "Your clients, the purchase orders they place, the invoices raised on each PO, and what is paid and still due.",
   Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
   Payroll: "Each person's salary for the month: approve it, then mark it paid. Approved expense claims are added in.",
   Announcements: "Share updates with the people who need them.",
@@ -434,6 +451,9 @@ export const pageDescriptions: Record<string, string> = {
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
   "Letter requests": "Salary certificates, experience letters, NOCs and other HR letters. Approved letters download as a PDF.",
+  "My team": "Everyone who reports to you: their details, documents, skills and the site they are on.",
+  "Expense claims": "Bills your team paid for the job. Approve them here first; Admin then gives the final approval.",
+  "My profile": "Everything on your record, and your reporting line.",
   "My skills": "Keep your skills and certificates up to date so the company knows what you can do.",
   Settings: "Set up your workspace and organization preferences.",
 };

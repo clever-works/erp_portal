@@ -28,7 +28,19 @@ export type Employee = {
   phone: string; extension: string; workMode: WorkMode; salary: SalaryPackage; insurance: Insurance;
   skills: Skill[]; certificates: Certificate[]; documents: WorkerDocument[];
   details?: EmployeeDetails; dependents?: Dependent[];
+  /** The Manager portal account that approves this person's leave, letters and claims before Admin does. */
+  managerId?: string;
+  /** Which portal this person signs in to (R, 2026-12-08): chosen first when Admin adds them. */
+  accountType?: AccountType;
+  /** Managers only: the Admin account (its employeeId) they report to. Any Admin can be chosen. */
+  reportsToAdmin?: string;
 };
+export type AccountType = "Admin" | "Manager" | "Site worker";
+/**
+ * The first step of a request from someone who has a manager: the manager approves or rejects it,
+ * and only a manager-approved request goes on to Admin / HR for the final decision.
+ */
+export type ManagerReview = { managerId: string; status: "Pending" | "Approved" | "Rejected"; by?: string; on?: string; note?: string };
 export type ProjectStatus = "Planned" | "Active" | "On hold" | "Completed";
 /** A job at one site (construction, fit-out, MEP, lifts, maintenance or repair). Dates are yyyy-mm-dd. */
 export type Project = {
@@ -64,6 +76,7 @@ export type FieldMark = {
 export type ExpenseClaim = {
   id: number; employeeId: string; projectId?: string; date: string; category: string; amount: number; description: string;
   receipt?: StoredFile; status: "Pending" | "Approved" | "Rejected"; submittedAt: string; decidedOn?: string; payMonth?: string; note?: string;
+  managerReview?: ManagerReview;
 };
 /** One person's salary for one month. Months without a saved entry use the default (paid on payday once it has passed). */
 export type PayrollEntry = { status: "Pending" | "Approved" | "Paid"; approvedOn?: string; paidOn?: string };
@@ -77,20 +90,22 @@ export type Incident = {
   employeeIds: string[]; description: string; action: string; status: "Open" | "Closed"; reportedBy: string; closedOn?: string;
 };
 /** Fields an admin fills in when adding a team member. */
-export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
+export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance" | "managerId" | "accountType" | "reportsToAdmin"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
 /** A group of skills on Skills and in the Add employee form (admins can add skills). */
 export type SkillCategory = { name: string; skills: string[] };
 /** "hr" uses the admin portal with only the people pages (no payroll, salaries, projects or company settings). */
-export type UserRole = "admin" | "hr" | "employee" | "supervisor" | "worker";
+/** "manager" approves their team's requests first and runs projects, crews, skills and tools. */
+export type UserRole = "admin" | "hr" | "manager" | "employee" | "supervisor" | "worker";
 export type DemoUser = { email: string; password: string; name: string; role: UserRole; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
-export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string };
-export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile };
+export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string; employeeId?: string; managerReview?: ManagerReview };
+export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile; managerReview?: ManagerReview };
 /** Who a notice or announcement is for: admins only, everyone, or a list of departments. */
 export type Audience = "admin" | "everyone" | string[];
 /** `employeeId` targets one employee (e.g. "your WFH request was approved"). */
 /** `key` marks an automatic reminder (e.g. a document expiry stage) so the same one is never sent twice. */
-export type InboxNotice = { id: number; title: string; body: string; time: string; page: string; read: boolean; audience?: Audience; createdAt?: string; fromAnnouncement?: boolean; employeeId?: string; key?: string };
+/** `managerId` sends it only to that manager (a request from their team waiting for them). */
+export type InboxNotice = { id: number; title: string; body: string; time: string; page: string; read: boolean; audience?: Audience; createdAt?: string; fromAnnouncement?: boolean; employeeId?: string; key?: string; managerId?: string };
 /** A Saudi public holiday (one day or a range, yyyy-mm-dd). Nobody is marked absent and no leave is counted on these days. */
 export type PublicHoliday = { id: number; name: string; start: string; end: string };
 /**
@@ -104,13 +119,14 @@ export type Department = { name: string; head: string; headcount: number; budget
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims"; employeeOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims"; employeeOnly?: boolean; managerOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
 /** An office employee's request for an HR letter (salary certificate, NOC…). `refNo` and `issuedOn` are set when HR approves it. */
 export type LetterRequest = {
   id: number; employeeId: string; name: string; initials: string; color: string;
   type: string; addressedTo: string; purpose: string; note?: string;
   status: "Pending" | "Approved" | "Rejected"; requestedAt: string; decidedOn?: string; refNo?: string; issuedOn?: string; hrNote?: string;
+  managerReview?: ManagerReview;
 };
 export type NavGroup = { title: string; items: NavItem[] };
 export type Dataset = { columns: string[]; rows: string[][] };

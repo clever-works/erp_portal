@@ -8,6 +8,7 @@ import Badge from "@/components/ui/Badge";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import AttachmentLink from "@/components/ui/AttachmentLink";
+import { approvalLabel, awaitingAdmin, reviewNote } from "@/lib/approvals";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -21,7 +22,8 @@ const leaveDays = (leave: Leave) => {
  * Admin view of every leave request, with the employee's reason and attachment, filters by employee,
  * status, year and month, and Approve / Reject. For the chosen period it also totals approved days per leave type.
  */
-export default function LeaveRequestsPanel({ leaves, onUpdate }: { leaves: Leave[]; onUpdate: (index: number, status: string) => void }) {
+/** Admin / HR decide requests with no manager step left; the Manager portal passes its own `canDecide` (its team's requests waiting for it). */
+export default function LeaveRequestsPanel({ leaves, onUpdate, canDecide = awaitingAdmin, subtitle = "Every leave request across the organization" }: { leaves: Leave[]; onUpdate: (index: number, status: string) => void; canDecide?: (leave: Leave) => boolean; subtitle?: string }) {
   const [filter, setFilter] = useState("All statuses");
   const [person, setPerson] = useState("All employees");
   const [year, setYear] = useState("All years");
@@ -49,7 +51,7 @@ export default function LeaveRequestsPanel({ leaves, onUpdate }: { leaves: Leave
   const period = [monthNo ? month : "", year !== "All years" ? year : ""].filter(Boolean).join(" ") || "all time";
 
   return <Card>
-    <PanelHeader title="Leave history" subtitle={person === "All employees" ? "Every leave request across the organization" : `${person}'s leave requests`}
+    <PanelHeader title="Leave history" subtitle={person === "All employees" ? subtitle : `${person}'s leave requests`}
       action={<div className="panel-tools">
         <select className="filterselect" aria-label="Filter by employee" value={person} onChange={(e) => setPerson(e.target.value)}><option>All employees</option>{people.map((p) => <option key={p}>{p}</option>)}</select>
         <select className="filterselect" aria-label="Filter by year" value={year} onChange={(e) => setYear(e.target.value)}><option>All years</option>{years.map((y) => <option key={y}>{y}</option>)}</select>
@@ -70,10 +72,11 @@ export default function LeaveRequestsPanel({ leaves, onUpdate }: { leaves: Leave
         {leave.reason && <p className="wfh-reason">{leave.reason}</p>}
         {leave.attachment && <AttachmentLink file={leave.attachment}><Paperclip size={13} /> {leave.attachment.name}</AttachmentLink>}
         {leave.late && <span className="late-tag" title="Sick leave filed after the dates had passed">Late submission</span>}
+        {reviewNote(leave.managerReview) && <small className="manager-review-note">{reviewNote(leave.managerReview)}</small>}
       </div>
       <div className="leave-side">
-        <Badge value={leave.status} />
-        {leave.status === "Pending" && <div className="leave-buttons">
+        <Badge value={approvalLabel(leave)} />
+        {canDecide(leave) && <div className="leave-buttons">
           <button className="outline success" aria-label={`Approve ${leave.name}'s leave`} title="Approve" onClick={() => onUpdate(index, "Approved")}><Check size={15} /><span className="btn-text">Approve</span></button>
           <button className="outline danger" aria-label={`Reject ${leave.name}'s leave`} title="Reject" onClick={() => onUpdate(index, "Rejected")}><X size={15} /><span className="btn-text">Reject</span></button>
         </div>}

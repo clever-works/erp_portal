@@ -16,6 +16,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import Modal, { ModalActions } from "@/components/ui/Modal";
+import { approvalLabel, awaitingAdmin, reviewNote } from "@/lib/approvals";
 
 type Props = {
   employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; claims: ExpenseClaim[]; materials: Material[];
@@ -40,7 +41,8 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
 
   const person = (id: string) => employees.find((e) => e.id === id);
   const site = (id?: string) => projects.find((p) => p.id === id)?.name ?? "—";
-  const pending = claims.filter((c) => c.status === "Pending");
+  // Claims still with the employee's manager are not Admin's to decide yet.
+  const pending = claims.filter(awaitingAdmin);
   const salaries = months.map((m) => { const lines = payrollLines(employees, claims, records, m); return { month: m, lines, net: lines.reduce((s, l) => s + l.net, 0), paid: lines.filter((l) => l.entry.status === "Paid"), approved: lines.filter((l) => l.entry.status === "Approved").length }; });
   const current = salaries[0];
 
@@ -129,8 +131,8 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
               <td className="claim-what"><strong className="strong-cell">{c.category}</strong><span className="person-sub">{c.description}</span></td>
               <td className="num-col nowrap"><span className="num-cell">{sar(c.amount)}</span></td>
               <td>{c.receipt ? <button className="outline small-btn" onClick={() => setViewing(c)} aria-label={`View bill for ${who?.name ?? ""}'s ${c.category} claim`}><FileImage size={14} aria-hidden="true" /> View</button> : <span className="muted-cell">—</span>}</td>
-              <td className="claim-status"><Badge value={st} />{st === "Approved" && c.payMonth && <span className="person-sub">with {monthLabel(c.payMonth).split(" ")[0]} salary</span>}{st === "Rejected" && c.note && <span className="person-sub">{c.note}</span>}</td>
-              <td className="actions-col nowrap">{c.status === "Pending" && <div className="row-actions">
+              <td className="claim-status"><Badge value={approvalLabel(c, st)} />{reviewNote(c.managerReview) && <span className="person-sub">{reviewNote(c.managerReview)}</span>}{st === "Approved" && c.payMonth && <span className="person-sub">with {monthLabel(c.payMonth).split(" ")[0]} salary</span>}{st === "Rejected" && c.note && <span className="person-sub">{c.note}</span>}</td>
+              <td className="actions-col nowrap">{awaitingAdmin(c) && <div className="row-actions">
                 <button className="primary small-btn" onClick={() => onDecide(c.id, "Approved")}><Check size={14} aria-hidden="true" /> Approve</button>
                 <button className="outline small-btn danger" onClick={() => setRejecting(c)}><X size={14} aria-hidden="true" /> Reject</button>
               </div>}</td>

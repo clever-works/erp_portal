@@ -10,6 +10,7 @@ import { downloadPayslip } from "@/lib/payslip";
 import { formatRange, workdaysIn } from "@/lib/wfh";
 import { SICK_LEAVE, blockedLeaveDays, isLateSubmission, leaveRequestError, readLeaveAttachment } from "@/lib/leaveRules";
 import Badge from "@/components/ui/Badge";
+import { approvalLabel } from "@/lib/approvals";
 import DateRangeCalendar from "@/components/ui/DateRangeCalendar";
 import { FIELD_LEAVE_KINDS, leaveBalance, leaveDays, todayKey } from "./fieldLib";
 
@@ -76,7 +77,7 @@ export function LeaveForm({ onSubmit, existing, who, submitLabel = "Send request
 export function LeaveList({ items, empty }: { items: Leave[]; empty: string }) {
   if (!items.length) return <p className="fp-muted center">{empty}</p>;
   return <ul className="fp-list">{items.map((l, i) => <li key={l.id ?? i}>
-    <span><b>{l.kind}</b><small>{l.dates} · {leaveDays(l)} day{leaveDays(l) === 1 ? "" : "s"}</small></span><Badge value={l.status} />
+    <span><b>{l.kind}</b><small>{l.dates} · {leaveDays(l)} day{leaveDays(l) === 1 ? "" : "s"}</small></span><Badge value={approvalLabel(l)} />
   </li>)}</ul>;
 }
 

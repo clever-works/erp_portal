@@ -24,7 +24,7 @@ export default function EmployeeAttendancePanel({ user, employee, checkedIn, att
       header={<div className="employee-profile-row"><Avatar initials={user.initials} large /><div><h2>{user.name}</h2><p>{user.jobTitle} · {user.department} · {employee.workMode}</p></div><Badge value={attendanceStatus(attendance, checkedIn, "Working")} /></div>} />
     <div className="section-gap" />
     <Card flush>
-      <PanelHeader padded title="This week" subtitle={`${week.label.replace(/^This week \((.*)\)$/, "$1")} · ${formatHours(weekSum.totalMinutes)} worked`} />
+      <PanelHeader padded title="This week" subtitle={`${week.label.replace(/^This week \((.*)\)$/, "$1")} · ${formatHours(weekSum.totalMinutes)} worked${weekSum.overtimeMinutes ? ` · ${formatHours(weekSum.overtimeMinutes)} OT` : ""}`} />
       <AttendanceTable records={weekRecords} showEmployee={false} emptyText="No workdays yet this week." />
     </Card>
     <div className="section-gap" />

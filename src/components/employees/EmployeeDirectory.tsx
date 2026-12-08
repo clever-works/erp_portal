@@ -18,7 +18,7 @@ import { useBackLayer } from "@/lib/backStack";
  * work mode (Site / Office), skill + minimum level, and the table. Inactive people show greyed out.
  * Export CSV downloads only the rows currently shown, named after the active filters.
  */
-export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify, showPay = true }: { employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void; /** Off for HR: no salary or bank columns, in the table or the CSV. */ showPay?: boolean }) {
+export default function EmployeeDirectory({ employees, onSelect, onExported, onDependentsChange, notify, showPay = true, editDependents = true }: { /** Off in the Manager portal: team details are view-only. */ editDependents?: boolean; employees: Employee[]; onSelect: (employee: Employee) => void; onExported?: (count: number) => void; onDependentsChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void; /** Off for HR: no salary or bank columns, in the table or the CSV. */ showPay?: boolean }) {
   const [showDependents, setShowDependents] = useState(false);
   useBackLayer(showDependents, () => setShowDependents(false));
   const [query, setQuery] = useState("");
@@ -59,7 +59,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported, onD
         exportEmployeesCsv(filtered, `${["employees", ...parts.map(fileSlug)].join("-")}.csv`, showPay);
         onExported?.(filtered.length);
       }}><Download size={15} aria-hidden="true" /> Export CSV</button>
-      <button className="outline" onClick={() => setShowDependents(true)}><Users size={15} aria-hidden="true" /> Dependents</button>
+      {editDependents && <button className="outline" onClick={() => setShowDependents(true)}><Users size={15} aria-hidden="true" /> Dependents</button>}
     </div>
     <Card flush>
       <EmployeeTable employees={filtered} onSelect={onSelect} showPay={showPay} />
