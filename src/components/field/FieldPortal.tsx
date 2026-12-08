@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, Clock3, FileText, Home, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench, UserRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, Clock3, FileText, Home, Timer, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench, UserRound } from "lucide-react";
 import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool } from "@/lib/types";
 import { claimStatus, payMonthFor, paydayOf } from "@/lib/finance";
 import { formatSAR } from "@/lib/payroll";
@@ -12,11 +12,17 @@ import { holidayName, isWorkday } from "@/lib/attendance";
 import { daysLeftLabel, documentIssue, formatDate, rowLabel } from "@/lib/documents";
 import { reaches } from "@/lib/audience";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
-import { clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
+import { ANNUAL_LEAVE_DAYS, clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
 import { DocumentsView, ExpenseView, LeaveView, NewsView, PayslipsView, ReportView, type ClaimDraft, type LeaveDraft, type ReportDraft } from "./WorkerViews";
 import { CrewCard, CrewView, SiteToolsView, WorkerLeaveView } from "./SupervisorViews";
 import { useBackLayer } from "@/lib/backStack";
 import InstallAppCard from "@/components/pwa/InstallAppCard";
+import Bento from "@/components/ui/Bento";
+import { Card, PanelHeader } from "@/components/ui/Card";
+import StatCard from "@/components/ui/StatCard";
+import MiniDonut from "@/components/ui/MiniDonut";
+import HeroTile from "@/components/dashboard/HeroTile";
+import { todayLabel } from "@/lib/utils";
 
 export type FieldPortalProps = {
   user: DemoUser; me: Employee; employees: Employee[]; projects: Project[]; crew: CrewAssignment[];
@@ -71,10 +77,10 @@ export default function FieldPortal(props: FieldPortalProps) {
     notify(`Checked out at ${clock(now)}`);
   };
 
-  const back = (title: string, body: ReactNode) => <>
+  const back = (title: string, body: ReactNode) => <div className="fp-view">
     <div className="fp-viewhead"><button className="fp-back" onClick={() => setView("home")} aria-label="Back to home"><ChevronLeft size={22} /></button><h1>{title}</h1></div>
     {body}
-  </>;
+  </div>;
 
   const page = () => {
     switch (view) {
@@ -99,75 +105,77 @@ export default function FieldPortal(props: FieldPortalProps) {
 
   const workday = isWorkday(new Date());
   const firstName = me.name.split(" ")[0];
-  const dateLine = new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
 
   /** Check-in state inside the Today card: one big button, or a short status line. */
-  const checkBlock = () => !workday ? <p className="fp-today-note">Day off today{holidayName(new Date()) ? ` (${holidayName(new Date())})` : ""}.</p>
-    : myMark?.status === "Absent" ? <p className="fp-today-note">Marked absent today by {myMark.markedBy}. Call your supervisor if this is wrong.</p>
-    : myMark?.checkOutAt ? <p className="fp-today-note">Day complete: {clock(myMark.checkInAt!)} – {clock(myMark.checkOutAt)}</p>
+  const checkState = !workday ? "Day off" : myMark?.status === "Absent" ? "Absent" : myMark?.checkOutAt ? "Day complete" : myMark?.checkInAt ? "On site" : "Not checked in";
+  const checkBlock = () => !workday ? <p className="fp-big-note">Day off today{holidayName(new Date()) ? ` (${holidayName(new Date())})` : ""}.</p>
+    : myMark?.status === "Absent" ? <p className="fp-big-note">Marked absent today by {myMark.markedBy}. Call your supervisor if this is wrong.</p>
+    : myMark?.checkOutAt ? <p className="fp-big-note">Day complete: {clock(myMark.checkInAt!)} – {clock(myMark.checkOutAt)}</p>
     : myMark?.checkInAt ? <>
-      <p className="fp-today-live"><span className="fp-dot" /> On site since {clock(myMark.checkInAt)} · {minutesLabel(Math.max(0, Math.round((Date.now() - new Date(myMark.checkInAt).getTime()) / 60000)))} so far</p>
-      {!myMark.self && <p className="fp-today-sub">Marked present by {myMark.markedBy}</p>}
-      <button className="fp-checkbtn out" onClick={checkOut}><LogOut size={24} /> Check out</button>
+      <p className="fp-status-line"><span className="fp-dot" /> On site since {clock(myMark.checkInAt)} · {minutesLabel(Math.max(0, Math.round((Date.now() - new Date(myMark.checkInAt).getTime()) / 60000)))} so far</p>
+      {!myMark.self && <p className="fp-muted small">Marked present by {myMark.markedBy}</p>}
+      <button className="fp-bigbtn out" onClick={checkOut}><LogOut size={24} /> Check out</button>
     </>
     : <>
-      <button className="fp-checkbtn" onClick={checkIn} disabled={busy}><LogIn size={24} /> {busy ? "Getting location…" : "Check in"}</button>
-      <p className="fp-today-sub center">Your location is saved with your check-in.</p>
+      <button className="fp-bigbtn" onClick={checkIn} disabled={busy}><LogIn size={24} /> {busy ? "Getting location…" : "Check in"}</button>
+      <p className="fp-muted small center">Your location is saved with your check-in.</p>
     </>;
 
+  const myLeaveRows = leaves.filter((l) => l.name === me.name).map((l) => ({ key: `l${l.id ?? l.dates}`, title: l.kind, detail: l.dates, status: approvalLabel(l), date: l.start ?? "" }));
+  const myClaimRows = props.claims.filter((c) => c.employeeId === me.id).map((c) => ({ key: `c${c.id}`, title: `${c.category} claim`, detail: formatSAR(c.amount), status: approvalLabel(c, claimStatus(c, props.payroll)), date: c.date }));
+  const requests = [...myLeaveRows, ...myClaimRows].sort((a, b) => b.date.localeCompare(a.date));
+  const openRequests = requests.filter((r) => r.status === "With manager" || r.status === "Manager approved" || r.status === "Pending").length;
+  const leaveLeft = leaveBalance(leaves, me.name);
+  const workdaysSoFar = (() => { const now = new Date(); let n = 0; for (let d = 1; d <= now.getDate(); d++) if (isWorkday(new Date(now.getFullYear(), now.getMonth(), d))) n++; return Math.max(n, month.days); })();
+
   /**
-   * The worker's own dashboard (R, 2026-12-08): where their leave and claims are in the approval chain,
-   * who they report to, and their next payday.
+   * Worker dashboard in the same style as the office staff dashboard (R, 2026-12-08): hero greeting with clock,
+   * today's job and check-in, stat cards with charts, requests, news and quick actions. Stacks into one column on a phone.
    */
-  const requestsCard = () => {
-    const myLeave = leaves.filter((l) => l.name === me.name).map((l) => ({ key: `l${l.id ?? l.dates}`, title: l.kind, detail: l.dates, status: approvalLabel(l), date: l.start ?? "" }));
-    const myClaims = props.claims.filter((c) => c.employeeId === me.id).map((c) => ({ key: `c${c.id}`, title: `${c.category} claim`, detail: formatSAR(c.amount), status: approvalLabel(c, claimStatus(c, props.payroll)), date: c.date }));
-    const requests = [...myLeave, ...myClaims].sort((a, b) => b.date.localeCompare(a.date));
-    return <section className="fp-card fp-requests" aria-labelledby="fp-req-title">
-      <div className="fp-section-head"><h2 id="fp-req-title">My requests</h2></div>
-      {requests.length === 0 ? <p className="fp-muted small">No leave or claims yet.</p>
-        : <ul className="fp-list">{requests.slice(0, 4).map((r) => <li key={r.key}><span><b>{r.title}</b><small>{r.detail}</small></span><Badge value={r.status} /></li>)}</ul>}
-      <div className="fp-facts">
-        <div><small>Next payday</small><b>{formatDate(paydayOf(payMonthFor()))}</b></div>
-        <div><small>Reports to</small><b>{props.reportsTo ? props.reportsTo.name : "Admin"}</b></div>
-      </div>
-    </section>;
-  };
+  const home = () => <Bento>
+    {docAlert && <button className="fp-alert span-12" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
 
-  const home = () => <>
-    {docAlert && <button className="fp-alert" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
+    <HeroTile className="span-7 fp-hero" eyebrow={todayLabel()} title={`Hello ${firstName} 👋`}
+      subtitle={<><span>Open requests:</span> <b>{openRequests}</b> <span aria-hidden="true">·</span> <span>Leave days left:</span> <b>{leaveLeft}</b></>}
+      actions={<><button className="primary" onClick={() => setView("leave")}><CalendarDays size={15} /> Request leave</button><button className="outline" onClick={() => setView("expenses")}><Receipt size={15} /> Claim expense</button></>} />
 
-    {/* Today: where to go and the check-in button, in one card (R, 2026-12-08: simple and modern). */}
-    <section className="fp-today" aria-label="Today">
-      <p className="fp-today-date">{dateLine}</p>
-      {site ? <>
-        <h2 className="fp-today-site">{site.name}</h2>
-        <p className="fp-today-sub"><MapPin size={14} /> {site.site}, {site.city}</p>
-        <div className="fp-today-row">
-          <span className="fp-pill"><Clock3 size={14} /> <bdi>{shiftLabel(me)}</bdi></span>
-          <a className="fp-pill link" href={mapLink(site)} target="_blank" rel="noreferrer"><Navigation size={14} /> Map</a>
-          {boss?.phone && boss.phone !== "—" && <a className="fp-pill link" href={`tel:${boss.phone.replace(/\s/g, "")}`}><Phone size={14} /> {site.supervisorId === me.id ? "Backup" : "Supervisor"}</a>}
+    <Card className="span-5 fp-today-card">
+      <PanelHeader title="Today's job" subtitle={site ? `${site.site}, ${site.city}` : "No site today. Please call the office."} action={<Badge value={checkState} />} />
+      {site && <>
+        <p className="fp-site">{site.name}</p>
+        <div className="fp-row">
+          <span className="fp-chip"><Clock3 size={15} /> <bdi>{shiftLabel(me)}</bdi></span>
+          <a className="fp-btn ghost" href={mapLink(site)} target="_blank" rel="noreferrer"><Navigation size={17} /> Map</a>
+          {boss?.phone && boss.phone !== "—" && <a className="fp-btn ghost" href={`tel:${boss.phone.replace(/\s/g, "")}`}><Phone size={17} /> Call</a>}
         </div>
-      </> : <h2 className="fp-today-site">No site today</h2>}
-      {!site && <p className="fp-today-sub">Please call the office.</p>}
-      <div className="fp-today-check">{checkBlock()}</div>
-    </section>
+        {boss && <p className="fp-muted small"><MapPin size={13} /> {site.supervisorId === me.id ? "Backup supervisor" : "Supervisor"}: <b>{boss.name}</b></p>}
+      </>}
+      <div className="fp-check-area">{checkBlock()}</div>
+    </Card>
 
-    <section className="fp-stats" aria-label="This month">
-      <div><b>{month.days}</b><span>Days worked</span></div>
-      <div><b>{minutesLabel(month.overtime)}</b><span>Overtime</span></div>
-      <div><b>{leaveBalance(leaves, me.name)}</b><span>Leave left</span></div>
-    </section>
+    <StatCard className="span-4" label="Annual leave balance" value={`${leaveLeft} days`} hint={`of ${ANNUAL_LEAVE_DAYS} days this year`}
+      chart={<MiniDonut label="Annual leave" center={`${Math.round((leaveLeft / ANNUAL_LEAVE_DAYS) * 100)}%`} segments={[{ label: "Left", value: leaveLeft, color: "var(--primary)" }, { label: "Used", value: ANNUAL_LEAVE_DAYS - leaveLeft, color: "var(--chart-warm)" }]} />} />
+    <StatCard className="span-4" label="Days worked" value={`${month.days} days`} hint={`of ${workdaysSoFar} workdays this month`}
+      chart={<MiniDonut label="Days worked" center={String(month.days)} segments={[{ label: "Worked", value: month.days, color: "var(--accent)" }, { label: "Not worked", value: Math.max(0, workdaysSoFar - month.days), color: "var(--line-strong)" }]} />} />
+    <StatCard className="span-4" label="Overtime this month" value={minutesLabel(month.overtime)} hint={`Next payday ${formatDate(paydayOf(payMonthFor()))}`} icon={Timer} tone="amber" />
 
-    {supervisor && <CrewCard me={me} employees={props.employees} projects={projects} crew={crew} onOpen={() => setView("crew")} />}
+    {supervisor && <div className="span-12"><CrewCard me={me} employees={props.employees} projects={projects} crew={crew} onOpen={() => setView("crew")} /></div>}
 
-    <section aria-labelledby="fp-actions-title">
-      <h2 id="fp-actions-title" className="fp-section-title">Quick actions</h2>
+    <Card className="span-4">
+      <PanelHeader title="My requests" subtitle={`Reports to ${props.reportsTo ? props.reportsTo.name : "Admin"}`} action={<button className="linkbtn" onClick={() => setView("leave")}>View leave</button>} />
+      {requests.length === 0 ? <p className="fp-muted small">No leave or claims yet.</p>
+        : <ul className="fp-list">{requests.slice(0, 3).map((r) => <li key={r.key}><span><b>{r.title}</b><small>{r.detail}</small></span><Badge value={r.status} /></li>)}</ul>}
+    </Card>
+    <Card className="span-4">
+      <PanelHeader title="Company announcements" subtitle="Updates for your team" action={<button className="linkbtn" onClick={() => setView("news")}>View all</button>} />
+      {news.length === 0 && <div className="employee-news"><span>No announcements for your department yet.</span></div>}
+      {[...news].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 2).map((item) => <div className="employee-news" key={item.id}><strong>{item.title}</strong><span>{item.body.length > 80 ? `${item.body.slice(0, 77)}…` : item.body}</span></div>)}
+    </Card>
+    <Card className="span-4">
+      <PanelHeader title="Quick actions" subtitle="Everything else, one tap away" />
       <nav className="fp-actions" aria-label="Quick actions">
         {supervisor && <Tile icon={<Users />} label="My crew" onClick={() => setView("crew")} />}
-        <Tile icon={<CalendarDays />} label="Leave" onClick={() => setView("leave")} />
         {supervisor && <Tile icon={<CalendarDays />} label="Worker leave" onClick={() => setView("worker-leave")} />}
-        <Tile icon={<Receipt />} label="Expenses" onClick={() => setView("expenses")} />
         <Tile icon={<Wallet />} label="Payslips" onClick={() => setView("payslips")} />
         <Tile icon={<FileText />} label="Documents" onClick={() => setView("documents")} alert={!!docAlert} />
         <Tile icon={<Megaphone />} label="News" onClick={() => setView("news")} />
@@ -175,12 +183,10 @@ export default function FieldPortal(props: FieldPortalProps) {
         <Tile icon={<UserRound />} label="Profile" onClick={() => setView("profile")} />
         <Tile icon={<TriangleAlert />} label="Report" onClick={() => open("report")} tone="danger" />
       </nav>
-    </section>
+    </Card>
 
-    {requestsCard()}
-
-    <InstallAppCard />
-  </>;
+    <div className="span-12"><InstallAppCard /></div>
+  </Bento>;
 
   const tabs: { view: View; label: string; icon: ReactNode }[] = [
     { view: "home", label: "Home", icon: <Home size={22} /> },

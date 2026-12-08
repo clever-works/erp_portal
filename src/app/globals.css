@@ -1680,3 +1680,27 @@ button.fp-avatar { border: 0; cursor: pointer; }
   .client-facts b { font-size: 14.5px; }
   .po-table .po-invoices > td { padding-inline-start: 14px; }
 }
+/* Worker dashboard in the office-dashboard style (R, 2026-12-08): wide bento on desktop, one column on a phone. */
+.fp-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; max-width: 720px; margin-inline: auto; }
+.fp-main > .bento { width: 100%; }
+.fp-today-card { display: flex; flex-direction: column; gap: 10px; }
+.fp-today-card .fp-site { margin: 0; }
+.fp-today-card .fp-muted.small { display: flex; align-items: center; gap: 6px; margin: 0; }
+.fp-check-area { display: grid; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.fp-check-area .fp-bigbtn { min-height: 64px; font-size: 20px; }
+.card .fp-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 0 0; background: none; border: 0; border-radius: 0; }
+.fp-hero h1 { font-size: 34px; }
+.fp .fp-alert.span-12 { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .fp-main { max-width: 1240px; padding: 24px 28px 40px; }
+  .fp-top { padding-inline: max(14px, calc((100% - 1240px) / 2 + 28px)); }
+}
+@media (min-width: 1024px) {
+  .fp-tabbar { display: none; }
+  .fp-main { padding-bottom: 40px; }
+}
+@media (max-width: 640px) {
+  .fp-hero h1 { font-size: 26px; }
+  .fp-main > .bento { gap: 12px; }
+}
+@media (max-width: 640px) { .fp .bento > .fp-alert { order: -2; } .fp .bento > .fp-today-card { order: -1; } }

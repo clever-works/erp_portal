@@ -330,10 +330,18 @@ export const AR: Record<string, string> = {
   "Choose the date the money was received.": "اختر تاريخ استلام المبلغ.", "Enter the amount received in SAR.": "أدخل المبلغ المستلم بالريال.",
   "15 digits": "15 رقمًا", "e.g. transfer or cheque no.": "مثال: رقم التحويل أو الشيك", "e.g. 30% on delivery": "مثال: 30% عند التسليم", "Show or hide invoices": "إظهار الفواتير أو إخفاؤها",
   "Client ID": "رقم العميل", "VAT no.": "الرقم الضريبي", "Not invoiced yet": "لم يُفوتر بعد", "Description": "الوصف", "Paid % of PO": "نسبة المدفوع من أمر الشراء", "Note": "ملاحظة", "Each PO with its invoices. Click a PO number to show or hide its invoices.": "كل أمر شراء مع فواتيره. انقر على رقم أمر الشراء لإظهار الفواتير أو إخفائها.",
+  // ---------- Worker dashboard (2026-12-08) ----------
+  "Request leave": "طلب إجازة", "Claim expense": "مطالبة مصروفات", "Overtime this month": "العمل الإضافي هذا الشهر", "Updates for your team": "تحديثات لفريقك", "Everything else, one tap away": "كل شيء آخر بنقرة واحدة", "View leave": "عرض الإجازات", "Not checked in": "لم يسجل الحضور", "Day complete": "اكتمل اليوم", "Day off": "يوم إجازة",
+  "Open requests": "الطلبات المفتوحة",
 };
 
 /** Text with a number in it ("12 days", "3 pending") is matched by these patterns. */
 export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
+  // Worker dashboard (2026-12-08)
+  [/^of (\d+) days this year$/, (n) => `من ${n} يومًا هذا العام`],
+  [/^of (\d+) workdays this month$/, (n) => `من ${n} يوم عمل هذا الشهر`],
+  [/^Next payday (.+)$/, (d) => `يوم الدفع التالي ${d}`],
+  [/^Reports to (.+)$/, (n) => `يرفع إلى ${n}`],
   // Clients, purchase orders and invoices
   [/^(\d+) clients?$/, (n) => `${n} عملاء`],
   [/^(\d+) POs?$/, (n) => `${n} أوامر شراء`],
