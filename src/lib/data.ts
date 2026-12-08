@@ -1,4 +1,4 @@
-import { Activity, Banknote, Receipt, UsersRound, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench, Handshake } from "lucide-react";
+import { Activity, IdCard, Banknote, Receipt, UsersRound, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench, Handshake } from "lucide-react";
 import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
@@ -335,10 +335,10 @@ export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "cle
   "cleveradmin@acme.co": "cleversadmin@acme.co", "clevernawas@acme.co": "cleversstaff@acme.co", "cleverfaisal@acme.co": "cleverssupervisor@acme.co", "cleverimran@acme.co": "cleverssiteworker@acme.co" };
 
 /** Demo work-from-home requests (dates relative to today so they always look current). */
-/** yyyy-mm-dd for the n-th Sun–Thu workday from today (negative = in the past). */
+/** yyyy-mm-dd for the n-th Sat–Thu workday from today (negative = in the past). */
 function workday(n: number) {
   const d = new Date(); const step = n >= 0 ? 1 : -1; let left = Math.abs(n);
-  while (left > 0) { d.setDate(d.getDate() + step); if (d.getDay() !== 5 && d.getDay() !== 6) left--; }
+  while (left > 0) { d.setDate(d.getDate() + step); if (d.getDay() !== 5) left--; }
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 export function seedWfhRequests(): WfhRequest[] {
@@ -379,19 +379,19 @@ export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave manag
  * Manager portal (R, 2026-12-08): their team's details, first approval of the team's leave, letters and claims,
  * and site work (projects, crew, skills, tools). No payroll, salaries, finance or company settings.
  */
-export const managerNavLabels = ["Dashboard", "My team", "Attendance", "Leave management", "Letter requests", "Expense claims", "Projects", "Crew assignment", "Skills", "Tools & equipment", "Announcements"];
+export const managerNavLabels = ["Dashboard", "My team", "Contract workers", "Attendance", "Leave management", "Letter requests", "Expense claims", "Projects", "Crew assignment", "Skills", "Tools & equipment", "Announcements"];
 export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Letter requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
-  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "My team", icon: UsersRound, managerOnly: true }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "Expense claims", icon: Receipt, count: "claims", managerOnly: true }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
+  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "My team", icon: UsersRound, managerOnly: true }, { label: "Contract workers", icon: IdCard, count: "contract" }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "Expense claims", icon: Receipt, count: "claims", managerOnly: true }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
     { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
     { label: "Safety & incidents", icon: ShieldAlert, count: "incidents" },
   ] },
   { title: "Work", items: [{ label: "Tasks", icon: CheckCheck }, { label: "Documents", icon: FileText }, { label: "Announcements", icon: Bell }] },
-  { title: "Operations", items: [{ label: "Clients", icon: Handshake }, { label: "Inventory", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
+  { title: "Operations", items: [{ label: "Clients", icon: Handshake }, { label: "Assets", icon: Package }, { label: "Finance", icon: Wallet, count: "claims" }, { label: "Payroll", icon: HandCoins }] },
   { title: "System", items: [{ label: "Settings", icon: Settings }] },
 ];
 export const nav: NavItem[] = navGroups.flatMap((group) => group.items);
@@ -425,7 +425,7 @@ export const toneByStatus: Record<string, string> = {
   Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
   Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
   Expired: "danger", "Expiring soon": "warning", "Renew soon": "caution", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
-  "With manager": "warning", "Manager approved": "info", Admin: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral",
+  "With manager": "warning", "Manager approved": "info", Admin: "info", Ended: "neutral", "Half day": "warning", "Not marked": "neutral", Daily: "info", Weekly: "info", Monthly: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral", "In use": "info", Available: "success", "Under maintenance": "warning",
   "Partly paid": "info", Unpaid: "neutral", "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
 };
 
@@ -442,7 +442,7 @@ export const pageDescriptions: Record<string, string> = {
   "Safety & incidents": "Log accidents, near misses and unsafe conditions at each site, and track what was done.",
   "Employee documents": `Iqama, passport, visa, licence, Qiwa contract, medical insurance and dependents' Iqama expiry dates. Anything expiring within ${EXPIRY_NOTICE_DAYS} days is flagged, and within ${EXPIRY_WARNING_DAYS} days it turns urgent.`,
   Documents: "Find and organize your team's shared files.",
-  Inventory: "Site materials in the store: what came in, what went to which site, and what is running low.",
+  Assets: "Company vehicles and site materials: who drives what, when papers expire, and what stock is running low.",
   Clients: "Your clients, the purchase orders they place, the invoices raised on each PO, and what is paid and still due.",
   Finance: "Expense claims from site staff, salary payments by month, and what each project costs.",
   Payroll: "Each person's salary for the month: approve it, then mark it paid. Approved expense claims are added in.",
@@ -451,7 +451,8 @@ export const pageDescriptions: Record<string, string> = {
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
   "Letter requests": "Salary certificates, experience letters, NOCs and other HR letters. Approved letters download as a PDF.",
-  "My team": "Everyone who reports to you: their details, documents, skills and the site they are on.",
+  "My team": "All site workers: their details, documents, skills and the site they are on.",
+  "Contract workers": "Temporary workers on site, paid a day rate with no overtime. Each payment needs the manager's approval, then Admin's.",
   "Expense claims": "Bills your team paid for the job. Approve them here first; Admin then gives the final approval.",
   "My profile": "Everything on your record, and your reporting line.",
   "My skills": "Keep your skills and certificates up to date so the company knows what you can do.",
@@ -463,7 +464,7 @@ export const moduleDatasets: Record<string, Dataset> = {
   Tasks: { columns: ["Task", "Team", "Due date", "Priority", "Status"], rows: [["Q4 brand guidelines", "Design team", "Oct 28, 2024", "High", "In progress"], ["Mobile app redesign", "Product team", "Nov 04, 2024", "Medium", "In progress"], ["October payroll review", "Finance team", "Oct 24, 2024", "High", "Completed"], ["Website accessibility audit", "Engineering", "Nov 08, 2024", "Low", "In progress"]] },
   Projects: { columns: ["Project", "Owner", "Members", "Deadline", "Progress"], rows: [["Website redesign", "Riyas", "8 members", "Nov 15, 2024", "72%"], ["Mobile app v2", "Mansoor", "12 members", "Dec 04, 2024", "48%"], ["Q4 growth campaign", "Umar", "6 members", "Nov 01, 2024", "85%"]] },
   Documents: { columns: ["Document", "Category", "Last updated", "Owner", "Access"], rows: [["Employee handbook.pdf", "Company", "Oct 18, 2024", "CleversAdmin", "Everyone"], ["Brand guidelines v3.fig", "Design", "Oct 17, 2024", "Riyas", "Department"], ["Q4 budget forecast.xlsx", "Finance", "Oct 16, 2024", "CleversAdmin", "Restricted"]] },
-  Inventory: { columns: ["Item", "Category", "Warehouse", "In stock", "Status"], rows: [["MacBook Pro 14-inch", "Electronics", "Main office", "12", "In stock"], ["Wireless keyboard", "Accessories", "Main office", "04", "Low stock"], ["USB-C docking station", "Accessories", "Warehouse A", "28", "In stock"]] },
+  Assets: { columns: ["Item", "Category", "Warehouse", "In stock", "Status"], rows: [["MacBook Pro 14-inch", "Electronics", "Main office", "12", "In stock"], ["Wireless keyboard", "Accessories", "Main office", "04", "Low stock"], ["USB-C docking station", "Accessories", "Warehouse A", "28", "In stock"]] },
   Finance: { columns: ["Expense", "Category", "Requested by", "Date", "Amount"], rows: [["Design software licenses", "Software", "Riyas", "Oct 22, 2024", "$2,480"], ["Team offsite travel", "Travel", "Mansoor", "Oct 21, 2024", "$1,250"], ["Office supplies", "Operations", "Umar", "Oct 20, 2024", "$384"]] },
   Announcements: { columns: ["Announcement", "Audience", "Published", "Priority", "Status"], rows: [["Q4 all-hands meeting", "Everyone", "Oct 22, 2024", "Important", "Published"], ["Open enrollment starts soon", "Everyone", "Oct 18, 2024", "Normal", "Published"], ["Design team showcase", "Design", "Oct 16, 2024", "Normal", "Published"]] },
   Reports: { columns: ["Report", "Category", "Last generated", "Owner"], rows: [["Headcount overview", "People", "Oct 23, 2024", "CleversAdmin"], ["Attendance summary", "People", "Oct 22, 2024", "CleversAdmin"], ["Department expenses", "Finance", "Oct 20, 2024", "CleversAdmin"]] },

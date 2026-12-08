@@ -16,7 +16,7 @@ import AttachmentLink from "@/components/ui/AttachmentLink";
 const KINDS = ["Annual leave", SICK, "Personal day", "Marriage leave"];
 
 /**
- * Employee self-service: request time off on a calendar that shows Saudi weekends (Fri, Sat) and public holidays,
+ * Employee self-service: request time off on a calendar that shows the weekly day off (Friday) and public holidays,
  * then browse the request history with filters.
  * Rules: only sick leave may be for past dates (marked "Late submission"); requests must include
  * at least one business day and may not overlap an open request.
@@ -66,7 +66,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
 
   return <>
     <Card>
-      <PanelHeader title="Request time off" subtitle="Pick your days on the calendar. Weekends (Friday and Saturday) and public holidays aren't counted." />
+      <PanelHeader title="Request time off" subtitle="Pick your days on the calendar. Fridays and public holidays aren't counted." />
       <form className="leave-request-form calendar-layout" onSubmit={submit} noValidate>
         <div className="leave-form-fields">
           <p className="leave-date-note"><Info size={14} /> Past dates can only be selected for Sick leave.</p>
@@ -74,7 +74,7 @@ export default function EmployeeLeavePanel({ leaves, onSubmit }: { leaves: Perso
           <div className="picked-range">
             <span>Selected</span>
             <strong>{start ? formatRange(start, until) : "No days picked yet"}</strong>
-            <small>{start ? `${days} business day${days === 1 ? "" : "s"} (Sun–Thu)` : "Click a start day, then an end day"}</small>
+            <small>{start ? `${days} business day${days === 1 ? "" : "s"} (Sat–Thu)` : "Click a start day, then an end day"}</small>
             {late && <span className="late-tag">Late submission</span>}
           </div>
           <label className="leave-reason">Reason<textarea rows={3} maxLength={300} placeholder="e.g. Family wedding in Jeddah" value={reason} onChange={(event) => { setReason(event.target.value); setDateError(""); }} /></label>

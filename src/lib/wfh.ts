@@ -4,7 +4,7 @@ import { localDateKey } from "./utils";
 
 const toDate = (key: string) => new Date(`${key}T00:00:00`);
 
-/** Workdays (Sun–Thu, not a public holiday) between two yyyy-mm-dd dates, inclusive. Leave and WFH day counts use this. */
+/** Workdays (Sat–Thu, not a public holiday) between two yyyy-mm-dd dates, inclusive. Leave and WFH day counts use this. */
 export function workdaysIn(start: string, end: string): string[] {
   const days: string[] = [];
   for (let d = toDate(start); d <= toDate(end); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) if (isWorkday(d)) days.push(localDateKey(d));

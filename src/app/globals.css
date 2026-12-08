@@ -1704,3 +1704,29 @@ button.fp-avatar { border: 0; cursor: pointer; }
   .fp-main > .bento { gap: 12px; }
 }
 @media (max-width: 640px) { .fp .bento > .fp-alert { order: -2; } .fp .bento > .fp-today-card { order: -1; } }
+/* Contract worker payments (R, 2026-12-08). */
+.contract-pay { flex-wrap: wrap; }
+.contract-pay .leave-identity { flex: 1 1 320px; min-width: 0; }
+.contract-amount { font-size: 15px; white-space: nowrap; }
+.cw-payments { margin-top: 16px; }
+/* Contract worker day sheet (R, 2026-12-08). */
+.cw-sheet-summary { margin: 0 0 8px; }
+.cw-sheet-row { flex-wrap: wrap; }
+.cw-sheet-row .leave-identity { flex: 1 1 260px; min-width: 0; }
+.cw-mark { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--surface-2, var(--primary-soft)); border: 1px solid var(--line); }
+.cw-mark-btn { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cw-mark-btn:hover { color: var(--text); }
+.cw-mark-btn.present.on { background: var(--success); color: #fff; }
+.cw-mark-btn.half-day.on { background: var(--warning); color: #fff; }
+.cw-mark-btn.absent.on { background: var(--danger); color: #fff; }
+
+/* Assets page: vehicles (R, 2026-12-08) */
+.vehicle-modal { width: min(640px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
+.vehicle-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.vehicle-form .formrow { margin: 6px 0; }
+.vehicle-form .field-error, .vehicle-form .modalactions, .vehicle-form > :last-child { grid-column: 1 / -1; }
+@media (max-width: 560px) { .vehicle-form { grid-template-columns: 1fr; } }
+.expiry-cell { display: grid; gap: 4px; justify-items: start; }
+.expiry-note { display: inline-flex; align-items: center; gap: 6px; }
+.expiry-note small { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.plate { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; letter-spacing: .04em; color: var(--text); background: var(--surface-2, transparent); }

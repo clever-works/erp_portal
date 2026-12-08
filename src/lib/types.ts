@@ -119,7 +119,7 @@ export type Department = { name: string; head: string; headcount: number; budget
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims"; employeeOnly?: boolean; managerOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims" | "contract"; employeeOnly?: boolean; managerOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
 /** An office employee's request for an HR letter (salary certificate, NOC…). `refNo` and `issuedOn` are set when HR approves it. */
 export type LetterRequest = {
@@ -132,3 +132,25 @@ export type NavGroup = { title: string; items: NavItem[] };
 export type Dataset = { columns: string[]; rows: string[][] };
 /** "admin" is the built-in administrator profile card. */
 export type ProfileTarget = Employee | "admin";
+
+/** How a contract worker is paid (R, 2026-12-08). Always a per-day rate; no overtime. */
+export type WageBasis = "Daily" | "Weekly" | "Monthly";
+/** A temporary worker on a site, added by a manager. Not an employee: no portal sign-in, no OT. */
+export type ContractWorker = {
+  id: string; name: string; mobile: string; iqamaId: string; nationality: string;
+  wageBasis: WageBasis; dayRate: number; projectId?: string; managerId: string; addedBy: string; addedOn: string; status: "Active" | "Ended";
+};
+/** A payment to a contract worker: approved by the manager first, then by Admin. */
+export type ContractPayment = {
+  id: number; workerId: string; from: string; to: string; days: number; amount: number; requestedBy: string; requestedOn: string;
+  status: "Pending" | "Approved" | "Rejected"; managerReview?: ManagerReview; decidedBy?: string; decidedOn?: string; note?: string;
+};
+/** One day of a contract worker, marked by a manager (R, 2026-12-08). Half day pays half the day rate. */
+export type ContractAttendanceStatus = "Present" | "Half day" | "Absent";
+export type ContractAttendance = { date: string; workerId: string; status: ContractAttendanceStatus; projectId?: string; markedBy: string };
+/** A company vehicle, tracked on the Assets page (R, 2026-12-08). Expiry dates are yyyy-mm-dd. */
+export type VehicleStatus = "In use" | "Available" | "Under maintenance";
+export type Vehicle = {
+  id: string; plate: string; make: string; model: string; year: number; type: string; status: VehicleStatus;
+  driverId?: string; projectId?: string; registrationExpiry: string; insuranceExpiry: string; odometerKm?: number; notes?: string;
+};

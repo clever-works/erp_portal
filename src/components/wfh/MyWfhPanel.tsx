@@ -14,7 +14,7 @@ export type WfhDraft = Pick<WfhRequest, "start" | "end" | "reason">;
 
 /**
  * Employee view: pick work-from-home days on the same calendar as leave requests
- * (Saudi weekend Fri/Sat shaded), then see past requests and their status.
+ * (Friday, the weekly day off, shaded), then see past requests and their status.
  */
 export default function MyWfhPanel({ requests, onSubmit }: { requests: WfhRequest[]; onSubmit: (draft: WfhDraft) => void }) {
   const today = localDateKey(new Date());
@@ -31,7 +31,7 @@ export default function MyWfhPanel({ requests, onSubmit }: { requests: WfhReques
     event.preventDefault();
     if (!start) { setError("Pick your first day at home on the calendar."); return; }
     if (start < today) { setError("Requests can only be for today or later."); return; }
-    if (days === 0) { setError("Those dates fall on a weekend or public holiday."); return; }
+    if (days === 0) { setError("Those dates fall on a Friday or public holiday."); return; }
     if (requests.some((r) => r.status !== "Rejected" && r.start <= until && r.end >= start)) { setError("You already have a request covering some of these days."); return; }
     if (!reason.trim()) { setError("Add a short reason for your manager."); return; }
     setError("");
@@ -49,7 +49,7 @@ export default function MyWfhPanel({ requests, onSubmit }: { requests: WfhReques
           <div className="picked-range">
             <span>Selected</span>
             <strong>{start ? formatRange(start, until) : "No days picked yet"}</strong>
-            <small>{start ? `${days} workday${days === 1 ? "" : "s"} (Sun–Thu)` : "Click a start day, then an end day"}</small>
+            <small>{start ? `${days} workday${days === 1 ? "" : "s"} (Sat–Thu)` : "Click a start day, then an end day"}</small>
           </div>
           <label className="leave-reason">Reason<textarea rows={3} maxLength={300} placeholder="e.g. Waiting for a delivery at home" value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }} /></label>
           {error && <p className="auth-error" role="alert">{error}</p>}

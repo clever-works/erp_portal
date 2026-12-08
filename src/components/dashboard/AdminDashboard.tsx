@@ -80,6 +80,6 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
       <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.type} · ${n} worker${n === 1 ? "" : "s"}`, status: p.status }; })} />
     </Card>}
 
-    <QuickLinks className="span-12 quicklinks-wide" labels={(canOpen("Projects") ? ["Employees", "Leave management", "Projects", "Finance", "Inventory", "Reports"] : ["Employees", "Leave management", "Attendance", "Employee documents", "Letter requests", "Work from home"]).filter(canOpen)} onNavigate={onNavigate} />
+    <QuickLinks className="span-12 quicklinks-wide" labels={(canOpen("Projects") ? ["Employees", "Leave management", "Projects", "Finance", "Assets", "Reports"] : ["Employees", "Leave management", "Attendance", "Employee documents", "Letter requests", "Work from home"]).filter(canOpen)} onNavigate={onNavigate} />
   </Bento>;
 }

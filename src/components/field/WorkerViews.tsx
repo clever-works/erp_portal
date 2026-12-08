@@ -19,7 +19,7 @@ export type ReportDraft = { type: IncidentType; projectId: string; description: 
 
 /**
  * Phone leave form: big type buttons, the same calendar and rules as the office staff form
- * (Saudi weekend and holidays greyed out, no overlap with open requests, only sick leave in the past),
+ * (Friday and public holidays greyed out, no overlap with open requests, only sick leave in the past),
  * a required reason and an optional PDF or photo (e.g. a medical certificate).
  * `existing` is the requests of the person the leave is for; `who` names them when a supervisor asks for someone else.
  */
@@ -60,7 +60,7 @@ export function LeaveForm({ onSubmit, existing, who, submitLabel = "Send request
       onChange={(s, e) => { setStart(s); setEnd(e); setError(""); }} />
     <div className="fp-picked" aria-live="polite">
       <b>{start ? formatRange(start, until) : "No days picked yet"}</b>
-      <small>{start ? `${days} work day${days === 1 ? "" : "s"} (Sun–Thu)` : "Tap the first day, then the last day"}</small>
+      <small>{start ? `${days} work day${days === 1 ? "" : "s"} (Sat–Thu)` : "Tap the first day, then the last day"}</small>
       {late && <span className="late-tag">Late submission</span>}
     </div>
     <label>Reason<textarea rows={2} maxLength={200} value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }} placeholder={sick ? "e.g. Fever, saw a doctor" : "e.g. Family visit"} /></label>

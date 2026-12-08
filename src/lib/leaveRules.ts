@@ -30,7 +30,7 @@ export function leaveRequestError({ kind, start, end, reason, today, existing, w
   if (!start) return who ? "Pick the first day off on the calendar." : "Pick your first day off on the calendar.";
   const until = end || start;
   if (kind !== SICK_LEAVE && start < today) return "Only sick leave can be for past dates. Other leave must start today or later.";
-  if (workdaysIn(start, until).length === 0) return "Those dates fall on a weekend or public holiday, so there are no leave days to take.";
+  if (workdaysIn(start, until).length === 0) return "Those dates fall on a Friday or public holiday, so there are no leave days to take.";
   if (open(existing).some((r) => r.start! <= until && r.end! >= start)) return `${who ? `${who} already has` : "You already have"} a leave request covering some of these days.`;
   if (reason.trim().length < 3) return who ? "Add a short reason so the office knows why." : "Add a short reason so your manager knows why.";
   return "";

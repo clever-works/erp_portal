@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { localDateKey } from "@/lib/utils";
-import { holidayOn } from "@/lib/attendance";
+import { holidayOn, isWeeklyOff } from "@/lib/attendance";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-/** Saudi weekend. */
-export const isWeekend = (d: Date) => d.getDay() === 5 || d.getDay() === 6;
+/** Weekly day off: Friday only. Everyone works Saturday to Thursday (R, 2026-12-08). */
+export const isWeekend = (d: Date) => isWeeklyOff(d);
 
 /**
- * Month calendar for picking a date range. Business days (Sun–Thu) are clickable;
- * Friday and Saturday are shaded as the weekend, and Saudi public holidays (Eid, Founding Day, National Day)
+ * Month calendar for picking a date range. Workdays (Sat–Thu) are clickable;
+ * Friday is shaded as the weekly day off, and Saudi public holidays (Eid, Founding Day, National Day)
  * are marked and can't be picked. Click a start day, then an end day.
  * `minDate` (yyyy-mm-dd) disables earlier days, e.g. today for annual leave. `compact` is the phone portal layout.
  */
@@ -49,7 +49,7 @@ export default function DateRangeCalendar({ start, end, onChange, minDate, block
       <button type="button" className="iconbtn" aria-label="Next month" onClick={() => move(1)}><ChevronRight size={16} /></button>
     </div>
     <div className="range-cal-grid" role="grid">
-      {WEEKDAYS.map((w, i) => <span key={w} className={`range-cal-dow${i >= 5 ? " weekend" : ""}`}>{w}</span>)}
+      {WEEKDAYS.map((w, i) => <span key={w} className={`range-cal-dow${i === 5 ? " weekend" : ""}`}>{w}</span>)}
       {days.map((d, i) => {
         if (!d) return <span key={`b${i}`} />;
         const key = localDateKey(d);
@@ -60,7 +60,7 @@ export default function DateRangeCalendar({ start, end, onChange, minDate, block
         const edge = key === start || key === end;
         return <button type="button" key={key} disabled={disabled} onClick={() => pick(key)} title={holiday}
           className={["range-cal-day", weekend && "weekend", holiday && "holiday", inRange && "in-range", edge && "edge", key === today && "today", blocked.includes(key) && "blocked"].filter(Boolean).join(" ")}
-          aria-pressed={!!inRange} aria-label={`${d.toDateString()}${weekend ? ", weekend" : ""}${holiday ? `, public holiday: ${holiday}` : ""}${blocked.includes(key) ? ", already requested" : ""}`}>
+          aria-pressed={!!inRange} aria-label={`${d.toDateString()}${weekend ? ", weekly day off" : ""}${holiday ? `, public holiday: ${holiday}` : ""}${blocked.includes(key) ? ", already requested" : ""}`}>
           {d.getDate()}
         </button>;
       })}
@@ -68,7 +68,7 @@ export default function DateRangeCalendar({ start, end, onChange, minDate, block
     {monthHolidays.length > 0 && <p className="range-cal-holidays">{monthHolidays.join(" · ")}</p>}
     <div className="range-cal-key">
       <span><i className="k-work" /> Business day</span>
-      <span><i className="k-weekend" /> Weekend (Fri, Sat)</span>
+      <span><i className="k-weekend" /> Day off (Fri)</span>
       <span><i className="k-holiday" /> Public holiday</span>
       <span><i className="k-picked" /> Selected</span>
       {blocked.length > 0 && <span><i className="k-blocked" /> Already requested</span>}

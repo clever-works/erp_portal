@@ -176,6 +176,8 @@ export default function FieldPortal(props: FieldPortalProps) {
       <nav className="fp-actions" aria-label="Quick actions">
         {supervisor && <Tile icon={<Users />} label="My crew" onClick={() => setView("crew")} />}
         {supervisor && <Tile icon={<CalendarDays />} label="Worker leave" onClick={() => setView("worker-leave")} />}
+        <Tile icon={<CalendarDays />} label="Leave" onClick={() => setView("leave")} />
+        <Tile icon={<Receipt />} label="Expenses" onClick={() => setView("expenses")} />
         <Tile icon={<Wallet />} label="Payslips" onClick={() => setView("payslips")} />
         <Tile icon={<FileText />} label="Documents" onClick={() => setView("documents")} alert={!!docAlert} />
         <Tile icon={<Megaphone />} label="News" onClick={() => setView("news")} />

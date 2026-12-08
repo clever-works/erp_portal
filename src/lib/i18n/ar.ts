@@ -130,7 +130,7 @@ export const AR: Record<string, string> = {
   "Request time off": "طلب إجازة", "New leave request": "طلب إجازة جديد", "No leave requests yet.": "لا توجد طلبات إجازة بعد.",
   "My leave history": "سجل إجازاتي", "Leave history": "سجل الإجازات", "Every request you've made, newest first, with its status": "كل طلباتك، الأحدث أولًا، مع حالتها",
   "Past dates can only be selected for Sick leave.": "يمكن اختيار التواريخ السابقة للإجازة المرضية فقط.",
-  "Pick your days on the calendar. Weekends (Friday and Saturday) and public holidays aren't counted.": "اختر أيامك من التقويم. لا تُحتسب عطلة نهاية الأسبوع (الجمعة والسبت) والعطل الرسمية.",
+  "Pick your days on the calendar. Fridays and public holidays aren't counted.": "اختر أيامك من التقويم. لا تُحتسب أيام الجمعة والعطل الرسمية.",
   "Sick leave filed after the dates had passed": "إجازة مرضية قُدّمت بعد انقضاء التواريخ", "Already requested": "تم الطلب مسبقًا",
   "Business day": "يوم عمل", "Public holiday": "عطلة رسمية", "Work from home request": "طلب عمل من المنزل", "Work from home requests": "طلبات العمل من المنزل",
   "Request work from home": "طلب عمل من المنزل", "My work from home requests": "طلباتي للعمل من المنزل",
@@ -333,10 +333,38 @@ export const AR: Record<string, string> = {
   // ---------- Worker dashboard (2026-12-08) ----------
   "Request leave": "طلب إجازة", "Claim expense": "مطالبة مصروفات", "Overtime this month": "العمل الإضافي هذا الشهر", "Updates for your team": "تحديثات لفريقك", "Everything else, one tap away": "كل شيء آخر بنقرة واحدة", "View leave": "عرض الإجازات", "Not checked in": "لم يسجل الحضور", "Day complete": "اكتمل اليوم", "Day off": "يوم إجازة",
   "Open requests": "الطلبات المفتوحة",
+  // ---------- Contract workers (2026-12-08) ----------
+  "Contract workers": "عمال العقود", "Add contract worker": "إضافة عامل عقد", "Active contract workers": "عمال العقود النشطون", "Daily cost": "التكلفة اليومية", "Payments waiting for you": "مدفوعات بانتظارك", "Approved this month": "المعتمد هذا الشهر", "Request payment": "طلب دفعة", "End contract": "إنهاء العقد", "Pay basis": "أساس الدفع", "Day rate": "الأجر اليومي", "Iqama ID": "رقم الإقامة", "Daily": "يومي", "Weekly": "أسبوعي", "Monthly": "شهري", "Ended": "منتهي", "Per-day salary (SAR)": "الأجر اليومي (ريال)", "Full name": "الاسم الكامل", "Wages": "الأجور", "Amount to pay": "المبلغ المستحق", "Reject payment": "رفض الدفعة", "all active workers, one day": "كل العمال النشطين، ليوم واحد", "after both approvals": "بعد الموافقتين", "your approval comes first": "موافقتك أولًا", "approved by their manager": "وافق عليها مديرهم", "Not on a project yet": "ليس على مشروع بعد", "All projects": "كل المشاريع",
+  "Daily attendance": "الحضور اليومي", "Half day": "نصف يوم", "Not marked": "لم يُسجل", "Mark the rest present": "تسجيل البقية حاضرين",
+  "Day off (Fri)": "يوم الراحة (الجمعة)", "Friday is the weekly day off.": "الجمعة هي يوم الراحة الأسبوعي.",
+  // Assets page and vehicles (2026-12-08)
+  "Assets": "الأصول", "Vehicle": "المركبة", "Vehicles": "المركبات", "Add vehicle": "إضافة مركبة", "Add a vehicle": "إضافة مركبة", "Add material": "إضافة مادة",
+  "Driver": "السائق", "Registration": "الاستمارة", "Insurance": "التأمين", "No driver": "بدون سائق", "Yard": "في الساحة",
+  "In use": "قيد الاستخدام", "Under maintenance": "تحت الصيانة", "Any status": "كل الحالات", "Materials": "المواد",
+  "Pickup": "بيك أب", "Van": "فان", "Bus": "حافلة", "Truck": "شاحنة", "Crane truck": "شاحنة رافعة", "Car": "سيارة",
+  "Vehicle papers due": "وثائق مركبات مستحقة", "Low or out of stock": "منخفض أو نافد", "Search assets": "البحث في الأصول",
+  "Search plate, model or driver…": "ابحث باللوحة أو الطراز أو السائق…", "Search asset, plate or category…": "ابحث بالأصل أو اللوحة أو الفئة…",
+  "Plate number": "رقم اللوحة", "Make": "الشركة المصنعة", "Model": "الطراز", "Model year": "سنة الصنع",
+  "Registration (Istimara) expiry": "انتهاء الاستمارة", "Insurance expiry": "انتهاء التأمين", "Odometer (km, optional)": "عداد المسافة (كم، اختياري)",
+  "Notes (optional)": "ملاحظات (اختياري)", "Not on a project (yard)": "ليست في مشروع (الساحة)",
+  "Plate, driver, project, and when the registration (Istimara) and insurance run out.": "اللوحة والسائق والمشروع وموعد انتهاء الاستمارة والتأمين.",
+  "No vehicles match these filters.": "لا توجد مركبات تطابق هذه الفلاتر.", "registration or insurance, next 30 days": "الاستمارة أو التأمين خلال 30 يومًا",
+  "Company vehicles and site materials: who drives what, when papers expire, and what stock is running low.": "مركبات الشركة ومواد المواقع: من يقود ماذا، ومتى تنتهي الوثائق، وما المخزون المنخفض.",
+  "A company vehicle. You will see a warning 30 days before its papers run out.": "مركبة تابعة للشركة. سيظهر تنبيه قبل 30 يومًا من انتهاء وثائقها.",
+  "Enter the plate number.": "أدخل رقم اللوحة.", "Enter the make and model, e.g. Toyota Hilux.": "أدخل الشركة والطراز، مثل تويوتا هايلكس.",
+  "Enter a valid model year.": "أدخل سنة صنع صحيحة.", "Enter the registration (Istimara) expiry date.": "أدخل تاريخ انتهاء الاستمارة.", "Enter the insurance expiry date.": "أدخل تاريخ انتهاء التأمين.",
 };
 
 /** Text with a number in it ("12 days", "3 pending") is matched by these patterns. */
 export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
+  // Assets and vehicles (2026-12-08)
+  [/^(\d+) assets?$/, (n) => `${n} أصول`],
+  [/^(\d+) assets? exported$/, (n) => `تم تصدير ${n} أصول`],
+  [/^(\d+) in use · (\d+) in the workshop$/, (a, b) => `${a} قيد الاستخدام · ${b} في الورشة`],
+  [/^(\d+) already expired$/, (n) => `${n} منتهية بالفعل`],
+  [/^(\d+) days? ago$/, (n) => `منذ ${n} يوم`],
+  [/^in (\d+) days?$/, (n) => `خلال ${n} يوم`],
+  [/^(.+) is already on the list\.$/, (x) => `${x} موجودة بالفعل في القائمة.`],
   // Worker dashboard (2026-12-08)
   [/^of (\d+) days this year$/, (n) => `من ${n} يومًا هذا العام`],
   [/^of (\d+) workdays this month$/, (n) => `من ${n} يوم عمل هذا الشهر`],
@@ -389,6 +417,9 @@ export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
   [/^Good (morning|afternoon|evening), (.+)$/, (part, name) => `${part === "morning" ? "صباح الخير" : "مساء الخير"}، ${name}`],
   [/^(\d+) min ago$/, (n) => `منذ ${n} دقيقة`],
   [/^(\d+) hours? ago$/, (n) => `منذ ${n} ساعة`],
+  // Generic fallbacks, kept last so specific patterns win
+  [/^Edit (.+)$/, (x) => `تعديل ${x}`],
+  [/^(.+) updated$/, (x) => `تم تحديث ${x}`],
 ];
 
 const sites = (n?: string, today = false) => (n ? ` ${n} مواقع نشطة${today ? " اليوم" : ""}.` : "");
