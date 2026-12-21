@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, Clock3, FileText, Home, Timer, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench, UserRound } from "lucide-react";
-import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool } from "@/lib/types";
+import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool, WorkerDocument } from "@/lib/types";
 import { claimStatus, payMonthFor, paydayOf } from "@/lib/finance";
 import { formatSAR } from "@/lib/payroll";
 import Badge from "@/components/ui/Badge";
@@ -22,6 +22,7 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
 import MiniDonut from "@/components/ui/MiniDonut";
 import HeroTile from "@/components/dashboard/HeroTile";
+import PersonalInfoCard from "@/components/dashboard/PersonalInfoCard";
 import { todayLabel } from "@/lib/utils";
 
 export type FieldPortalProps = {
@@ -32,6 +33,7 @@ export type FieldPortalProps = {
   claims: ExpenseClaim[]; payroll: PayrollRecords; onClaim: (draft: ClaimDraft) => void;
   /** The approving manager, shown on My profile. */
   reportsTo?: Employee;
+  onAddDocument: (doc: WorkerDocument) => void;
   notify: (message: string) => void; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 };
 type View = "profile" | "home" | "expenses" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
@@ -88,7 +90,7 @@ export default function FieldPortal(props: FieldPortalProps) {
       case "expenses": return back("Expenses", <ExpenseView sites={mySites} claims={props.claims.filter((c) => c.employeeId === me.id).sort((a, b) => b.date.localeCompare(a.date)).map((claim) => ({ claim, status: approvalLabel(claim, claimStatus(claim, props.payroll)) }))}
         onSubmit={(draft) => { props.onClaim(draft); setView("home"); }} />);
       case "profile": return back("My profile", <>
-        <MyProfilePage compact me={me} account={user} reportsTo={props.reportsTo} />
+        <MyProfilePage compact me={me} account={user} reportsTo={props.reportsTo} leaves={leaves} tools={props.tools} notify={notify} onAddDocument={props.onAddDocument} />
         <button type="button" className="fp-btn ghost wide fp-signout" onClick={onSignOut}><LogOut size={18} /> Sign out</button>
       </>);
       case "documents": return back("My documents", <DocumentsView me={me} />);
@@ -132,7 +134,7 @@ export default function FieldPortal(props: FieldPortalProps) {
    * Worker dashboard in the same style as the office staff dashboard (R, 2026-12-08): hero greeting with clock,
    * today's job and check-in, stat cards with charts, requests, news and quick actions. Stacks into one column on a phone.
    */
-  const home = () => <Bento>
+  const home = () => <Bento modern>
     {docAlert && <button className="fp-alert span-12" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
 
     <HeroTile className="span-7 fp-hero" eyebrow={todayLabel()} title={`Hello ${firstName} 👋`}
@@ -152,6 +154,8 @@ export default function FieldPortal(props: FieldPortalProps) {
       </>}
       <div className="fp-check-area">{checkBlock()}</div>
     </Card>
+
+    <PersonalInfoCard wide className="span-12" user={user} employees={props.employees} onOpenProfile={() => setView("profile")} />
 
     <StatCard className="span-4" label="Annual leave balance" value={`${leaveLeft} days`} hint={`of ${ANNUAL_LEAVE_DAYS} days this year`}
       chart={<MiniDonut label="Annual leave" center={`${Math.round((leaveLeft / ANNUAL_LEAVE_DAYS) * 100)}%`} segments={[{ label: "Left", value: leaveLeft, color: "var(--primary)" }, { label: "Used", value: ANNUAL_LEAVE_DAYS - leaveLeft, color: "var(--chart-warm)" }]} />} />

@@ -9,6 +9,7 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 import StatCard from "@/components/ui/StatCard";
 import EmployeeTable from "@/components/employees/EmployeeTable";
 import HeroTile from "./HeroTile";
+import PersonalInfoCard from "./PersonalInfoCard";
 import WorkforceChart from "./WorkforceChart";
 import AttendanceRing from "./AttendanceRing";
 import LeaveRequestsCard from "./LeaveRequestsCard";
@@ -50,13 +51,14 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
     docAlerts > 0 && <b key="docs">{docAlerts} employee {docAlerts === 1 ? "document" : "documents"}</b>,
   ].filter(Boolean);
 
-  return <Bento>
-    <HeroTile className="span-6 rows-2" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
+  return <Bento modern>
+    <HeroTile className="span-8" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
       subtitle={asks.length ? <>{asks.length === 2 ? <>{asks[0]} and {asks[1]}</> : asks[0]} {asks.length === 1 && pendingCount + docAlerts === 1 ? "needs" : "need"} your attention today.{showSites && ` ${activeSites.length} sites are active.`}</> : <>All caught up.{showSites && ` ${activeSites.length} sites are active today.`}</>}
       actions={asks.length === 0 ? undefined : <>
         {pendingCount > 0 && <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button>}
         {docAlerts > 0 && <button className="primary" onClick={() => onNavigate("Employee documents")}><FileWarning size={15} /> Check documents</button>}
       </>} />
+    <PersonalInfoCard className="span-4" user={user} employees={employees} onOpenProfile={() => onNavigate("My profile")} />
 
     <StatCard className="span-3" label="Total employees" value={String(headcount)} change="+12.5%" hint="vs. last month" icon={Users} tone="indigo" onClick={link("Employees")} />
     <StatCard className="span-3" label="Departments" value="12" change="+2" hint="new this quarter" icon={Building2} tone="sky" onClick={link("Departments")} />

@@ -7,6 +7,7 @@ import { expenseCategories } from "@/lib/finance";
 import { daysLeftLabel, daysUntil, expiryStatus, formatDate } from "@/lib/documents";
 import { breakdown, formatSAR, recentPeriods } from "@/lib/payroll";
 import { downloadPayslip } from "@/lib/payslip";
+import { shrinkPhoto } from "@/lib/photo";
 import { formatRange, workdaysIn } from "@/lib/wfh";
 import { SICK_LEAVE, blockedLeaveDays, isLateSubmission, leaveRequestError, readLeaveAttachment } from "@/lib/leaveRules";
 import Badge from "@/components/ui/Badge";
@@ -151,29 +152,6 @@ export function ReportView({ me, sites, preset, incidents, onSend }: { me: Emplo
 }
 
 export type ClaimDraft = { category: string; amount: number; projectId?: string; description: string; receipt?: StoredFile };
-
-/** Phone photos are large: shrink the bill to at most 1200 px as a JPEG so it fits in this browser's storage. */
-function shrinkPhoto(file: File): Promise<StoredFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => {
-      const dataUrl = String(reader.result);
-      if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return resolve({ name: file.name, type: file.type, dataUrl });
-      const img = new Image();
-      img.onerror = () => resolve({ name: file.name, type: file.type, dataUrl });
-      img.onload = () => {
-        const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
-        canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve({ name: file.name.replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", dataUrl: canvas.toDataURL("image/jpeg", 0.7) });
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 /** Send a bill for something paid for the job: photo, amount, what for. Then this person's claims and their status. */
 export function ExpenseView({ sites, claims, onSubmit }: { sites: Project[]; claims: { claim: ExpenseClaim; status: string }[]; onSubmit: (draft: ClaimDraft) => void }) {

@@ -5,6 +5,7 @@ import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { demoUsers } from "@/lib/data";
 import type { DemoUser } from "@/lib/types";
 import Brand from "@/components/layout/Brand";
+import { CodeField } from "@/components/employees/ProfileSecurity";
 import LoginShowcase from "./LoginShowcase";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
 
@@ -21,10 +22,24 @@ type LoginScreenProps = {
   onPasswordChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDemoFill: (user: DemoUser) => void;
+  /** Set after the password is accepted for someone who turned on two-factor: asks for the code from their app. */
+  twoFactor?: { busy: boolean; onSubmit: (code: string) => void; onCancel: () => void };
 };
 
+/** Second sign-in step: the code from the person's authenticator app. */
+function TwoFactorStep({ error, busy, onSubmit, onCancel }: { error: string; busy: boolean; onSubmit: (code: string) => void; onCancel: () => void }) {
+  const [code, setCode] = useState("");
+  return <form onSubmit={(event) => { event.preventDefault(); if (code.length === 6) onSubmit(code); }}>
+    <p className="form-hint">Enter the 6-digit code from your authenticator app.</p>
+    <CodeField id="login-code" value={code} onChange={setCode} />
+    {error && <p className="auth-error" role="alert">{error}</p>}
+    <button className="primary auth-submit" type="submit" disabled={busy || code.length !== 6}>Sign in <ArrowRight size={16} aria-hidden="true" /></button>
+    <button type="button" className="linkbtn" onClick={onCancel}>Back</button>
+  </form>;
+}
+
 /** Sign-in page: animated colour backdrop, floating product preview, and a glass sign-in card (the account decides which portal opens). */
-export default function LoginScreen({ dark = false, email, password, error, onEmailChange, onPasswordChange, onSubmit, onDemoFill }: LoginScreenProps) {
+export default function LoginScreen({ dark = false, email, password, error, onEmailChange, onPasswordChange, onSubmit, onDemoFill, twoFactor }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   return <main className={`auth-page${dark ? " dark" : ""}`}>
@@ -48,7 +63,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
         <LanguageToggle className="auth-lang" />
         <Brand variant="logo" className="auth-card-brand" />
         <h2 id="sign-in-title">Welcome back</h2>
-        <form onSubmit={onSubmit}>
+        {twoFactor ? <TwoFactorStep error={error} {...twoFactor} /> : <><form onSubmit={onSubmit}>
           <label className="field">
             <span>Work email</span>
             <span className="field-box"><Mail size={16} aria-hidden="true" /><input id="login-email" type="email" autoComplete="username" placeholder="you@company.com" required value={email} onChange={(event) => onEmailChange(event.target.value)} /></span>
@@ -70,7 +85,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
             <b>{ROLE_SHORT[user.role]}</b><span>{user.email}</span><code>{user.password}</code>
           </button>)}
         </div>
-        <p className="auth-note">Demo sign-in only. It is stored in this browser and not connected to a server.</p>
+        <p className="auth-note">Demo sign-in only. It is stored in this browser and not connected to a server.</p></>}
       </div>
     </section>
   </main>;

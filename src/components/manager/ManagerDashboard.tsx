@@ -9,17 +9,18 @@ import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import ListRow from "@/components/ui/ListRow";
 import HeroTile from "@/components/dashboard/HeroTile";
+import PersonalInfoCard from "@/components/dashboard/PersonalInfoCard";
 import QuickLinks from "@/components/dashboard/QuickLinks";
 
 type Props = {
-  user: DemoUser; team: Employee[]; projects: Project[]; crew: CrewAssignment[];
+  user: DemoUser; employees: Employee[]; team: Employee[]; projects: Project[]; crew: CrewAssignment[];
   /** The team's requests waiting for this manager. */
   waitingLeave: Leave[]; waitingLetters: LetterRequest[]; waitingClaims: ExpenseClaim[];
   onNavigate: (page: string) => void; onSelectEmployee: (employee: Employee) => void;
 };
 
 /** Manager home: what is waiting for their approval, their team and where each person is working. */
-export default function ManagerDashboard({ user, team, projects, crew, waitingLeave, waitingLetters, waitingClaims, onNavigate, onSelectEmployee }: Props) {
+export default function ManagerDashboard({ user, employees, team, projects, crew, waitingLeave, waitingLetters, waitingClaims, onNavigate, onSelectEmployee }: Props) {
   const waiting = waitingLeave.length + waitingLetters.length + waitingClaims.length;
   const siteOf = (id: string) => projects.find((p) => p.id === crew.find((c) => c.employeeId === id)?.projectId);
   const onSite = team.filter((e) => siteOf(e.id)).length;
@@ -32,14 +33,15 @@ export default function ManagerDashboard({ user, team, projects, crew, waitingLe
     ...waitingClaims.map((c) => { const who = team.find((e) => e.id === c.employeeId); return { key: `c${c.id}`, page: "Expense claims", initials: who?.initials ?? "?", color: who?.color ?? "", title: nameOf(c.employeeId), detail: `${c.category} claim · ${formatSAR(c.amount)}` }; }),
   ];
 
-  return <Bento>
-    <HeroTile className="span-6 rows-2" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
+  return <Bento modern>
+    <HeroTile className="span-8" eyebrow={todayLabel()} title={`Hello ${user.name.split(" ")[0]} 👋`}
       subtitle={waiting ? <><b>{waiting} {waiting === 1 ? "request" : "requests"}</b> from your team {waiting === 1 ? "is" : "are"} waiting for your approval. Approved requests go on to Admin for the final decision.</> : <>All caught up. Nothing from your team is waiting for you.</>}
       actions={waiting === 0 ? undefined : <>
         {waitingLeave.length > 0 && <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button>}
         {waitingLetters.length > 0 && <button className="primary" onClick={() => onNavigate("Letter requests")}><FileSignature size={15} /> Review letters</button>}
         {waitingClaims.length > 0 && <button className="primary" onClick={() => onNavigate("Expense claims")}><Receipt size={15} /> Review claims</button>}
       </>} />
+    <PersonalInfoCard className="span-4" user={user} employees={employees} onOpenProfile={() => onNavigate("My profile")} />
 
     <StatCard className="span-3" label="My team" value={String(team.length).padStart(2, "0")} hint={`${team.filter((e) => e.status === "On leave").length} on leave`} icon={Users} tone="indigo" onClick={() => onNavigate("My team")} />
     <StatCard className="span-3" label="Waiting for you" value={String(waiting).padStart(2, "0")} hint="leave, letters and claims" icon={CalendarDays} tone="amber" onClick={() => onNavigate(waitingLeave.length ? "Leave management" : waitingLetters.length ? "Letter requests" : "Expense claims")} />
