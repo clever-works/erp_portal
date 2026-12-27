@@ -731,7 +731,7 @@ export default function ERPPortal() {
   if (!hydrated) return <div className="auth-loading" aria-label="Loading workspace"><span className="spinner" aria-hidden="true" />Loading workspace…</div>;
   // Approved time corrections are laid over the check-ins, so every attendance page shows the corrected times.
   setFieldMarks(withFixes(fieldMarks, timeFixes));
-  if (!authUser) { return <LoginScreen dark={dark} email={loginEmail} password={loginPassword} error={loginError} onEmailChange={setLoginEmail} onPasswordChange={setLoginPassword} onSubmit={signIn} onDemoFill={(user) => { setLoginEmail(user.email); setLoginPassword(user.password); setLoginError(""); }}
+  if (!authUser) { return <LoginScreen dark={dark} email={loginEmail} password={loginPassword} error={loginError} onEmailChange={setLoginEmail} onPasswordChange={setLoginPassword} onSubmit={signIn}
     twoFactor={codeFor ? { busy: codeBusy, onSubmit: (code) => void submitCode(code), onCancel: () => { setLoginError(""); signOut(); } } : undefined} />; }
 
   // Supervisors and site workers get their own simple phone-first portal.

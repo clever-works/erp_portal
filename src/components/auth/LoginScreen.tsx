@@ -7,14 +7,6 @@ import { CodeField } from "@/components/employees/ProfileSecurity";
 import LoginShowcase from "./LoginShowcase";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
 
-/** Test accounts that fill in the form with one tap. They are real database logins, so remove this list before the portal goes live. */
-export type TestLogin = { label: string; email: string; password: string };
-const testLogins: TestLogin[] = [
-  { label: "Admin", email: "cleversadmin@acme.co", password: "CleversAdmin123!" },
-  { label: "Manager", email: "cleversmanager@acme.co", password: "CleversManager123!" },
-  { label: "Worker", email: "cleverssiteworker@acme.co", password: "CleversSiteWorker123!" },
-];
-
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */
   dark?: boolean;
@@ -24,7 +16,6 @@ type LoginScreenProps = {
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onDemoFill: (login: TestLogin) => void;
   /** Set after the password is accepted for someone who turned on two-factor: asks for the code from their app. */
   twoFactor?: { busy: boolean; onSubmit: (code: string) => void; onCancel: () => void };
 };
@@ -42,7 +33,7 @@ function TwoFactorStep({ error, busy, onSubmit, onCancel }: { error: string; bus
 }
 
 /** Sign-in page: animated colour backdrop, floating product preview, and a glass sign-in card (the account decides which portal opens). */
-export default function LoginScreen({ dark = false, email, password, error, onEmailChange, onPasswordChange, onSubmit, onDemoFill, twoFactor }: LoginScreenProps) {
+export default function LoginScreen({ dark = false, email, password, error, onEmailChange, onPasswordChange, onSubmit, twoFactor }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   return <main className={`auth-page${dark ? " dark" : ""}`}>
@@ -82,13 +73,6 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="primary auth-submit" type="submit">Sign in <ArrowRight size={16} aria-hidden="true" /></button>
         </form>
-
-        <div className="demo-logins">
-          <p>Demo logins</p>
-          {testLogins.map((user) => <button type="button" key={user.email} onClick={() => onDemoFill(user)}>
-            <b>{user.label}</b><span>{user.email}</span><code>{user.password}</code>
-          </button>)}
-        </div>
         <p className="auth-note">Everything you see and change is kept in the company database.</p></>}
       </div>
     </section>

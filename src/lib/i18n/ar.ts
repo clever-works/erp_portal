@@ -26,7 +26,6 @@ export const AR: Record<string, string> = {
   "workspace.": "واحدة هادئة.", "HR, attendance, leave, projects, inventory and finance, all in one fast, friendly portal.": "الموارد البشرية والحضور والإجازات والمشاريع والمخزون والمالية، كلها في بوابة واحدة سريعة وسهلة.",
   "Welcome back": "مرحبًا بعودتك", "Work email": "البريد الإلكتروني للعمل", "Password": "كلمة المرور", "Sign in": "تسجيل الدخول",
   "Enter your password": "أدخل كلمة المرور", "Show password": "إظهار كلمة المرور", "Hide password": "إخفاء كلمة المرور",
-  "Demo logins": "حسابات تجريبية",
   "Designed by": "تصميم", "Team members": "أعضاء الفريق", "Present today": "الحاضرون اليوم", "Headcount growth": "نمو عدد الموظفين",
   "3 leave requests": "3 طلبات إجازة", "waiting for approval": "بانتظار الموافقة", "Admin": "المسؤول", "HR": "الموارد البشرية",
   "Office": "المكتب", "Supervisor": "المشرف", "Worker": "عامل", "Manager": "المدير المباشر", "Invalid email or password.": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
