@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Supabase connection (R, 2026-12-13). The URL and publishable key come from `.env.local`
- * (never committed). Without them the portal keeps working from browser storage only.
+ * (never committed). Without them nobody can sign in: all data is in the database.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -13,10 +13,10 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
  */
 export const supabase: SupabaseClient | null = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
 
-/** Deletes sign-ins that earlier versions of the portal saved in this browser. */
-export function clearSavedSignIn() {
+/** Deletes portal data, settings and sign-ins that earlier versions of the portal saved in this browser. */
+export function clearSavedBrowserData() {
   try {
-    localStorage.removeItem("nexus-auth");
+    ["nexus-erp", "nexus-settings", "nexus-auth"].forEach((name) => localStorage.removeItem(name));
     // Supabase's default name for a saved session.
     if (url) localStorage.removeItem(`sb-${new URL(url).hostname.split(".")[0]}-auth-token`);
   } catch { /* storage is blocked, so nothing was saved */ }

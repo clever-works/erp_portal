@@ -133,7 +133,7 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
     const due = dueOf(i);
     return <tr key={i.id}>
       <td className="nowrap"><strong className="strong-cell">{i.id}</strong></td>
-      {withPo && !one && <td className="nowrap"><button className="linkbtn" onClick={() => o && showClient(o.clientId)}>{clientOf(o?.clientId ?? "")?.name ?? "—"}</button></td>}
+      {withPo && !one && <td><button className="linkbtn" onClick={() => o && showClient(o.clientId)}>{clientOf(o?.clientId ?? "")?.name ?? "—"}</button></td>}
       {withPo && <td className="nowrap">{o?.number ?? "—"}</td>}
       <td className="nowrap muted-cell">{formatDate(i.date)}</td>
       <td className="nowrap muted-cell">{formatDate(i.dueDate)}</td>
@@ -207,8 +207,8 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
           <thead><tr><th scope="col">Client ID</th><th scope="col">Client</th><th scope="col">Contact person</th><th scope="col">Phone</th><th scope="col">City</th><th scope="col">VAT no.</th><th scope="col">POs</th><th scope="col">PO value</th><th scope="col">Invoiced</th><th scope="col">Not invoiced yet</th><th scope="col">Paid</th><th scope="col">Balance due</th><th scope="col">Overdue</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{visible.map(({ client: c, orders: os, totals: t }) => <tr key={c.id}>
             <td className="nowrap muted-cell">{c.id}</td>
-            <td className="nowrap"><button className="person-link" onClick={() => showClient(c.id)}>{c.name}</button></td>
-            <td className="nowrap">{c.contactPerson}</td>
+            <td><button className="person-link" onClick={() => showClient(c.id)}>{c.name}</button></td>
+            <td>{c.contactPerson}</td>
             <td className="nowrap">{c.phone}</td>
             <td>{c.city}</td>
             <td className="nowrap muted-cell">{c.vatNumber ?? "—"}</td>
@@ -243,7 +243,7 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
             return <Fragment key={o.id}>
               <tr className="po-row">
                 <td className="nowrap"><button className="person-link po-toggle" aria-expanded={expanded} onClick={flip}>{expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}{o.number}</button></td>
-                {!one && <td className="nowrap"><button className="linkbtn" onClick={() => showClient(o.clientId)}>{clientOf(o.clientId)?.name ?? "—"}</button></td>}
+                {!one && <td><button className="linkbtn" onClick={() => showClient(o.clientId)}>{clientOf(o.clientId)?.name ?? "—"}</button></td>}
                 <td>{o.description}</td>
                 <td>{projectName(o.projectId) ?? "—"}</td>
                 <td className="nowrap muted-cell">{formatDate(o.date)}</td>

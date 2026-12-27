@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Building2, Check, CircleDollarSign, Download, FileImage, HandCoins, Receipt, X } from "lucide-react";
-import type { CrewAssignment, Employee, ExpenseClaim, Material, PayrollRecords, Project } from "@/lib/types";
+import type { CrewAssignment, Employee, ExpenseClaim, Material, OvertimeApproval, PayrollRecords, Project } from "@/lib/types";
 import { claimStatus, materialCostBySite, monthLabel, monthRange, paydayOf, payrollLines, payrollMonths } from "@/lib/finance";
 import { formatDate } from "@/lib/documents";
 import { formatSAR } from "@/lib/payroll";
@@ -21,7 +21,7 @@ import { approvalLabel, awaitingAdmin, reviewNote } from "@/lib/approvals";
 
 type Props = {
   employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; claims: ExpenseClaim[]; materials: Material[];
-  records: PayrollRecords;
+  records: PayrollRecords; overtime: OvertimeApproval[];
   onDecide: (id: number, status: "Approved" | "Rejected", note?: string) => void; onOpenPayroll: () => void; notify: (message: string) => void;
 };
 type Tab = "claims" | "salaries" | "projects";
@@ -31,9 +31,9 @@ const num = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2,
 const sar = (n: number) => formatSAR(Math.round(n * 100) / 100).replace(/\.00$/, "");
 
 /** Admin Finance: expense claims to approve, salary payments by month, and what each project cost. */
-export default function FinancePanel({ employees, projects, crew, claims, materials, records, onDecide, onOpenPayroll, notify }: Props) {
+export default function FinancePanel({ employees, projects, crew, claims, materials, records, overtime, onDecide, onOpenPayroll, notify }: Props) {
   const [tab, setTab] = useState<Tab>("claims");
-  const months = payrollMonths();
+  const months = payrollMonths(records);
   const [month, setMonth] = useState(months[0]);
   const [claimFilter, setClaimFilter] = useState("All");
   const [query, setQuery] = useState("");
@@ -44,12 +44,12 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
   const site = (id?: string) => projects.find((p) => p.id === id)?.name ?? "—";
   // Claims still with the employee's manager are not Admin's to decide yet.
   const pending = claims.filter(awaitingAdmin);
-  const salaries = months.map((m) => { const lines = payrollLines(employees, claims, records, m); return { month: m, lines, net: lines.reduce((s, l) => s + l.net, 0), paid: lines.filter((l) => l.entry.status === "Paid"), approved: lines.filter((l) => l.entry.status === "Approved").length }; });
+  const salaries = months.map((m) => { const lines = payrollLines(employees, claims, records, m, overtime); return { month: m, lines, net: lines.reduce((s, l) => s + l.net, 0), paid: lines.filter((l) => l.entry.status === "Paid"), approved: lines.filter((l) => l.entry.status === "Approved").length }; });
   const current = salaries[0];
 
   // Project costs for the chosen month: labour from timesheets, approved site claims, materials sent to the site.
   const { start, end } = monthRange(month);
-  const sheet = timesheetRows(employees, projects, crew, start, end);
+  const sheet = timesheetRows(employees, projects, crew, start, end, overtime);
   const materialCost = materialCostBySite(materials, month);
   const costs = projects.map((p) => {
     const labour = sheet.filter((r) => r.projectId === p.id).reduce((s, r) => s + r.labourCost, 0);
@@ -63,8 +63,8 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
   const allLabour = useMemo(() => {
     const first = projects.reduce((min, p) => (p.start < min ? p.start : min), localDateKey(new Date()));
     const [y, m, d] = first.split("-").map(Number);
-    return timesheetRows(employees, projects, crew, new Date(y, m - 1, d), new Date());
-  }, [employees, projects, crew]);
+    return timesheetRows(employees, projects, crew, new Date(y, m - 1, d), new Date(), overtime);
+  }, [employees, projects, crew, overtime]);
   const allMaterials = materialCostBySite(materials, ""); // "" matches every month
   const budgets = projects.filter((p) => p.status !== "Planned" || p.quote).map((p) => {
     const labour = allLabour.filter((r) => r.projectId === p.id).reduce((s, r) => s + r.labourCost, 0);
@@ -184,7 +184,7 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
 
     {tab === "projects" && <div className="section-gap" />}
     {tab === "projects" && <Card flush>
-      <PanelHeader padded title={`Project costs · ${monthLabel(month)}`} subtitle="Labour (days worked plus overtime), approved expense claims and materials sent to each site."
+      <PanelHeader padded title={`Project costs · ${monthLabel(month)}`} subtitle="Labour (days worked plus approved overtime), approved expense claims and materials sent to each site."
         action={<div className="row-actions"><select className="filterselect" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select><button className="outline small-btn" onClick={exportCosts}><Download size={14} aria-hidden="true" /> CSV</button></div>} />
       <Paged rows={costs} resetKey={month}>{(visible) => <div className="tablewrap" role="region" aria-label="Project costs" tabIndex={0}>
         <table className="table" aria-label="Project costs">

@@ -2,15 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { demoUsers } from "@/lib/data";
-import type { DemoUser } from "@/lib/types";
-import Brand from "@/components/layout/Brand";
+import Brand, { CleverWorks } from "@/components/layout/Brand";
 import { CodeField } from "@/components/employees/ProfileSecurity";
 import LoginShowcase from "./LoginShowcase";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
 
-/** Short role names for the demo logins list. Each account opens its own portal after sign-in. */
-const ROLE_SHORT = { admin: "Admin", hr: "HR", manager: "Manager", employee: "Office", supervisor: "Supervisor", worker: "Worker" } as const;
+/** Test accounts that fill in the form with one tap. They are real database logins, so remove this list before the portal goes live. */
+export type TestLogin = { label: string; email: string; password: string };
+const testLogins: TestLogin[] = [
+  { label: "Admin", email: "cleversadmin@acme.co", password: "CleversAdmin123!" },
+  { label: "Manager", email: "cleversmanager@acme.co", password: "CleversManager123!" },
+  { label: "Worker", email: "cleverssiteworker@acme.co", password: "CleversSiteWorker123!" },
+];
 
 type LoginScreenProps = {
   /** Follows the theme chosen inside the portal. */
@@ -21,7 +24,7 @@ type LoginScreenProps = {
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onDemoFill: (user: DemoUser) => void;
+  onDemoFill: (login: TestLogin) => void;
   /** Set after the password is accepted for someone who turned on two-factor: asks for the code from their app. */
   twoFactor?: { busy: boolean; onSubmit: (code: string) => void; onCancel: () => void };
 };
@@ -48,7 +51,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
     <div className="auth-blob blob-3" aria-hidden="true" />
 
     <section className="auth-intro-side">
-      <Brand variant="logo" className="auth-brand" />
+      <div><Brand variant="logo" className="auth-brand" /><p className="powered-by"><span>Powered by</span> <CleverWorks /></p></div>
       <div className="auth-headline">
         <p className="auth-kicker"><span className="pulse-dot" aria-hidden="true" /> Bcore · People &amp; operations</p>
         <h1>Your whole company, <em>one calm</em> workspace.</h1>
@@ -62,6 +65,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
       <div className="auth-card" aria-labelledby="sign-in-title">
         <LanguageToggle className="auth-lang" />
         <Brand variant="logo" className="auth-card-brand" />
+        <p className="powered-by auth-card-powered"><span>Powered by</span> <CleverWorks /></p>
         <h2 id="sign-in-title">Welcome back</h2>
         {twoFactor ? <TwoFactorStep error={error} {...twoFactor} /> : <><form onSubmit={onSubmit}>
           <label className="field">
@@ -81,11 +85,11 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
 
         <div className="demo-logins">
           <p>Demo logins</p>
-          {demoUsers.map((user) => <button type="button" key={user.email} onClick={() => onDemoFill(user)}>
-            <b>{ROLE_SHORT[user.role]}</b><span>{user.email}</span><code>{user.password}</code>
+          {testLogins.map((user) => <button type="button" key={user.email} onClick={() => onDemoFill(user)}>
+            <b>{user.label}</b><span>{user.email}</span><code>{user.password}</code>
           </button>)}
         </div>
-        <p className="auth-note">Demo sign-in only. It is stored in this browser and not connected to a server.</p></>}
+        <p className="auth-note">Everything you see and change is kept in the company database.</p></>}
       </div>
     </section>
   </main>;

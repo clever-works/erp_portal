@@ -1,6 +1,4 @@
 import type { ContractAttendance, ContractAttendanceStatus, ContractPayment, ContractWorker, WageBasis } from "./types";
-import { DEMO_MANAGER_ID } from "./data";
-import { isWorkday } from "./attendance";
 import { localDateKey } from "./utils";
 
 /**
@@ -29,18 +27,6 @@ export function daysBetween(from: string, to: string) {
 
 export const nextContractId = (workers: ContractWorker[]) => `CW-${String(workers.reduce((max, w) => Math.max(max, Number(w.id.replace(/\D/g, "")) || 0), 300) + 1)}`;
 
-export const seedContractWorkers: ContractWorker[] = [
-  { id: "CW-301", name: "Ramesh Kumar", mobile: "+966 55 310 4421", iqamaId: "2491 337 802", nationality: "Indian", wageBasis: "Daily", dayRate: 150, projectId: "PRJ-201", managerId: DEMO_MANAGER_ID, addedBy: "CleversManager", addedOn: day(-20), status: "Active" },
-  { id: "CW-302", name: "Abdul Karim", mobile: "+966 56 882 1093", iqamaId: "2510 448 019", nationality: "Bangladeshi", wageBasis: "Weekly", dayRate: 130, projectId: "PRJ-202", managerId: DEMO_MANAGER_ID, addedBy: "CleversManager", addedOn: day(-14), status: "Active" },
-  { id: "CW-303", name: "Joel Santos", mobile: "+966 54 207 5530", iqamaId: "2477 105 664", nationality: "Filipino", wageBasis: "Monthly", dayRate: 170, projectId: "PRJ-201", managerId: DEMO_MANAGER_ID, addedBy: "CleversManager", addedOn: day(-40), status: "Active" },
-];
-
-export const seedContractPayments: ContractPayment[] = [
-  { id: 9001, workerId: "CW-302", from: day(-13), to: day(-7), days: 6, amount: 780, requestedBy: "CleversManager", requestedOn: day(-6), status: "Pending", managerReview: { managerId: DEMO_MANAGER_ID, status: "Approved", by: "CleversManager", on: day(-6) } },
-  { id: 9002, workerId: "CW-301", from: day(-1), to: day(-1), days: 1, amount: 150, requestedBy: "CleversManager", requestedOn: day(-1), status: "Pending", managerReview: { managerId: DEMO_MANAGER_ID, status: "Pending" } },
-  { id: 9003, workerId: "CW-303", from: day(-40), to: day(-11), days: 26, amount: 4420, requestedBy: "CleversManager", requestedOn: day(-10), status: "Approved", managerReview: { managerId: DEMO_MANAGER_ID, status: "Approved", by: "CleversManager", on: day(-10) }, decidedBy: "CleversAdmin", decidedOn: day(-9) },
-];
-
 export const attendanceStatuses: ContractAttendanceStatus[] = ["Present", "Half day", "Absent"];
 const dayValue: Record<ContractAttendanceStatus, number> = { Present: 1, "Half day": 0.5, Absent: 0 };
 
@@ -49,11 +35,3 @@ export function daysWorked(attendance: ContractAttendance[], workerId: string, f
   return attendance.filter((a) => a.workerId === workerId && a.date >= from && a.date <= to).reduce((sum, a) => sum + dayValue[a.status], 0);
 }
 export const daysLabel = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} ${n === 1 ? "day" : "days"}`;
-
-/** Two weeks of marked days for the sample workers, so the sheet and payments have something to show. */
-export const seedContractAttendance: ContractAttendance[] = seedContractWorkers.flatMap((w, wi) => Array.from({ length: 14 }, (_, i): ContractAttendance | null => {
-  const d = new Date(); d.setDate(d.getDate() - (i + 1));
-  if (!isWorkday(d)) return null;
-  const status: ContractAttendanceStatus = (i + wi) % 9 === 4 ? "Absent" : (i + wi) % 7 === 3 ? "Half day" : "Present";
-  return { date: localDateKey(d), workerId: w.id, status, projectId: w.projectId, markedBy: "CleversManager" };
-}).filter((a): a is ContractAttendance => a !== null));

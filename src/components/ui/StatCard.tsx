@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
 export type StatTone = "indigo" | "sky" | "amber" | "emerald" | "violet" | "coral";
@@ -6,7 +6,7 @@ export type StatTone = "indigo" | "sky" | "amber" | "emerald" | "violet" | "cora
 /** KPI tile: label, big value, optional icon, trend chip and hint. */
 export default function StatCard({ label, value, icon: Icon, tone = "indigo", change, hint, className = "", chart, onClick }: { label: string; value: string; icon?: LucideIcon; tone?: StatTone; change?: string; hint?: string; className?: string; chart?: ReactNode; /** Makes the whole tile a button (same look). */ onClick?: () => void }) {
   const figure = <>
-    <div className="statvalue">{value}</div>
+    <div className="statvalue" style={{ "--chars": value.length } as CSSProperties}>{value}</div>
     <div className="trend">
       {change && <span className="trend-chip"><ArrowUpRight size={12} aria-hidden="true" />{change}</span>}
       {hint && <span>{hint}</span>}

@@ -1,4 +1,4 @@
-import { avatarTints, company } from "./data";
+import { company } from "./data";
 import { formatSAR, grossOf } from "./payroll";
 import { SimplePdf } from "./pdf";
 import { BRAND, BRAND_DEEP, drawFooter, drawHeader, GOLD, INK, LINE, MUTED, SOFT } from "./pdfTheme";
@@ -32,15 +32,6 @@ export function nextRefNo(requests: LetterRequest[], today = new Date()) {
   const prefix = `BC/HR/${year}/`;
   const used = requests.map((r) => r.refNo).filter((ref): ref is string => !!ref?.startsWith(prefix)).map((ref) => Number(ref.slice(prefix.length)) || 0);
   return `${prefix}${String(Math.max(0, ...used) + 1).padStart(4, "0")}`;
-}
-
-/** Demo requests so both sides of the page have something to show. */
-export function seedLetterRequests(): LetterRequest[] {
-  const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
-  return [
-    { id: 6001, employeeId: "EMP-1050", name: "Ahmed", initials: "AH", color: avatarTints[2], type: "Salary transfer letter", addressedTo: "Al Rajhi Bank", purpose: "Personal finance application", status: "Pending", requestedAt: daysAgo(1) },
-    { id: 6002, employeeId: "EMP-1046", name: "CleversStaff", initials: "ST", color: avatarTints[1], type: "Salary certificate", addressedTo: "To whom it may concern", purpose: "Renewing the apartment lease", status: "Approved", requestedAt: daysAgo(9), decidedOn: daysAgo(8).slice(0, 10), issuedOn: daysAgo(8).slice(0, 10), refNo: `BC/HR/${new Date().getFullYear()}/0001` },
-  ];
 }
 
 const longDate = (key?: string) => (key ? new Date(`${key.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");

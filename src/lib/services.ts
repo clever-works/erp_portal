@@ -19,30 +19,6 @@ export const requestText = (r: AnyRequest) => (isLetter(r) ? `Purpose: ${r.purpo
 export const requestInfo = (r: AnyRequest) => (isLetter(r) ? `${r.addressedTo}${r.refNo ? ` · Ref ${r.refNo}` : ""}` : r.start && r.end ? formatRange(r.start, r.end) : "");
 export const newestFirst = <T extends AnyRequest>(requests: T[]) => [...requests].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 
-const letterOptions: ServiceOption[] = letterTypes.map((t, i) => ({ id: 21 + i, name: t.name, hint: t.hint, dates: false, details: true, hidden: false }));
-
-/** The starting request options; Admin adds, edits or hides them on Service requests → Request options. */
-export const seedServiceOptions: ServiceOption[] = [
-  { id: 1, name: "Exit Re-Entry Visa - Single", hint: "To leave Saudi Arabia and come back once. Say where you are going.", dates: true, details: true, hidden: false },
-  { id: 2, name: "Exit Re-Entry Visa - Multiple", hint: "To leave and come back more than once. Say where you are going.", dates: true, details: true, hidden: false },
-  { id: 3, name: "Iqama Renewal", hint: "To renew your Iqama before it expires.", dates: false, details: false, hidden: false },
-  { id: 4, name: "Chamber of Commerce Attestation", hint: "To have a company letter stamped by the Chamber. Say which letter and who it is for.", dates: false, details: true, hidden: false },
-  { id: 5, name: "Passport Update", hint: "You have a new passport. Add the new number and attach a photo or PDF.", dates: false, details: true, hidden: false },
-  { id: 6, name: "Iqama Print", hint: "To get a printed Iqama card.", dates: false, details: false, hidden: false },
-  { id: 7, name: "ERP Details Update", hint: "To correct your details in this portal. Say what should change.", dates: false, details: true, hidden: false },
-  { id: 8, name: "Gosi Details Update", hint: "To correct your GOSI details. Say what should change.", dates: false, details: true, hidden: false },
-  { id: 10, name: "End of Service Benefits", hint: "To ask about or claim your end of service benefits.", dates: false, details: true, hidden: false },
-  { id: 11, name: "Hike Request", hint: "To ask for a salary increase. Say why.", dates: false, details: true, hidden: false },
-  { id: 12, name: "Business Mission", hint: "To travel for work. Say where and what for.", dates: true, details: true, hidden: false },
-  ...letterOptions,
-];
-
-/** Options saved before the letters joined the list: add the letters and drop "Employment Letter" (now "Employment certificate"). */
-export function withLetterOptions(options: ServiceOption[]): ServiceOption[] {
-  const missing = letterOptions.filter((l) => !options.some((o) => o.name === l.name));
-  return missing.length ? [...options.filter((o) => o.id !== 9), ...missing] : options;
-}
-
 export type ServiceDraft = { type: string; start?: string; end?: string; details: string; attachment?: StoredFile };
 
 /** Why this request can't be sent yet, or "" when it's fine. */

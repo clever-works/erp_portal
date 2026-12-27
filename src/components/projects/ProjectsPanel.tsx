@@ -83,7 +83,7 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
             <td className="muted-cell">{p.type}</td>
             <td>{nameOf(p.supervisorId)}</td>
             <td className="num-col"><span className="num-cell">{crewCount(p.id)}</span></td>
-            <td className="muted-cell">{formatDate(p.start)} – {formatDate(p.end)}</td>
+            <td className="muted-cell"><span className="nowrap">{formatDate(p.start)} –</span> <span className="nowrap">{formatDate(p.end)}</span></td>
             <td><Badge value={p.status} /></td>
             <td className="actions-col"><TableActionMenu label={p.name}>
               <button onClick={() => setOpenId(p.id)}>Edit</button>

@@ -88,8 +88,8 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
             <td>{t.status === "Issued" ? projectName(t.projectId) ?? "—" : "—"}</td>
             <td>{t.status === "Issued" ? personName(t.employeeId) ?? "—" : "—"}</td>
             <td>{t.status === "Issued" ? managerName(t) ?? "—" : "—"}</td>
-            <td className="muted-cell">{t.status === "Issued" ? formatDate(t.issuedOn ?? "") : "—"}</td>
-            <td className={overdue(t) ? "danger-cell" : "muted-cell"}>{t.status === "Issued" && t.dueBack ? formatDate(t.dueBack) : "—"}</td>
+            <td className="nowrap muted-cell">{t.status === "Issued" ? formatDate(t.issuedOn ?? "") : "—"}</td>
+            <td className={`nowrap ${overdue(t) ? "danger-cell" : "muted-cell"}`}>{t.status === "Issued" && t.dueBack ? formatDate(t.dueBack) : "—"}</td>
             <td className="actions-col">{!canIssue ? <div className="row-actions"><button className="outline small-btn" onClick={() => setHistory(t)}>History</button></div> : <div className="row-actions">
               {t.status === "In store" && <button className="outline small-btn" onClick={() => setIssuing(t)}><ArrowUpFromLine size={14} aria-hidden="true" /> Issue</button>}
               {t.status === "Issued" && <button className="outline small-btn" onClick={() => setReturning(t)}><ArrowDownToLine size={14} aria-hidden="true" /> Return</button>}
@@ -119,19 +119,53 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
       save({ ...returning, status: next, projectId: undefined, employeeId: undefined, issuedOn: undefined, dueBack: undefined, history: [...returning.history, movement] });
       notify(condition === "Good" ? `${returning.name} returned to store` : `${returning.name} returned: ${condition.toLowerCase()}`); setReturning(null);
     }} />}
-    {history && <Modal labelledBy="tool-history-title" onClose={() => setHistory(null)} focusClose>
-      <h2 id="tool-history-title">{history.name}</h2>
-      <p>{history.id} · {history.serial} · {history.category}</p>
-      {history.history.length === 0 ? <p className="form-hint">Never issued yet.</p>
-        : <ol className="tool-history">{[...history.history].reverse().map((m) => <li key={m.id}>
-          <Badge value={m.kind === "Issued" ? "Issued" : m.condition ?? "Good"} />
-          <div><strong>{m.kind === "Issued" ? `Issued to ${[projectName(m.projectId), personName(m.employeeId)].filter(Boolean).join(" · ") || "—"}` : `Returned${m.condition && m.condition !== "Good" ? ` (${m.condition.toLowerCase()})` : ""}`}</strong>
-            <small>{formatDate(m.date)}{m.note ? ` · ${m.note}` : ""}</small></div>
-        </li>)}</ol>}
-      <ModalActions><button className="primary" onClick={() => setHistory(null)}>Done</button></ModalActions>
-    </Modal>}
+    {history && <ToolHistoryModal tool={history} late={overdue(history)} projectName={projectName} personName={personName} onClose={() => setHistory(null)} />}
   </>;
 }
+
+const whereNow: Record<Tool["status"], string> = {
+  Issued: "", "In store": "It is in the store, ready to issue.", "Under repair": "It is being repaired.", Lost: "It is marked as lost.",
+};
+
+/** One tool: who has it now, where and since when, then every time it was issued or returned (R, 2026-12-27). */
+function ToolHistoryModal({ tool, late, projectName, personName, onClose }: { tool: Tool; late: boolean; projectName: (id?: string) => string | undefined; personName: (id?: string) => string | undefined; onClose: () => void }) {
+  const moves = [...tool.history].reverse();
+  const since = tool.issuedOn ?? moves.find((m) => m.kind === "Issued")?.date;
+  const checked = moves.some((m) => m.condition || m.note);
+  return <Modal className="wide tool-card" labelledBy="tool-history-title" onClose={onClose} focusClose>
+    <h2 id="tool-history-title">{tool.name}</h2>
+    <dl className="tool-facts">
+      <div><dt>Tool ID</dt><dd>{tool.id}</dd></div>
+      <div><dt>Serial no.</dt><dd><bdi>{tool.serial}</bdi></dd></div>
+      <div><dt>Category</dt><dd>{tool.category}</dd></div>
+    </dl>
+
+    <h3>Where it is now <Badge value={late ? "Overdue" : tool.status} /></h3>
+    {tool.status === "Issued" ? <dl className="tool-facts now">
+      <div><dt>Worker</dt><dd>{personName(tool.employeeId) ?? "—"}</dd></div>
+      <div><dt>Site</dt><dd>{projectName(tool.projectId) ?? "—"}</dd></div>
+      <div><dt>Since</dt><dd>{since ? formatDate(since) : "—"}</dd></div>
+      <div><dt>Due back</dt><dd className={late ? "danger-cell" : undefined}>{tool.dueBack ? formatDate(tool.dueBack) : "No date set"}</dd></div>
+    </dl> : <p className="tool-now-line">{whereNow[tool.status]}</p>}
+
+    <h3>History</h3>
+    {moves.length === 0 ? <p className="tool-now-line">Never issued yet.</p>
+      : <table className="tool-moves" aria-label="History">
+        <thead><tr><th scope="col">Status</th><th scope="col">Site</th><th scope="col">Worker</th><th scope="col">Date</th>{checked && <th scope="col">Condition</th>}</tr></thead>
+        <tbody>{moves.map((m) => <tr key={m.id}>
+          <td><Badge value={m.kind} /></td>
+          <td><CellLabel text="Site" />{projectName(m.projectId) ?? "—"}</td>
+          <td><CellLabel text="Worker" />{personName(m.employeeId) ?? "—"}</td>
+          <td className="nowrap"><CellLabel text="Date" />{formatDate(m.date)}</td>
+          {checked && <td className={m.condition || m.note ? undefined : "no-check"}><CellLabel text="Condition" />{m.condition ? <span className={m.condition === "Good" ? undefined : "danger-cell"}>{m.condition}</span> : !m.note && "—"}{m.note && <span className="person-sub" dir="auto">{m.note}</span>}</td>}
+        </tr>)}</tbody>
+      </table>}
+    <ModalActions><button className="primary" onClick={onClose}>Done</button></ModalActions>
+  </Modal>;
+}
+
+/** The column's name inside the cell, shown only on phones, where each row becomes a short list. */
+const CellLabel = ({ text }: { text: string }) => <small className="cell-label" aria-hidden="true">{text}</small>;
 
 function AddToolModal({ tools, onCreate, onClose }: { tools: Tool[]; onCreate: (tool: Tool) => void; onClose: () => void }) {
   const [form, setForm] = useState({ name: "", category: toolCategories[0], serial: "" });

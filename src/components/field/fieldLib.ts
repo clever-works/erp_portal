@@ -25,7 +25,7 @@ export const siteOf = (crew: CrewAssignment[], projects: Project[], employeeId: 
 export const supervisedSites = (projects: Project[], employeeId: string) =>
   projects.filter((p) => p.status === "Active" && (p.supervisorId === employeeId || p.backupSupervisorId === employeeId));
 
-/** Today's site status for one worker (real marks win over demo data). */
+/** Today's site status for one worker (from check-ins, supervisor marks and leave). */
 export function todayStatus(employee: Employee, crew: CrewAssignment[]): SiteStatus | "Day off" | "No site" {
   const now = new Date();
   if (!isWorkday(now)) return "Day off";

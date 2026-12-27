@@ -16,12 +16,6 @@ export function initialsOf(name: string) {
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0]?.slice(0, 2) ?? "").toUpperCase();
 }
 
-/** Renames people saved under earlier demo names (keeps everything else the user changed). */
-export function migratePerson<T extends { name: string; initials: string; email?: string }>(person: T, legacy: Record<string, { name: string; email: string; initials: string }>): T {
-  const next = legacy[person.name];
-  if (!next) return person;
-  return { ...person, name: next.name, initials: next.initials, ...(person.email !== undefined ? { email: next.email } : {}) };
-}
 export function pageDescription(page: string) { return pageDescriptions[page] ?? "Your workspace, all in one place."; }
 
 /* Clipboard and files */

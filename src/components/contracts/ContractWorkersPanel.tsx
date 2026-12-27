@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Banknote, CalendarCheck, Check, Download, IdCard, Plus, Wallet, X } from "lucide-react";
 import type { ContractAttendance, ContractAttendanceStatus, ContractPayment, ContractWorker, Employee, Project, WageBasis } from "@/lib/types";
-import { approvalLabel, awaitingAdmin, awaitingManager, reviewNote } from "@/lib/approvals";
+import { approvalLabel, awaitingAdmin, awaitingManager } from "@/lib/approvals";
 import { attendanceStatuses, contractNationalities, daysLabel, daysWorked, defaultPeriod, wageBases } from "@/lib/contracts";
 import { formatDate } from "@/lib/documents";
 import { formatSAR } from "@/lib/payroll";
@@ -73,12 +73,13 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
     rows.map((w) => [w.id, w.name, w.mobile, w.iqamaId, w.nationality, projectName(w.projectId), managerName(w.managerId), w.wageBasis, String(w.dayRate), w.addedOn, w.status]));
 
   return <>
-    <Bento>
+    {/* R, 2026-12-27: no number cards for Admin; managers keep theirs. */}
+    {manager && <Bento>
       <StatCard className="span-3" label="Active contract workers" value={String(active.length)} hint={`on ${new Set(active.map((w) => w.projectId).filter(Boolean)).size} projects`} icon={IdCard} tone="indigo" />
       <StatCard className="span-3" label="Daily cost" value={formatSAR(active.reduce((sum, w) => sum + w.dayRate, 0))} hint="all active workers, one day" icon={Banknote} tone="sky" />
-      <StatCard className="span-3" label="Payments waiting for you" value={String(waiting.length)} hint={manager ? "your approval comes first" : "approved by their manager"} icon={Wallet} tone="amber" />
+      <StatCard className="span-3" label="Payments waiting for you" value={String(waiting.length)} hint="your approval comes first" icon={Wallet} tone="amber" />
       <StatCard className="span-3" label="Approved this month" value={formatSAR(paidThisMonth)} hint="after both approvals" icon={Check} tone="emerald" />
-    </Bento>
+    </Bento>}
 
     <div className="filters page-filters">
       <SearchBox label="Search contract workers" placeholder="Search name, Iqama, project or manager…" value={query} onChange={setQuery} />
@@ -114,48 +115,65 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
       {rows.length === 0 && <div className="emptystate" role="status">{workers.length ? "No contract workers match these filters." : "No contract workers yet."}</div>}
     </Card>
 
-    {/* Daily attendance sheet: the manager marks it; Admin sees it read-only. Pick any date to see the history. */}
-    <Card className="cw-payments">
-      <PanelHeader title="Daily attendance" subtitle={manager ? "Mark each contract worker for the day. Payments use these days: Present 1, Half day ½, Absent 0. No overtime." : "Marked by the managers. Pick a date to see any day."}
+    {/* Daily attendance (R, 2026-12-27: a table, with the status highlighted). The manager marks it; Admin sees it read-only. Pick any date to see the history. */}
+    <Card flush className="cw-payments">
+      <PanelHeader padded title="Daily attendance" subtitle={manager ? "Payments use these days: Present 1, Half day ½, Absent 0." : "Pick a date to see any day."}
         action={<div className="row-actions">
           <input type="date" className="filterselect" aria-label="Attendance date" max={today} value={sheetDate} onChange={(e) => setSheetDate(e.target.value || today)} />
           {manager && sheetRows.some((w) => !markOf(w.id)) && <button className="outline small-btn" onClick={() => onMark(sheetRows.filter((w) => !markOf(w.id)).map((w) => ({ date: sheetDate, workerId: w.id, status: "Present" })))}><CalendarCheck size={14} aria-hidden="true" /> Mark the rest present</button>}
         </div>} />
-      <p className="form-hint cw-sheet-summary">{formatDate(sheetDate)}: {attendanceStatuses.map((st) => `${sheetRows.filter((w) => markOf(w.id)?.status === st).length} ${st.toLowerCase()}`).join(" · ")} · {sheetRows.filter((w) => !markOf(w.id)).length} not marked</p>
-      {sheetRows.length === 0 && <div className="emptystate">No active contract workers{site !== "All projects" ? " on this project" : ""}.</div>}
-      <div className="list">{sheetRows.map((w) => {
-        const mark = markOf(w.id);
-        return <div className="leaveitem cw-sheet-row" key={w.id}>
-          <div className="leave-identity"><strong>{w.name}</strong><small>{projectName(w.projectId)} · {w.wageBasis} · {formatSAR(w.dayRate)} a day{mark ? ` · marked by ${mark.markedBy}` : ""}</small></div>
-          {manager ? <div className="cw-mark" role="group" aria-label={`${w.name} on ${formatDate(sheetDate)}`}>
-            {attendanceStatuses.map((st) => <button key={st} type="button" className={`cw-mark-btn ${st.replace(" ", "-").toLowerCase()}${mark?.status === st ? " on" : ""}`} aria-pressed={mark?.status === st} onClick={() => onMark([{ date: sheetDate, workerId: w.id, status: st }])}>{st}</button>)}
-          </div> : <Badge value={mark?.status ?? "Not marked"} />}
-        </div>;
-      })}</div>
+      {sheetRows.length === 0 ? <div className="emptystate">No active contract workers{site !== "All projects" ? " on this project" : ""}.</div>
+        : <Paged rows={sheetRows} resetKey={`${site}|${sheetDate}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Daily attendance" tabIndex={0}>
+          <table className="table cw-table cw-day" aria-label="Daily attendance">
+            <thead><tr><th scope="col">Name</th><th scope="col">Site name</th><th scope="col">Payment mode</th><th scope="col">Payment rate</th><th scope="col">Marked by</th><th scope="col">Status</th></tr></thead>
+            <tbody>{visible.map((w) => {
+              const mark = markOf(w.id);
+              return <tr key={w.id}>
+                <td><strong className="strong-cell">{w.name}</strong></td>
+                <td><CellLabel text="Site name" />{projectName(w.projectId)}</td>
+                <td><CellLabel text="Payment mode" />{w.wageBasis}</td>
+                <td className="nowrap"><CellLabel text="Payment rate" />{formatSAR(w.dayRate)}</td>
+                <td><CellLabel text="Marked by" />{mark?.markedBy ?? "—"}</td>
+                <td className="nowrap">{manager ? <div className="cw-mark" role="group" aria-label={`${w.name} on ${formatDate(sheetDate)}`}>
+                  {attendanceStatuses.map((st) => <button key={st} type="button" className={`cw-mark-btn ${statusClass(st)}${mark?.status === st ? " on" : ""}`} aria-pressed={mark?.status === st} onClick={() => onMark([{ date: sheetDate, workerId: w.id, status: st }])}>{st}</button>)}
+                </div> : <span className={`cw-status ${statusClass(mark?.status ?? "Not marked")}`}>{mark?.status ?? "Not marked"}</span>}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}</Paged>}
     </Card>
 
-    <Card className="cw-payments">
-      <PanelHeader title="Payments" subtitle={`${waiting.length} waiting for you. Days worked × day rate, no overtime. The worker's manager approves first, then Admin.`}
+    {/* Payments (R, 2026-12-27: a table like Daily attendance). Days worked × day rate; the worker's manager approves first, then Admin. */}
+    <Card flush className="cw-payments">
+      <PanelHeader padded title="Payments" subtitle={`${waiting.length} waiting for you`}
         action={<select className="filterselect" aria-label="Filter payments" value={payFilter} onChange={(e) => setPayFilter(e.target.value)}>
-          <option>Waiting for you</option><option>With manager</option><option>Manager approved</option><option>Approved</option><option>Rejected</option><option>All</option>
+          <option>Waiting for you</option><option value="With manager">Manager</option><option>Manager approved</option><option>Approved</option><option>Rejected</option><option>All</option>
         </select>} />
-      {shownPayments.length === 0 && <div className="emptystate">{payFilter === "Waiting for you" ? "No payments are waiting for you." : "No payments match this filter."}</div>}
-      <div className="list">{shownPayments.map((p) => {
-        const w = workerOf(p.workerId);
-        const note = reviewNote(p.managerReview);
-        return <div className="leaveitem contract-pay" key={p.id}>
-          <div className="leave-identity"><strong>{w?.name ?? p.workerId}</strong>
-            <small>{formatDate(p.from)}{p.to !== p.from ? ` – ${formatDate(p.to)}` : ""} · {daysLabel(p.days)} × {formatSAR(w?.dayRate ?? 0)} · {projectName(w?.projectId)} · Manager: {managerName(w?.managerId ?? "")}</small>
-            {(note || p.note) && <small className="manager-review-note">{[note, p.note && p.note !== p.managerReview?.note ? p.note : ""].filter(Boolean).join(" · ")}</small>}
-          </div>
-          <strong className="contract-amount">{formatSAR(p.amount)}</strong>
-          {!canDecide(p) && <Badge value={approvalLabel(p)} />}
-          {canDecide(p) && <div className="row-actions">
-            <button className="outline small-btn success" onClick={() => onDecide(p.id, "Approved")}><Check size={14} aria-hidden="true" /> Approve</button>
-            <button className="outline small-btn danger" onClick={() => setRejecting(p)}><X size={14} aria-hidden="true" /> Reject</button>
-          </div>}
-        </div>;
-      })}</div>
+      {shownPayments.length === 0 ? <div className="emptystate">{payFilter === "Waiting for you" ? "No payments are waiting for you." : "No payments match this filter."}</div>
+        : <Paged rows={shownPayments} resetKey={payFilter}>{(visible) => <div className="tablewrap" role="region" aria-label="Payments" tabIndex={0}>
+          <table className="table cw-table cw-pay" aria-label="Payments">
+            <thead><tr><th scope="col">Name</th><th scope="col">Site name</th><th scope="col">Period</th><th scope="col">Days</th><th scope="col">Rate</th><th scope="col">Total</th><th scope="col">Manager</th><th scope="col">Manager approval</th><th scope="col">Status</th></tr></thead>
+            <tbody>{visible.map((p) => {
+              const w = workerOf(p.workerId);
+              const review = p.managerReview;
+              const adminNote = p.note && p.note !== review?.note ? p.note : "";
+              return <tr key={p.id}>
+                <td><strong className="strong-cell">{w?.name ?? p.workerId}</strong></td>
+                <td><CellLabel text="Site name" />{projectName(w?.projectId)}</td>
+                <td><CellLabel text="Period" />{p.to === p.from ? formatDate(p.from) : <><span className="nowrap">{p.from.slice(0, 4) === p.to.slice(0, 4) ? formatDate(p.from).replace(/, \d{4}$/, "") : formatDate(p.from)} –</span> <span className="nowrap">{formatDate(p.to)}</span></>}</td>
+                <td className="nowrap"><CellLabel text="Days" />{Number.isInteger(p.days) ? p.days : p.days.toFixed(1)}</td>
+                <td className="nowrap"><CellLabel text="Rate" />{formatSAR(w?.dayRate ?? 0)}</td>
+                <td className="nowrap"><CellLabel text="Total" /><strong className="cw-total">{formatSAR(p.amount)}</strong></td>
+                <td><CellLabel text="Manager" />{review?.by ?? managerName(w?.managerId ?? "")}</td>
+                <td><CellLabel text="Manager approval" />{review ? <Badge value={review.status} /> : "—"}{review?.note && <span className="person-sub">{review.note}</span>}</td>
+                <td>{canDecide(p) ? <div className="row-actions">
+                  <button className="outline small-btn success" title="Approve" onClick={() => onDecide(p.id, "Approved")}><Check size={14} aria-hidden="true" /> Approve</button>
+                  <button className="outline small-btn danger" title="Reject" onClick={() => setRejecting(p)}><X size={14} aria-hidden="true" /> Reject</button>
+                </div> : <><Badge value={approvalLabel(p)} />{adminNote && <span className="person-sub">{adminNote}</span>}</>}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}</Paged>}
     </Card>
 
     {adding && <AddContractWorkerModal projects={projects} managerId={meId ?? ""} onClose={onCloseAdd} onAdd={(draft) => { onAdd(draft); onCloseAdd(); }} />}
@@ -163,6 +181,10 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
     {rejecting && <RejectModal payment={rejecting} name={workerOf(rejecting.workerId)?.name ?? ""} onClose={() => setRejecting(null)} onReject={(note) => { onDecide(rejecting.id, "Rejected", note); setRejecting(null); }} />}
   </>;
 }
+
+const statusClass = (status: string) => status.replace(" ", "-").toLowerCase();
+/** The column's name inside the cell, shown only on phones, where each row becomes a short list. */
+const CellLabel = ({ text }: { text: string }) => <small className="cell-label" aria-hidden="true">{text}</small>;
 
 const field = (id: string, label: string, input: ReactNode, error?: string, wide = false) => <div className={`formrow${wide ? " wide" : ""}`}><label htmlFor={id}>{label}</label>{input}{error && <p className="field-error" role="alert">{error}</p>}</div>;
 

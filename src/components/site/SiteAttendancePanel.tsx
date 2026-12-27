@@ -59,7 +59,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
       <StatCard className="span-3" label="Expected on site" value={String(records.length)} hint={`${sites.length} site${sites.length === 1 ? "" : "s"}`} icon={Users} tone="indigo" />
       <StatCard className="span-3" label="Checked in" value={String(present.length)} hint={records.length ? `${Math.round((present.length / records.length) * 100)}% of crew` : "no crew expected"} icon={UserCheck} tone="emerald" />
       <StatCard className="span-3" label="Late arrivals" value={String(late.length)} hint={`after ${formatClock(shift.start + shift.graceMinutes)}`} icon={AlarmClock} tone="amber" />
-      <StatCard className="span-3" label="Absent" value={String(absent.length)} hint={date === today ? `not checked in by ${formatClock(shift.absentAfter)}` : "no check-in that day"} icon={UserX} tone="coral" />
+      <StatCard className="span-3" label="Absent" value={String(absent.length)} hint="marked by a supervisor" icon={UserX} tone="coral" />
 
       {sites.map((id) => {
         const here = records.filter((r) => r.projectId === id);
@@ -77,7 +77,7 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
       <SearchBox label="Search site attendance" placeholder="Search worker, trade or site…" value={query} onChange={setQuery} />
       <input className="filterinput date-filter" type="date" aria-label="Day" max={today} value={date} onChange={(e) => setDate(e.target.value || today)} />
       <select className="filterselect" aria-label="Filter by site" value={site} onChange={(e) => setSite(e.target.value)}><option>All sites</option>{sites.map((id) => <option key={id} value={id}>{projectName(id)}</option>)}</select>
-      <select className="filterselect" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>{["Everyone", "Checked in", "Late", "Absent", "On leave", "Not in yet"].map((s) => <option key={s}>{s}</option>)}</select>
+      <select className="filterselect" aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>{["Everyone", "Checked in", "Late", "Absent", "On leave", "Not in yet", "No record"].map((s) => <option key={s}>{s}</option>)}</select>
       <span className="filters-count">{rows.length} worker{rows.length === 1 ? "" : "s"}</span>
       <button className="outline" disabled={rows.length === 0} onClick={exportCsv}><Download size={15} aria-hidden="true" /> Export CSV</button>
     </div>

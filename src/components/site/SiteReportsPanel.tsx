@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
-import type { CrewAssignment, Employee, Project } from "@/lib/types";
+import type { CrewAssignment, Employee, OvertimeApproval, Project } from "@/lib/types";
 import { monthOptions, timesheetRows } from "@/lib/site";
 import { formatSAR } from "@/lib/payroll";
 import { downloadCsv } from "@/lib/utils";
@@ -10,17 +10,17 @@ import { Card, PanelHeader } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Paged from "@/components/ui/Paged";
 
-type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; activeCrew: CrewAssignment[]; notify: (message: string) => void };
+type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; activeCrew: CrewAssignment[]; overtime: OvertimeApproval[]; notify: (message: string) => void };
 
 const sar = (n: number) => formatSAR(Math.round(n)).replace(/\.00$/, "");
 
 /** Admin Reports: manpower per site and labour cost per project for a month. Every table exports to CSV. */
-export default function SiteReportsPanel({ employees, projects, crew, activeCrew, notify }: Props) {
+export default function SiteReportsPanel({ employees, projects, crew, activeCrew, overtime, notify }: Props) {
   const months = monthOptions();
   const [month, setMonth] = useState(months[0].value);
   const period = months.find((m) => m.value === month)!;
   const monthName = period.label.replace(" (so far)", "");
-  const sheet = timesheetRows(employees, projects, crew, period.start, period.end);
+  const sheet = timesheetRows(employees, projects, crew, period.start, period.end, overtime);
   const sum = <T,>(list: T[], pick: (item: T) => number) => list.reduce((total, item) => total + pick(item), 0);
 
   // 1. Manpower per site (today's crew, grouped by job title) plus worker-days in the month.
@@ -51,7 +51,7 @@ export default function SiteReportsPanel({ employees, projects, crew, activeCrew
   return <>
     <div className="filters">
       <select className="filterselect wide-select" aria-label="Report month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
-      <span className="filters-count wide-note">Costs use each worker&apos;s monthly package ÷ 30 per day worked, plus overtime pay.</span>
+      <span className="filters-count wide-note">Costs use each worker&apos;s monthly package ÷ 30 per day worked, plus approved overtime.</span>
       <button className="outline" onClick={() => { exportManpower(); exportCost(); notify("Both reports exported"); }}><Download size={15} aria-hidden="true" /> Export all</button>
     </div>
 

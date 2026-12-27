@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Award, Plus, Upload } from "lucide-react";
 import type { Certificate, Employee, Skill, SkillLevel } from "@/lib/types";
-import { skillLevels, skillSuggestions } from "@/lib/data";
+import { skillLevels } from "@/lib/data";
 import { localDateKey } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
@@ -13,7 +13,7 @@ import { CertificateList, SkillChips } from "./SkillsView";
 const MAX_FILE_BYTES = 1024 * 1024; // files are kept in this browser, so keep them small
 
 /** Employee page: add skills with a level and keep certificates (link and/or uploaded file). */
-export default function MySkillsPanel({ employee, onChange, notify }: { employee: Employee; onChange: (skills: Skill[], certificates: Certificate[]) => void; notify: (message: string) => void }) {
+export default function MySkillsPanel({ employee, suggestions, onChange, notify }: { employee: Employee; /** Skills from the company list, offered while typing. */ suggestions: string[]; onChange: (skills: Skill[], certificates: Certificate[]) => void; notify: (message: string) => void }) {
   const { skills, certificates } = employee;
   const [skillName, setSkillName] = useState("");
   const [level, setLevel] = useState<SkillLevel>("Beginner");
@@ -70,7 +70,7 @@ export default function MySkillsPanel({ employee, onChange, notify }: { employee
       <PanelHeader title="My skills" subtitle="Add what you know and how well. Change the level as you grow." />
       <form className="skill-form" onSubmit={addSkill} noValidate>
         <label>Skill<input list="skill-suggestions" placeholder="e.g. HTML" value={skillName} onChange={(e) => { setSkillName(e.target.value); setSkillError(""); }} /></label>
-        <datalist id="skill-suggestions">{skillSuggestions.map((s) => <option key={s} value={s} />)}</datalist>
+        <datalist id="skill-suggestions">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
         <label>Level<select value={level} onChange={(e) => setLevel(e.target.value as SkillLevel)}>{skillLevels.map((l) => <option key={l}>{l}</option>)}</select></label>
         <button className="primary" type="submit"><Plus size={15} /> Add skill</button>
         {skillError && <p className="auth-error wide" role="alert">{skillError}</p>}

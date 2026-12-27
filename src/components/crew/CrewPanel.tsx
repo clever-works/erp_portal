@@ -101,7 +101,7 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
                 {openProjects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.status !== "Active" ? ` (${p.status.toLowerCase()})` : ""}</option>)}
               </select></td>
               <td>{project?.city ?? "—"}</td>
-              <td className="muted-cell">{project ? formatDate(assignmentOf(e.id)?.since ?? "") : "—"}</td>
+              <td className="nowrap muted-cell">{project ? formatDate(assignmentOf(e.id)?.since ?? "") : "—"}</td>
               <td>{documentIssue(e) ? <DocIssueTag employee={e} /> : <Badge value="Valid" />}</td>
               <td><Badge value={e.status} /></td>
             </tr>;

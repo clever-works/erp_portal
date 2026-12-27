@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { Camera, Download, Paperclip, Send, X } from "lucide-react";
-import type { Announcement, Employee, ExpenseClaim, Incident, IncidentType, Leave, Project, StoredFile } from "@/lib/types";
+import type { Announcement, Employee, ExpenseClaim, Incident, IncidentType, Leave, OvertimeApproval, PayrollRecords, Project, StoredFile } from "@/lib/types";
 import { expenseCategories } from "@/lib/finance";
 import { daysLeftLabel, daysUntil, expiryStatus, formatDate } from "@/lib/documents";
-import { breakdown, formatSAR, recentPeriods } from "@/lib/payroll";
+import { overtimePaidIn } from "@/lib/finance";
+import { breakdown, formatSAR, paidPeriods } from "@/lib/payroll";
 import { downloadPayslip } from "@/lib/payslip";
 import { shrinkPhoto } from "@/lib/photo";
 import { formatRange, workdaysIn } from "@/lib/wfh";
@@ -104,11 +105,13 @@ export function DocumentsView({ me }: { me: Employee }) {
   })}</ul>;
 }
 
-export function PayslipsView({ me, notify }: { me: Employee; notify: (m: string) => void }) {
-  const net = breakdown(me.salary).net;
-  return <ul className="fp-list">{recentPeriods(6).map((p) => <li key={p.key}>
-    <span><b>{p.label}</b><small>Net pay {formatSAR(net)} · paid {p.payDate}</small></span>
-    <button className="fp-btn ghost" onClick={() => { downloadPayslip(me, p); notify(`${p.label} payslip downloaded`); }} aria-label={`Download ${p.label} payslip`}><Download size={17} /> PDF</button>
+export function PayslipsView({ me, records, overtime, notify }: { me: Employee; records: PayrollRecords; overtime: OvertimeApproval[]; notify: (m: string) => void }) {
+  const extra = (month: string) => overtimePaidIn(overtime, month, me.id);
+  const periods = paidPeriods(records, me.id);
+  if (!periods.length) return <p className="fp-muted center">No payslips yet. They appear here once your salary is marked paid.</p>;
+  return <ul className="fp-list">{periods.map((p) => <li key={p.key}>
+    <span><b>{p.label}</b><small>Net pay {formatSAR(breakdown(me.salary, extra(p.key)).net)} · paid {p.payDate}</small></span>
+    <button className="fp-btn ghost" onClick={() => { downloadPayslip(me, p, extra(p.key)); notify(`${p.label} payslip downloaded`); }} aria-label={`Download ${p.label} payslip`}><Download size={17} /> PDF</button>
   </li>)}</ul>;
 }
 

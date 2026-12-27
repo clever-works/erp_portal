@@ -1,18 +1,18 @@
-import type { CrewAssignment, Employee, FieldMark, TimeFix, Timesheet } from "./types";
+import type { CrewAssignment, Employee, FieldMark, TimeFix } from "./types";
 import { fieldMarkFor, formatClock, recordsBetween } from "./attendance";
+import { monthRange } from "./finance";
 import { siteDaysBetween } from "./site";
 import { localDateKey } from "./utils";
 
 /**
  * Timesheets and time corrections (R, 2026-12-23). A site worker's hours come from their check-ins. When a time is wrong
- * they ask to fix it; the manager approves first, then Admin. After the month ends they send the month's timesheet the same way.
+ * they ask to fix it; the manager approves first, then Admin. Workers only see their monthly hours; they don't send them (R, 2026-12-27).
  * An approved fix never changes the saved check-in: it is laid over it, so the original time and location stay on record.
  */
 
 export type TimeFixDraft = Pick<TimeFix, "employeeId" | "date" | "recordedIn" | "recordedOut" | "newIn" | "newOut" | "reason">;
 /** One day on a timesheet. `noCheckOut`: they checked in but the day ended without a check-out. */
 export type WorkDay = { date: string; status: string; checkIn: number | null; checkOut: number | null; minutes: number; overtime: number; live: boolean; noCheckOut: boolean };
-export type SheetTotals = Pick<Timesheet, "days" | "minutes" | "overtime" | "absent" | "leave">;
 
 const MAX_DAY_MINUTES = 16 * 60;
 
@@ -53,26 +53,14 @@ export function workDays(employee: Employee, crew: CrewAssignment[], start: Date
   }));
 }
 
-/** First and last day of a month (yyyy-mm). */
-export function monthRange(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  return { start: new Date(y, m - 1, 1), end: new Date(y, m, 0), nextStart: new Date(y, m, 1) };
-}
+/** A person's days in one month (yyyy-mm). */
 export const monthDays = (employee: Employee, crew: CrewAssignment[], month: string) => { const { start, end } = monthRange(month); return workDays(employee, crew, start, end); };
 
-export function sheetTotals(days: WorkDay[]): SheetTotals {
+export function sheetTotals(days: WorkDay[]) {
   const worked = days.filter((d) => d.checkIn !== null);
-  return {
-    days: worked.length, minutes: worked.reduce((sum, d) => sum + d.minutes, 0), overtime: worked.reduce((sum, d) => sum + d.overtime, 0),
-    absent: days.filter((d) => d.status === "Absent").length, leave: days.filter((d) => d.status === "On leave").length,
-  };
+  return { days: worked.length, minutes: worked.reduce((sum, d) => sum + d.minutes, 0), overtime: worked.reduce((sum, d) => sum + d.overtime, 0) };
 }
 
-/** The latest timesheet someone sent for a month (a rejected one can be sent again). */
-export const sheetFor = (sheets: Timesheet[], employeeId: string, month: string) =>
-  sheets.filter((s) => s.employeeId === employeeId && s.month === month).sort((a, b) => b.id - a.id)[0] as Timesheet | undefined;
-/** Sent and not rejected: its days can no longer be changed by the worker. */
-export const isLocked = (sheet?: Timesheet) => !!sheet && sheet.status !== "Rejected";
 /** The latest fix for one day. */
 export const fixFor = (fixes: TimeFix[], employeeId: string, date: string) =>
   fixes.filter((f) => f.employeeId === employeeId && f.date === date).sort((a, b) => b.id - a.id)[0] as TimeFix | undefined;
@@ -88,16 +76,5 @@ export function timeFixError(draft: { date: string; recordedIn: number | null; r
   if (draft.date === localDateKey(now) && draft.newOut > now.getHours() * 60 + now.getMinutes()) return "The check-out can't be later than now.";
   if (draft.newIn === draft.recordedIn && draft.newOut === draft.recordedOut) return "These are the times already recorded.";
   if (draft.reason.trim().length < 3) return "Say why the time was wrong.";
-  return "";
-}
-
-/** Why the month's timesheet can't be sent yet, or "" when it's ready. */
-export function sheetProblem(month: string, days: WorkDay[], pendingFixes: number, now = new Date()): string {
-  const { nextStart } = monthRange(month);
-  if (now < nextStart) return `You can send this timesheet from ${nextStart.toLocaleDateString("en-US", { day: "numeric", month: "long" })}.`;
-  const missing = days.filter((d) => d.noCheckOut).length;
-  if (pendingFixes) return "Wait for an answer to your time corrections first.";
-  if (missing) return missing === 1 ? "Fix the day with no check-out first." : `Fix the ${missing} days with no check-out first.`;
-  if (!days.length) return "No days recorded for this month.";
   return "";
 }

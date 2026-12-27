@@ -3,12 +3,12 @@ import { SimplePdf } from "./pdf";
 import { BRAND, BRAND_DEEP, BRAND_SOFT, drawFooter, drawHeader, GOLD, INK, LINE, MUTED, SOFT } from "./pdfTheme";
 import type { Employee } from "./types";
 
-/** Builds a one-page A4 payslip PDF for one employee and month. */
-export async function buildPayslip(employee: Employee, period: PayslipPeriod) {
+/** Builds a one-page A4 payslip PDF for one employee and month. `overtime`: approved overtime paid with that salary. */
+export async function buildPayslip(employee: Employee, period: PayslipPeriod, overtime = 0) {
   const pdf = new SimplePdf();
   const W = pdf.width;
   const M = 40;
-  const pay = breakdown(employee.salary);
+  const pay = breakdown(employee.salary, overtime);
 
   await drawHeader(pdf, M, "PAYSLIP", period.label);
 
@@ -36,7 +36,7 @@ export async function buildPayslip(employee: Employee, period: PayslipPeriod) {
     lines.forEach((line) => {
       pdf.text(x + 12, ly, line.label, { size: 9.5, color: INK }).text(x + colW - 12, ly, formatSAR(line.amount), { size: 9.5, color: INK, align: "right" });
       pdf.line(x, ly + 8, x + colW, ly + 8, LINE);
-      ly += 24;
+      ly += lines.length > 4 ? 20 : 24;
     });
     pdf.text(x + 12, y + 162, totalLabel, { size: 10, bold: true, color: INK }).text(x + colW - 12, y + 162, formatSAR(total), { size: 10, bold: true, color: INK, align: "right" });
     pdf.line(x, y + 148, x + colW, y + 148, BRAND, 1);
@@ -63,8 +63,8 @@ export async function buildPayslip(employee: Employee, period: PayslipPeriod) {
 }
 
 /** Builds the payslip and starts the browser download. */
-export async function downloadPayslip(employee: Employee, period: PayslipPeriod) {
-  const url = URL.createObjectURL(await buildPayslip(employee, period));
+export async function downloadPayslip(employee: Employee, period: PayslipPeriod, overtime = 0) {
+  const url = URL.createObjectURL(await buildPayslip(employee, period, overtime));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = `payslip-${employee.name.toLowerCase().replace(/\s+/g, "-")}-${period.key}.pdf`;

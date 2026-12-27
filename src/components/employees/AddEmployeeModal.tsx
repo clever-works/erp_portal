@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { NEW_USER_PASSWORD, company, insurers, workModes } from "@/lib/data";
+import { company, insurers, workModes } from "@/lib/data";
 import { accountTypeOf, adminAccounts } from "@/lib/approvals";
 import { breakdown, formatSAR, grossOf } from "@/lib/payroll";
 import { banks, genders, insuranceClasses, maritalStatuses, visaTypes, type DetailKey } from "@/lib/employeeSheet";
@@ -47,8 +47,8 @@ type Props = {
 /** Add or edit an employee with every column of the client's Employee Detail sheet, grouped into sections. */
 export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true, managers = [], people = [] }: Props) {
   const [managerId, setManagerId] = useState(employee?.managerId ?? "");
-  const admins = adminAccounts(people).filter((a) => a.employeeId !== employee?.id);
-  const [reportsToAdmin, setReportsToAdmin] = useState(employee?.reportsToAdmin ?? admins[0]?.employeeId ?? "");
+  const admins = adminAccounts(people).filter((a) => a.id !== employee?.id);
+  const [reportsToAdmin, setReportsToAdmin] = useState(employee?.reportsToAdmin ?? admins[0]?.id ?? "");
   // First choice (R, 2026-12-08): Admin, Manager or Site worker decides which portal the person signs in to.
   const savedType = employee ? accountTypeOf(employee) : "Site worker";
   const [accountType, setAccountType] = useState<AccountType | "">(savedType === "Office staff" ? "" : savedType);
@@ -117,13 +117,13 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
           <option value="Admin">Admin</option>
           {editing && accountType === "" && <option value="">Office staff (no portal sign-in)</option>}
         </select>)}
-        {accountType === "Manager" && field("employee-admin", "Reports to (Admin)", <select id="employee-admin" value={reportsToAdmin} onChange={(e) => setReportsToAdmin(e.target.value)}>
-          {admins.map((a) => <option key={a.employeeId} value={a.employeeId}>{a.name} · {a.jobTitle}</option>)}
+        {accountType === "Manager" && admins.length > 0 && field("employee-admin", "Reports to (Admin)", <select id="employee-admin" value={reportsToAdmin} onChange={(e) => setReportsToAdmin(e.target.value)}>
+          {admins.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}
         </select>)}
         <p className="form-hint wide">{accountType === "Admin" ? "Opens the Admin portal with full access: employees, payroll, projects and the final approval of every request. Managers can be set to report to them."
           : accountType === "Manager" ? "Opens the Manager portal: their team, projects, crew, skills and tools, and first approval of the team's leave, letters and claims."
           : accountType === "Site worker" ? "Opens the site worker portal on their phone: check-in, leave, claims and payslips. Their requests go to the approving manager below first."
-          : "Pick Admin, Manager or Site worker to give this person a portal sign-in."}{!editing && accountType && ` They sign in with their work email and the password ${NEW_USER_PASSWORD}.`}</p>
+          : "Pick Admin, Manager or Site worker to give this person a portal sign-in."}{!editing && accountType && " Saving adds their record; their sign-in still has to be created in the database."}</p>
       </fieldset>
       <fieldset><legend>Personal</legend>
         {field("employee-name", "Employee Name", <input id="employee-name" placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}

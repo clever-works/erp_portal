@@ -1,5 +1,4 @@
-import type { AccountType, DemoUser, Employee, ManagerReview } from "./types";
-import { DEMO_MANAGER_ID, NEW_USER_PASSWORD, demoUsers } from "./data";
+import type { AccountType, Employee, ManagerReview } from "./types";
 
 /**
  * Two-step approval (R, 2026-12-08): leave, letter requests and expense claims from someone with a manager
@@ -27,10 +26,14 @@ export function managerOf(employees: Employee[], employeeId?: string) {
   return employees.find((e) => e.id === person.managerId && e.status !== "Inactive");
 }
 
-/** The first step for a new request, or undefined when the person has no manager (it goes straight to Admin). */
+/**
+ * The first step for a new request, or undefined when the person has no manager (it goes straight to Admin).
+ * Site workers can't read their manager's record in the database, so the manager set on their own record is enough.
+ */
 export function newReview(employees: Employee[], employeeId?: string): ManagerReview | undefined {
-  const manager = managerOf(employees, employeeId);
-  return manager ? { managerId: manager.id, status: "Pending" } : undefined;
+  const managerId = employees.find((e) => e.id === employeeId)?.managerId;
+  if (!managerId || managerId === employeeId || employees.find((e) => e.id === managerId)?.status === "Inactive") return undefined;
+  return { managerId, status: "Pending" };
 }
 
 /** Short line for Admin / HR and the employee: who approved or rejected it at the manager step. */
@@ -40,42 +43,17 @@ export function reviewNote(review?: ManagerReview) {
 }
 
 /**
- * Manager or Site worker: what Admin picked when adding the person. Older records have no choice saved:
- * the demo manager is a Manager, site staff are Site workers, and office staff added before this have no portal type.
+ * Admin, Manager or Site worker: what Admin picked when adding the person. Older records have no choice saved:
+ * site staff are Site workers, and office staff have no portal type.
  */
-export function accountTypeOf(e: Employee): AccountType | "Office staff" {
-  if (e.accountType) return e.accountType;
-  if (demoUsers.some((u) => u.role === "admin" && u.employeeId === e.id)) return "Admin";
-  if (e.id === DEMO_MANAGER_ID) return "Manager";
-  return e.workMode === "Site" ? "Site worker" : "Office staff";
-}
+export const accountTypeOf = (e: Employee): AccountType | "Office staff" => e.accountType ?? (e.workMode === "Site" ? "Site worker" : "Office staff");
 export const isManager = (e: Employee) => accountTypeOf(e) === "Manager";
 
-/**
- * Sign-in for people Admin added with a user type: their work email and the first password NEW_USER_PASSWORD.
- * Admins open the Admin portal, Managers the Manager portal, site workers the site worker portal.
- */
-export function accountFor(employees: Employee[], email: string, password?: string): DemoUser | null {
-  const e = employees.find((person) => person.email.toLowerCase() === email.trim().toLowerCase() && person.accountType && person.status !== "Inactive");
-  if (!e?.accountType || (password !== undefined && password !== NEW_USER_PASSWORD)) return null;
-  return { email: e.email, password: NEW_USER_PASSWORD, name: e.name, role: e.accountType === "Admin" ? "admin" : e.accountType === "Manager" ? "manager" : "worker", department: e.department, jobTitle: e.role, initials: e.initials, employeeId: e.id };
-}
-
-/**
- * Admin accounts a manager can report to (R, 2026-12-08: a Manager reports to any one Admin):
- * the built-in Admin plus everyone Admin added with the user type Admin.
- */
-export function adminAccounts(employees: Employee[] = []): DemoUser[] {
-  const builtIn = demoUsers.filter((u) => u.role === "admin");
-  const added = employees
-    .filter((e) => e.accountType === "Admin" && e.status !== "Inactive" && !builtIn.some((u) => u.employeeId === e.id))
-    .map((e) => accountFor(employees, e.email))
-    .filter((u): u is DemoUser => !!u);
-  return [...builtIn, ...added];
-}
-/** The Admin this manager reports to: the one chosen on their record, or the first Admin. */
-export function adminFor(e: Employee, employees: Employee[] = []): DemoUser | undefined {
+/** Admins a manager can report to (R, 2026-12-08: a Manager reports to any one Admin): everyone whose record has the user type Admin. */
+export const adminAccounts = (employees: Employee[]) => employees.filter((e) => e.accountType === "Admin" && e.status !== "Inactive");
+/** The Admin this manager reports to: the one chosen on their record, or the first Admin. Undefined when there is no Admin record to read. */
+export function adminFor(e: Employee, employees: Employee[]): Employee | undefined {
   if (accountTypeOf(e) !== "Manager") return undefined;
   const admins = adminAccounts(employees);
-  return admins.find((a) => a.employeeId === e.reportsToAdmin) ?? admins[0];
+  return admins.find((a) => a.id === e.reportsToAdmin) ?? admins[0];
 }

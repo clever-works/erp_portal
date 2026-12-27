@@ -1,5 +1,5 @@
 /**
- * Supabase sync (R, 2026-12-13): turns the portal's state into database rows and back.
+ * Supabase sync (R, 2026-12-13). The database is the only place portal data is kept (R, 2026-12-27). This turns the portal's state into database rows and back.
  *
  * - `loadPortalData` reads every table the signed-in user may see (the database's security rules decide
  *   what each role gets) and rebuilds the same shapes the portal already uses.
@@ -9,12 +9,14 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
-  Announcement, Certificate, ContractAttendance, ContractPayment, ContractWorker, CrewAssignment, Department, Dependent, Employee,
+  Announcement, AttendanceDay, Certificate, CompanySettings, ContractAttendance, ContractPayment, ContractWorker, CrewAssignment, Department, Dependent, Employee,
   EmployeeAttendance, EmployeeDetails, ExpenseClaim, FieldMark, HolidayCalendar, Incident, InboxNotice, Leave, LetterRequest,
-  ManagerReview, Material, PayrollRecords, PersonalLeave, Project, ServiceOption, ServiceRequest, Skill, SkillCategory, StoredFile, TimeFix, Timesheet, Tool, Vehicle, WfhRequest, WorkerDocument,
+  ManagerReview, Material, OvertimeApproval, PayrollRecords, PersonalLeave, Project, ServiceOption, ServiceRequest, Skill, SkillCategory, StoredFile, TimeFix, Tool, Vehicle, WfhRequest, WorkerDocument,
 } from "@/lib/types";
 import type { ClientBook } from "@/lib/clients";
 import { formatRange } from "@/lib/wfh";
+import { DEFAULT_WORK_HOURS } from "@/lib/attendance";
+import { DEFAULT_PAYDAY, blankEmployee } from "@/lib/data";
 
 /** Everything the portal keeps in the database. */
 export type PortalData = {
@@ -25,10 +27,17 @@ export type PortalData = {
   holidayCal: HolidayCalendar; workHours: number; clientBook: ClientBook; contractWorkers: ContractWorker[];
   contractPayments: ContractPayment[]; contractAttendance: ContractAttendance[]; vehicles: Vehicle[];
   timesheetApprovals: Record<string, string>; employeeAttendance: EmployeeAttendance | null;
-  /** Undefined until the service request tables exist in the database (see supabase/migrations); then they stay in this browser only. */
-  serviceRequests?: ServiceRequest[]; serviceOptions?: ServiceOption[];
-  /** The same for time corrections and timesheets: undefined until their tables exist. */
-  timeFixes?: TimeFix[]; timesheets?: Timesheet[];
+  serviceRequests: ServiceRequest[]; serviceOptions: ServiceOption[];
+  /** Time corrections. (The database's `timesheets` table is not used.) */
+  timeFixes: TimeFix[];
+  /** Monthly overtime decisions. A month nobody has decided has no row. */
+  overtimeApprovals: OvertimeApproval[];
+  /** Company name, CR number, city and payday (Admin edits them; everyone reads them). */
+  company: CompanySettings;
+  /** Every office check-in this person may see, for the attendance pages. Only read: people save just their own `employeeAttendance`. */
+  attendanceDays: AttendanceDay[];
+  /** The signed-in person's own manager: name, job title and work contact only (their full record stays private). Only read. */
+  myManager?: Employee;
 };
 /** Who is signed in: their login id (for notice "read" marks) and employee id (for their own records). */
 export type SyncUser = { userId: string; employeeId?: string };
@@ -54,7 +63,7 @@ function employeeRow(e: Employee): Row {
   const row: Row = {
     id: e.id, name: e.name, email: e.email || null, department: e.department || null, job_title: e.role, status: e.status, initials: e.initials,
     color: e.color, phone: e.phone, extension: e.extension, work_mode: e.workMode, account_type: e.accountType ?? null,
-    manager_id: e.managerId ?? null, reports_to_admin: e.reportsToAdmin ?? null,
+    manager_id: e.managerId || null, reports_to_admin: e.reportsToAdmin || null,
     salary_basic: e.salary.basic, salary_housing: e.salary.housing, salary_transport: e.salary.transport, salary_other: e.salary.other,
     insurance_provider: e.insurance.provider, insured_company: e.insurance.insuredCompany,
   };
@@ -129,7 +138,7 @@ const audienceRow = (audience: InboxNotice["audience"] | Announcement["audience"
 const audienceFrom = (r: Row) => (r.audience_type === "departments" ? (r.departments as string[]) : (r.audience_type as "admin" | "everyone"));
 
 const tables: TableDef[] = [
-  { table: "company_settings", key: ["id"], rows: (d) => [{ id: 1, work_hours: d.workHours }] },
+  { table: "company_settings", key: ["id"], rows: (d) => [{ id: 1, name: d.company.name, cr_number: d.company.crNumber || null, city: d.company.city || null, payday: d.company.payday, payday_history: d.company.paydayHistory, work_hours: d.workHours }] },
   { table: "departments", key: ["name"], rows: (d) => d.departments.map((x) => ({ name: x.name, head: x.head, headcount: x.headcount, budget: x.budget, status: x.status })) },
   { table: "employees", key: ["id"], rows: (d) => d.employees.map(employeeRow) },
   { table: "projects", key: ["id"], rows: (d) => d.projects.map((p) => ({
@@ -142,19 +151,19 @@ const tables: TableDef[] = [
     id: x.id, employee_id: x.employeeId, type: x.type, addressed_to: x.addressedTo, purpose: x.purpose, note: x.note ?? null, status: x.status,
     requested_at: x.requestedAt, decided_on: x.decidedOn || null, ref_no: x.refNo ?? null, issued_on: x.issuedOn || null, hr_note: x.hrNote ?? null, ...reviewRow(x.managerReview),
   })) },
-  { table: "service_options", key: ["id"], rows: (d) => (d.serviceOptions ?? []).map((o) => ({ id: o.id, name: o.name, hint: o.hint, asks_dates: o.dates, asks_details: o.details, hidden: o.hidden })) },
-  { table: "service_requests", key: ["id"], rows: (d) => (d.serviceRequests ?? []).map((x) => ({
+  { table: "service_options", key: ["id"], rows: (d) => d.serviceOptions.map((o) => ({ id: o.id, name: o.name, hint: o.hint, asks_dates: o.dates, asks_details: o.details, hidden: o.hidden })) },
+  { table: "service_requests", key: ["id"], rows: (d) => d.serviceRequests.map((x) => ({
     id: x.id, employee_id: x.employeeId, type: x.type, start_date: x.start || null, end_date: x.end || null, details: x.details, attachment: x.attachment ?? null, status: x.status,
     requested_at: x.requestedAt, decided_on: x.decidedOn || null, hr_note: x.hrNote ?? null, ...reviewRow(x.managerReview),
   })) },
-  { table: "time_fixes", key: ["id"], rows: (d) => (d.timeFixes ?? []).map((f) => ({
+  { table: "time_fixes", key: ["id"], rows: (d) => d.timeFixes.map((f) => ({
     id: f.id, employee_id: f.employeeId, date: f.date, recorded_in_min: f.recordedIn, recorded_out_min: f.recordedOut, lat: f.location?.lat ?? null, lng: f.location?.lng ?? null,
     new_in_min: f.newIn, new_out_min: f.newOut, reason: f.reason, status: f.status, requested_at: f.requestedAt, by_admin: !!f.byAdmin,
     decided_by: f.decidedBy ?? null, decided_on: f.decidedOn || null, note: f.note ?? null, ...reviewRow(f.managerReview),
   })) },
-  { table: "timesheets", key: ["id"], rows: (d) => (d.timesheets ?? []).map((s) => ({
-    id: s.id, employee_id: s.employeeId, month: s.month, days: s.days, minutes: s.minutes, overtime_minutes: s.overtime, absent_days: s.absent, leave_days: s.leave,
-    status: s.status, submitted_at: s.submittedAt, decided_by: s.decidedBy ?? null, decided_on: s.decidedOn || null, note: s.note ?? null, ...reviewRow(s.managerReview),
+  { table: "overtime_approvals", key: ["month", "employee_id"], rows: (d) => d.overtimeApprovals.map((o) => ({
+    month: o.month, employee_id: o.employeeId, minutes: o.minutes, status: o.status, decided_by: o.decidedBy ?? null, decided_on: o.decidedOn || null, note: o.note ?? null,
+    amount: o.amount ?? null, pay_month: o.payMonth ?? null, ...reviewRow(o.managerReview),
   })) },
   { table: "announcements", key: ["id"], rows: (d) => d.announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, ...audienceRow(a.audience), priority: a.priority, author: a.author, published_at: a.publishedAt })) },
   { table: "notices", key: ["id"], rows: (d) => d.notices.map((n) => ({
@@ -204,6 +213,8 @@ const tables: TableDef[] = [
     id: p.id, worker_id: p.workerId, from_date: p.from, to_date: p.to, days: p.days, amount: p.amount, requested_by: p.requestedBy, requested_on: p.requestedOn,
     status: p.status, decided_by: p.decidedBy ?? null, decided_on: p.decidedOn || null, note: p.note ?? null, ...reviewRow(p.managerReview),
   })) },
+  { table: "skill_categories", key: ["id"], rows: (d) => d.skillCatalog.map((c) => ({ id: c.id, name: c.name })) },
+  { table: "skill_catalog", key: ["id"], rows: (d) => d.skillCatalog.flatMap((c) => c.skills.map((name) => ({ id: c.skillIds[name], category_id: c.id, name }))) },
   { table: "timesheet_approvals", key: ["key"], rows: (d) => Object.entries(d.timesheetApprovals).map(([key, value]) => ({ key, approved_on: value })) },
   { table: "attendance_records", key: ["employee_id", "date"], rows: (d, u) => (d.employeeAttendance && u.employeeId
     ? [{ employee_id: u.employeeId, date: d.employeeAttendance.date, check_in_at: d.employeeAttendance.checkInAt, check_out_at: d.employeeAttendance.checkOutAt }]
@@ -306,21 +317,39 @@ const listBy = <T,>(rows: Row[], parentCol: string, make: (r: Row, i: number) =>
 };
 const file = (v: unknown) => (v && typeof v === "object" ? (v as StoredFile) : undefined);
 
+/** What the portal holds while nobody is signed in: nothing. */
+export const emptyPortalData = (): PortalData => ({
+  employees: [], departments: [], leaves: [], employeeLeave: [], wfhRequests: [], letterRequests: [], announcements: [], notices: [], projects: [], crew: [], tools: [],
+  incidents: [], fieldMarks: [], skillCatalog: [], claims: [], materials: [], payroll: {}, holidayCal: { holidays: [], ramadan: [] }, workHours: DEFAULT_WORK_HOURS,
+  clientBook: { clients: [], orders: [], invoices: [] }, contractWorkers: [], contractPayments: [], contractAttendance: [], vehicles: [], timesheetApprovals: {},
+  employeeAttendance: null, serviceRequests: [], serviceOptions: [], timeFixes: [], overtimeApprovals: [], attendanceDays: [],
+  company: { name: "", crNumber: "", city: "", payday: DEFAULT_PAYDAY, paydayHistory: [] },
+});
+
+/**
+ * The signed-in person's manager, from the database's `my_manager` function. People can't read their manager's
+ * record (it holds pay and personal details), so the function gives only what a profile shows.
+ */
+async function myManager(db: SupabaseClient): Promise<Employee | undefined> {
+  const { data, error } = await db.rpc("my_manager");
+  const r = error ? undefined : (data as Row[] | null)?.[0];
+  if (!r) return undefined;
+  return {
+    ...blankEmployee({ id: String(r.id), name: String(r.name), email: (r.email as string) ?? "", initials: (r.initials as string) ?? "" }),
+    role: (r.job_title as string) ?? "", phone: (r.phone as string) ?? "", ...(r.color ? { color: String(r.color) } : {}),
+  };
+}
+
 /** Reads everything the signed-in user is allowed to see, in the portal's own shapes. */
 export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promise<PortalData> {
   const names = ["company_settings", "departments", "employees", "employee_skills", "certificates", "employee_documents", "dependents", "projects",
     "leave_requests", "wfh_requests", "letter_requests", "announcements", "notices", "notice_reads", "crew_assignments", "field_marks", "tools",
     "tool_movements", "materials", "material_movements", "incidents", "incident_employees", "vehicles", "expense_claims", "payroll_entries",
     "public_holidays", "ramadan_periods", "skill_categories", "skill_catalog", "clients", "purchase_orders", "invoices", "invoice_payments",
-    "contract_workers", "contract_attendance", "contract_payments", "timesheet_approvals", "attendance_records"] as const;
+    "contract_workers", "contract_attendance", "contract_payments", "timesheet_approvals", "attendance_records", "service_requests", "service_options", "time_fixes", "overtime_approvals"] as const;
   // Tables keyed by something other than an `id` column are read in any order.
-  const noId = new Set(["company_settings", "departments", "notice_reads", "incident_employees", "contract_attendance", "payroll_entries", "timesheet_approvals"]);
-  // The service request tables may not be in the database yet: sign-in must still work without them.
-  const [loaded, services, times] = await Promise.all([
-    Promise.all(names.map((n) => all(db, n, noId.has(n) ? undefined : "id"))),
-    Promise.all([all(db, "service_requests", "id"), all(db, "service_options", "id")]).catch(() => null),
-    Promise.all([all(db, "time_fixes", "id"), all(db, "timesheets", "id")]).catch(() => null),
-  ]);
+  const noId = new Set(["company_settings", "departments", "notice_reads", "incident_employees", "contract_attendance", "payroll_entries", "timesheet_approvals", "overtime_approvals"]);
+  const [boss, loaded] = await Promise.all([myManager(db), Promise.all(names.map((n) => all(db, n, noId.has(n) ? undefined : "id")))]);
   const t = Object.fromEntries(names.map((n, i) => [n, loaded[i]])) as Record<(typeof names)[number], Row[]>;
 
   const kids: Kids = {
@@ -354,7 +383,7 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
   const stock = listBy(t.material_movements, "material_id", (r, i) => ({ id: i, kind: r.kind as "Received" | "Issued" | "Returned", date: String(r.date), qty: num(r.qty), projectId: opt(r.project_id as string | null), note: opt(r.note as string | null), by: opt(r.by as string | null) }));
   const involved = listBy(t.incident_employees, "incident_id", (r) => String(r.employee_id));
   const paid = listBy(t.invoice_payments, "invoice_id", (r) => ({ date: String(r.date), amount: num(r.amount), method: r.method as "Bank transfer" | "Cheque" | "Cash", reference: opt(r.reference as string | null) }));
-  const catalog = listBy(t.skill_catalog, "category_id", (r) => String(r.name));
+  const catalog = listBy(t.skill_catalog, "category_id", (r) => ({ id: Number(r.id), name: String(r.name) }));
 
   const payroll: PayrollRecords = {};
   for (const r of t.payroll_entries) {
@@ -362,7 +391,9 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
     payroll[month] = { ...payroll[month], [String(r.employee_id)]: { status: r.status as "Pending" | "Approved" | "Paid", approvedOn: opt(r.approved_on as string | null), paidOn: opt(r.paid_on as string | null) } };
   }
   const today = new Date().toLocaleDateString("en-CA");
-  const mine = t.attendance_records.filter((r) => String(r.employee_id) === user.employeeId).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const attendanceDays: AttendanceDay[] = t.attendance_records.filter((r) => r.check_in_at)
+    .map((r) => ({ employeeId: String(r.employee_id), date: String(r.date), checkInAt: String(r.check_in_at), checkOutAt: (r.check_out_at as string) ?? null }));
+  const mine = attendanceDays.find((a) => a.employeeId === user.employeeId && a.date === today);
 
   return {
     employees,
@@ -374,21 +405,21 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
       note: opt(r.note as string | null), status: r.status as LetterRequest["status"], requestedAt: String(r.requested_at), decidedOn: opt(r.decided_on as string | null),
       refNo: opt(r.ref_no as string | null), issuedOn: opt(r.issued_on as string | null), hrNote: opt(r.hr_note as string | null), managerReview: reviewFrom(r),
     })),
-    serviceRequests: services?.[0].map((r) => ({
+    serviceRequests: t.service_requests.map((r) => ({
       id: Number(r.id), employeeId: String(r.employee_id), ...who(r.employee_id), type: String(r.type), start: opt(r.start_date as string | null), end: opt(r.end_date as string | null),
       details: (r.details as string) ?? "", attachment: file(r.attachment), status: r.status as ServiceRequest["status"], requestedAt: String(r.requested_at),
       decidedOn: opt(r.decided_on as string | null), hrNote: opt(r.hr_note as string | null), managerReview: reviewFrom(r),
     })),
-    serviceOptions: services?.[1].map((r) => ({ id: Number(r.id), name: String(r.name), hint: (r.hint as string) ?? "", dates: !!r.asks_dates, details: !!r.asks_details, hidden: !!r.hidden })),
-    timeFixes: times?.[0].map((r) => ({
+    serviceOptions: t.service_options.map((r) => ({ id: Number(r.id), name: String(r.name), hint: (r.hint as string) ?? "", dates: !!r.asks_dates, details: !!r.asks_details, hidden: !!r.hidden })),
+    overtimeApprovals: t.overtime_approvals.map((r) => ({
+      month: String(r.month), employeeId: String(r.employee_id), minutes: num(r.minutes), status: r.status as OvertimeApproval["status"], managerReview: reviewFrom(r),
+      decidedBy: opt(r.decided_by as string | null), decidedOn: opt(r.decided_on as string | null), note: opt(r.note as string | null),
+      amount: r.amount === null ? undefined : num(r.amount), payMonth: opt(r.pay_month as string | null),
+    })),
+    timeFixes: t.time_fixes.map((r) => ({
       id: Number(r.id), employeeId: String(r.employee_id), date: String(r.date), recordedIn: r.recorded_in_min as number | null, recordedOut: r.recorded_out_min as number | null,
       location: r.lat === null || r.lat === undefined ? null : { lat: num(r.lat), lng: num(r.lng) }, newIn: num(r.new_in_min), newOut: num(r.new_out_min),
       reason: (r.reason as string) ?? "", status: r.status as TimeFix["status"], requestedAt: String(r.requested_at), byAdmin: !!r.by_admin,
-      decidedBy: opt(r.decided_by as string | null), decidedOn: opt(r.decided_on as string | null), note: opt(r.note as string | null), managerReview: reviewFrom(r),
-    })),
-    timesheets: times?.[1].map((r) => ({
-      id: Number(r.id), employeeId: String(r.employee_id), month: String(r.month), days: num(r.days), minutes: num(r.minutes), overtime: num(r.overtime_minutes),
-      absent: num(r.absent_days), leave: num(r.leave_days), status: r.status as Timesheet["status"], submittedAt: String(r.submitted_at),
       decidedBy: opt(r.decided_by as string | null), decidedOn: opt(r.decided_on as string | null), note: opt(r.note as string | null), managerReview: reviewFrom(r),
     })),
     announcements: t.announcements.map((r) => ({ id: Number(r.id), title: String(r.title), body: String(r.body), audience: audienceFrom(r) as Announcement["audience"], priority: r.priority as Announcement["priority"], publishedAt: String(r.published_at), author: (r.author as string) ?? "" }))
@@ -419,7 +450,10 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
       checkInAt: opt(r.check_in_at as string | null), checkOutAt: opt(r.check_out_at as string | null),
       location: r.lat === null || r.lat === undefined ? null : { lat: num(r.lat), lng: num(r.lng) }, markedBy: String(r.marked_by), self: !!r.self,
     })),
-    skillCatalog: t.skill_categories.map((r) => ({ name: String(r.name), skills: catalog.get(String(r.id)) ?? [] })),
+    skillCatalog: t.skill_categories.map((r) => {
+      const skills = catalog.get(String(r.id)) ?? [];
+      return { id: Number(r.id), name: String(r.name), skills: skills.map((x) => x.name), skillIds: Object.fromEntries(skills.map((x) => [x.name, x.id])) };
+    }),
     claims: t.expense_claims.map((r) => ({
       id: Number(r.id), employeeId: String(r.employee_id), projectId: opt(r.project_id as string | null), date: String(r.date), category: String(r.category), amount: num(r.amount),
       description: (r.description as string) ?? "", receipt: file(r.receipt), status: r.status as ExpenseClaim["status"], submittedAt: String(r.submitted_at),
@@ -431,7 +465,9 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
       holidays: t.public_holidays.map((r) => ({ id: Number(r.id), name: String(r.name), start: String(r.start_date), end: String(r.end_date) })),
       ramadan: t.ramadan_periods.map((r) => ({ id: Number(r.id), start: String(r.start_date), end: String(r.end_date), officeStart: num(r.office_start_min), siteStart: num(r.site_start_min) })),
     },
-    workHours: settings ? num(settings.work_hours) : 8,
+    workHours: settings ? num(settings.work_hours) : DEFAULT_WORK_HOURS,
+    company: { name: (settings?.name as string) ?? "", crNumber: (settings?.cr_number as string) ?? "", city: (settings?.city as string) ?? "", payday: num(settings?.payday) || DEFAULT_PAYDAY, paydayHistory: (settings?.payday_history as CompanySettings["paydayHistory"]) ?? [] },
+    attendanceDays,
     clientBook: {
       clients: t.clients.map((r) => ({ id: String(r.id), name: String(r.name), contactPerson: (r.contact_person as string) ?? "", phone: (r.phone as string) ?? "", email: (r.email as string) ?? "", city: (r.city as string) ?? "", vatNumber: opt(r.vat_number as string | null), address: opt(r.address as string | null), createdAt: dateOnly(r.created_at) ?? "" })),
       orders: t.purchase_orders.map((r) => ({ id: String(r.id), clientId: String(r.client_id), number: String(r.number), date: String(r.date), description: (r.description as string) ?? "", amount: num(r.amount), projectId: opt(r.project_id as string | null) })),
@@ -454,8 +490,7 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
       insuranceExpiry: (r.insurance_expiry as string) ?? "", odometerKm: r.odometer_km === null ? undefined : num(r.odometer_km), notes: opt(r.notes as string | null),
     })),
     timesheetApprovals: Object.fromEntries(t.timesheet_approvals.map((r) => [String(r.key), String(r.approved_on)])),
-    employeeAttendance: mine && String(mine.date) === today
-      ? { date: String(mine.date), checkInAt: String(mine.check_in_at), checkOutAt: (mine.check_out_at as string) ?? null }
-      : null,
+    myManager: boss,
+    employeeAttendance: mine ? { date: mine.date, checkInAt: mine.checkInAt, checkOutAt: mine.checkOutAt } : null,
   };
 }

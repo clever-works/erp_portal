@@ -1,5 +1,6 @@
-import { company } from "./data";
-import type { SalaryPackage } from "./types";
+import { paydayDate, paydayNumber } from "./payday";
+import type { PayrollRecords, SalaryPackage } from "./types";
+import { localDateKey } from "./utils";
 
 /** Employee share of GOSI for Saudi nationals (annuities + SANED), charged on basic + housing. */
 export const GOSI_RATE = 0.0975;
@@ -13,43 +14,40 @@ export function formatSAR(amount: number) {
 
 export function grossOf(salary: SalaryPackage) { return salary.basic + salary.housing + salary.transport + salary.other; }
 
-/** Splits a monthly package into earnings, deductions and net pay. */
-export function breakdown(salary: SalaryPackage): SalaryBreakdown {
+/** Splits a monthly package into earnings, deductions and net pay. `overtime`: approved overtime paid with that month. */
+export function breakdown(salary: SalaryPackage, overtime = 0): SalaryBreakdown {
   const earnings: PayLine[] = [
     { label: "Basic salary", amount: salary.basic },
     { label: "Housing allowance", amount: salary.housing },
     { label: "Transport allowance", amount: salary.transport },
     { label: "Other allowances", amount: salary.other },
+    ...(overtime > 0 ? [{ label: "Overtime", amount: overtime }] : []),
   ];
   const gosi = Math.round((salary.basic + salary.housing) * GOSI_RATE * 100) / 100;
   const deductions: PayLine[] = [{ label: "GOSI (9.75%)", amount: gosi }];
-  const gross = grossOf(salary);
+  const gross = grossOf(salary) + overtime;
   const totalDeductions = deductions.reduce((sum, line) => sum + line.amount, 0);
   return { earnings, deductions, gross, totalDeductions, net: gross - totalDeductions };
 }
 
 export type PayslipPeriod = { key: string; label: string; payDate: string; status: "Paid" };
 
-/** The last `count` paid months, newest first (this month counts once payday has passed). */
-export function recentPeriods(count = 6, today = new Date()): PayslipPeriod[] {
-  const periods: PayslipPeriod[] = [];
-  const start = new Date(today.getFullYear(), today.getMonth() - (today.getDate() >= company.payday ? 0 : 1), 1);
-  for (let i = 0; i < count; i++) {
-    const month = new Date(start.getFullYear(), start.getMonth() - i, 1);
-    const payDate = new Date(month.getFullYear(), month.getMonth(), company.payday);
-    periods.push({
-      key: `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`,
-      label: month.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-      payDate: payDate.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }),
-      status: "Paid",
-    });
-  }
-  return periods;
+/** The months this person's salary is marked Paid in payroll, newest first (at most `count`). */
+export function paidPeriods(records: PayrollRecords, employeeId: string, count = 6): PayslipPeriod[] {
+  return Object.keys(records).filter((month) => records[month][employeeId]?.status === "Paid").sort().reverse().slice(0, count).map((month) => {
+    const [y, m] = month.split("-").map(Number);
+    const paidOn = records[month][employeeId].paidOn;
+    return {
+      key: month, status: "Paid",
+      label: new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      payDate: (paidOn ? new Date(`${paidOn.slice(0, 10)}T00:00:00`) : paydayDate(month)).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }),
+    };
+  });
 }
 
-/** Next payday from today. */
+/** Next payday from today, and the day of the month Admin set for it. */
 export function nextPayday(today = new Date()) {
-  const thisMonth = new Date(today.getFullYear(), today.getMonth(), company.payday);
-  const next = today.getDate() < company.payday ? thisMonth : new Date(today.getFullYear(), today.getMonth() + 1, company.payday);
-  return next.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+  const monthOf = (n: number) => localDateKey(new Date(today.getFullYear(), today.getMonth() + n, 1)).slice(0, 7);
+  const month = localDateKey(today) < localDateKey(paydayDate(monthOf(0))) ? monthOf(0) : monthOf(1);
+  return { day: paydayNumber(month), label: paydayDate(month).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) };
 }

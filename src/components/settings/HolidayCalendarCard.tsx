@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { HolidayCalendar, PublicHoliday, RamadanPeriod } from "@/lib/types";
-import { RAMADAN_MINUTES, seedHolidayCalendar } from "@/lib/attendance";
+import { RAMADAN_MINUTES } from "@/lib/attendance";
 import { Card, PanelHeader } from "@/components/ui/Card";
 
 const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -43,7 +43,6 @@ export default function HolidayCalendarCard({ calendar, onChange, notify }: { ca
     setDraft(null);
     notify("Holiday calendar saved");
   };
-  const restore = () => { edit(seedHolidayCalendar()); };
 
   return <Card className="settings-panel holiday-settings">
     <PanelHeader title="Public holidays & Ramadan" subtitle="Saudi official holidays don't count as leave days or absences. Eid and Ramadan follow the moon, so update the dates here once they are announced."
@@ -75,7 +74,6 @@ export default function HolidayCalendarCard({ calendar, onChange, notify }: { ca
 
     {error && <p className="field-error" role="alert">{error}</p>}
     <div className="holiday-actions">
-      <button type="button" className="outline" onClick={restore}>Restore default dates</button>
       {editing && <button type="button" className="outline" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>}
       <button type="button" className="primary" disabled={!editing} onClick={save}>Save changes</button>
     </div>

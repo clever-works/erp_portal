@@ -63,7 +63,7 @@ export type Tool = { id: string; name: string; category: string; serial: string;
 export type IncidentType = "Accident" | "Near miss" | "Unsafe condition" | "First aid" | "Missing tool" | "Site issue";
 /**
  * Real site attendance from the worker and supervisor portals: a worker's own check-in/out, or a supervisor
- * marking them present or absent. It replaces the demo record for that person and day everywhere.
+ * marking them present or absent. It counts for that person and day on every attendance page.
  */
 export type FieldMark = {
   date: string; employeeId: string; projectId: string | null; status: "Present" | "Absent";
@@ -78,11 +78,6 @@ export type TimeFix = {
   newIn: number; newOut: number; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string; byAdmin?: boolean;
   decidedBy?: string; decidedOn?: string; note?: string; managerReview?: ManagerReview;
 };
-/** A site worker's hours for one month (yyyy-mm), as sent for approval: the manager first, then Admin. */
-export type Timesheet = {
-  id: number; employeeId: string; month: string; days: number; minutes: number; overtime: number; absent: number; leave: number;
-  status: "Pending" | "Approved" | "Rejected"; submittedAt: string; decidedBy?: string; decidedOn?: string; note?: string; managerReview?: ManagerReview;
-};
 /**
  * A worker's bill for something they paid for the job (fuel, a small part, a taxi to site…).
  * Approved claims are paid back with the salary of `payMonth` (yyyy-mm); they show as Paid once that payroll is paid.
@@ -94,6 +89,14 @@ export type ExpenseClaim = {
 };
 /** One person's salary for one month. Months without a saved entry use the default (paid on payday once it has passed). */
 export type PayrollEntry = { status: "Pending" | "Approved" | "Paid"; approvedOn?: string; paidOn?: string };
+/**
+ * One person's overtime for one month (yyyy-mm), in minutes, approved once by the manager and then by Admin.
+ * Admin's approval sets `amount` (SAR) and `payMonth`, the salary it is paid with.
+ */
+export type OvertimeApproval = {
+  month: string; employeeId: string; minutes: number; status: "Pending" | "Approved" | "Rejected"; managerReview?: ManagerReview;
+  decidedBy?: string; decidedOn?: string; note?: string; amount?: number; payMonth?: string;
+};
 /** month (yyyy-mm) → employee id → entry */
 export type PayrollRecords = Record<string, Record<string, PayrollEntry>>;
 /** Site materials that get used up (lift parts, pipes, cable, AC gas, cement…). */
@@ -106,11 +109,13 @@ export type Incident = {
 /** Fields an admin fills in when adding a team member. */
 export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance" | "managerId" | "accountType" | "reportsToAdmin"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
 /** A group of skills on Skills and in the Add employee form (admins can add skills). */
-export type SkillCategory = { name: string; skills: string[] };
+/** A skill group and its skills. `id` and `skillIds` (by skill name) are their database ids. */
+export type SkillCategory = { id: number; name: string; skills: string[]; skillIds: Record<string, number> };
 /** "hr" uses the admin portal with only the people pages (no payroll, salaries, projects or company settings). */
 /** "manager" approves their team's requests first and runs projects, crews, skills and tools. */
 export type UserRole = "admin" | "hr" | "manager" | "employee" | "supervisor" | "worker";
-export type DemoUser = { email: string; password: string; name: string; role: UserRole; department: string; jobTitle: string; initials: string; employeeId: string };
+/** The signed-in person. */
+export type DemoUser = { email: string; name: string; role: UserRole; department: string; jobTitle: string; initials: string; employeeId: string };
 /** `id` links an employee's own request to the admin's copy; `late` = sick leave filed after the fact. */
 export type Leave = { name: string; kind: string; dates: string; initials: string; color: string; status: string; id?: number; late?: boolean; reason?: string; attachment?: StoredFile; start?: string; end?: string; employeeId?: string; managerReview?: ManagerReview };
 export type PersonalLeave = { kind: string; dates: string; status: string; id?: number; start?: string; end?: string; late?: boolean; reason?: string; attachment?: StoredFile; managerReview?: ManagerReview };
@@ -130,8 +135,15 @@ export type RamadanPeriod = { id: number; start: string; end: string; officeStar
 /** The official calendar admins keep up to date in Settings (Eid dates follow the moon, so they are editable). */
 export type HolidayCalendar = { holidays: PublicHoliday[]; ramadan: RamadanPeriod[] };
 export type Department = { name: string; head: string; headcount: number; budget: number; status: string };
+/** A file the company shares on Work → Documents (R, 2026-12-27). The file itself is in private storage at `filePath`. */
+export type CompanyDocument = { id: string; title: string; category: string; audience: "everyone" | string[]; filePath: string; fileName: string; fileType: string; fileSize: number; updatedAt: string };
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
+/** A saved office check-in: whose it is, and the times. */
+export type AttendanceDay = EmployeeAttendance & { employeeId: string };
+/** Company details, kept in the database and shown on payslips, letters, profiles and Settings. */
+/** `payday` (1 to 31) is the current setting. `paydayHistory`, oldest first, keeps the payday of earlier months: each applies to months up to and including `until` (yyyy-mm). `opensBefore` is set only where overtime approval did not open the usual two days before payday (negative = after it). */
+export type CompanySettings = { name: string; crNumber: string; city: string; payday: number; paydayHistory: { until: string; payday: number; opensBefore?: number }[] };
 /** `count` names which pending-items badge (if any) the menu item shows. */
 export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "services" | "docs" | "incidents" | "claims" | "contract" | "attendance"; employeeOnly?: boolean; managerOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
