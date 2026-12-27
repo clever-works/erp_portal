@@ -70,6 +70,20 @@ export type FieldMark = {
   checkInAt?: string; checkOutAt?: string; location?: { lat: number; lng: number } | null; markedBy: string; self: boolean;
 };
 /**
+ * A correction to one day's check-in and check-out (minutes after midnight). `recordedIn` / `recordedOut` keep what was
+ * recorded before it. The worker asks, the manager approves, then Admin; `byAdmin` marks one Admin made directly.
+ */
+export type TimeFix = {
+  id: number; employeeId: string; date: string; recordedIn: number | null; recordedOut: number | null; location?: { lat: number; lng: number } | null;
+  newIn: number; newOut: number; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string; byAdmin?: boolean;
+  decidedBy?: string; decidedOn?: string; note?: string; managerReview?: ManagerReview;
+};
+/** A site worker's hours for one month (yyyy-mm), as sent for approval: the manager first, then Admin. */
+export type Timesheet = {
+  id: number; employeeId: string; month: string; days: number; minutes: number; overtime: number; absent: number; leave: number;
+  status: "Pending" | "Approved" | "Rejected"; submittedAt: string; decidedBy?: string; decidedOn?: string; note?: string; managerReview?: ManagerReview;
+};
+/**
  * A worker's bill for something they paid for the job (fuel, a small part, a taxi to site…).
  * Approved claims are paid back with the salary of `payMonth` (yyyy-mm); they show as Paid once that payroll is paid.
  */
@@ -119,13 +133,22 @@ export type Department = { name: string; head: string; headcount: number; budget
 export type Announcement = { id: number; title: string; body: string; audience: "everyone" | string[]; priority: "Normal" | "Important"; publishedAt: string; author: string };
 export type EmployeeAttendance = { date: string; checkInAt: string; checkOutAt: string | null };
 /** `count` names which pending-items badge (if any) the menu item shows. */
-export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "letters" | "docs" | "incidents" | "claims" | "contract"; employeeOnly?: boolean; managerOnly?: boolean };
+export type NavItem = { label: string; icon: LucideIcon; count?: "leave" | "wfh" | "services" | "docs" | "incidents" | "claims" | "contract" | "attendance"; employeeOnly?: boolean; managerOnly?: boolean };
 export type WfhRequest = { id: number; employeeId: string; name: string; initials: string; color: string; start: string; end: string; reason: string; status: "Pending" | "Approved" | "Rejected"; requestedAt: string };
 /** An office employee's request for an HR letter (salary certificate, NOC…). `refNo` and `issuedOn` are set when HR approves it. */
 export type LetterRequest = {
   id: number; employeeId: string; name: string; initials: string; color: string;
   type: string; addressedTo: string; purpose: string; note?: string;
   status: "Pending" | "Approved" | "Rejected"; requestedAt: string; decidedOn?: string; refNo?: string; issuedOn?: string; hrNote?: string;
+  managerReview?: ManagerReview;
+};
+/** One thing employees can ask for (Admin manages the list). `dates` / `details` are what the employee must fill in. */
+export type ServiceOption = { id: number; name: string; hint: string; dates: boolean; details: boolean; hidden: boolean };
+/** An employee's request for one of the service options. `type` is the option's name when it was sent; dates are yyyy-mm-dd. */
+export type ServiceRequest = {
+  id: number; employeeId: string; name: string; initials: string; color: string;
+  type: string; start?: string; end?: string; details: string; attachment?: StoredFile;
+  status: "Pending" | "Approved" | "Rejected"; requestedAt: string; decidedOn?: string; hrNote?: string;
   managerReview?: ManagerReview;
 };
 export type NavGroup = { title: string; items: NavItem[] };

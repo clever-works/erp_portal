@@ -49,7 +49,7 @@ export default function ManagerClaimsPanel({ claims, employees, projects, record
             {reviewNote(c.managerReview) && <small className="manager-review-note">{reviewNote(c.managerReview)}</small>}
             {c.status === "Rejected" && c.note && c.managerReview?.status !== "Rejected" && <small className="manager-review-note">Admin: {c.note}</small>}
           </div>
-          <Badge value={label} />
+          {!mine(c) && <Badge value={label} />}
           {mine(c) && <div className="leave-buttons">
             <button className="outline success" onClick={() => onDecide(c.id, "Approved")}><Check size={14} /> Approve</button>
             <button className="outline danger" onClick={() => setRejecting(c)}><X size={14} /> Reject</button>

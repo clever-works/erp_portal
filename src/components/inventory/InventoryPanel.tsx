@@ -15,6 +15,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 
 type Props = {
   materials: Material[]; vehicles: Vehicle[]; employees: Employee[]; projects: Project[]; by: string; adding: boolean; onCloseAdd: () => void;
@@ -114,10 +115,10 @@ export default function InventoryPanel({ materials, vehicles, employees, project
       {showVehicles && <Card flush>
         <PanelHeader padded title="Vehicles" subtitle="Plate, driver, project, and when the registration (Istimara) and insurance run out."
           action={<button className="outline small-btn" onClick={() => setEditingVehicle("new")}><Plus size={14} aria-hidden="true" /> Add vehicle</button>} />
-        <div className="tablewrap" role="region" aria-label="Vehicles" tabIndex={0}>
+        <Paged rows={vehicleRows} resetKey={`${category}|${vehicleStatus}|${q}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Vehicles" tabIndex={0}>
           <table className="table" aria-label="Vehicles">
             <thead><tr><th scope="col">Vehicle</th><th scope="col">Type</th><th scope="col">Driver</th><th scope="col">Project</th><th scope="col">Registration</th><th scope="col">Insurance</th><th scope="col">Status</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{vehicleRows.map((v) => <tr key={v.id}>
+            <tbody>{visible.map((v) => <tr key={v.id}>
               <td><strong className="strong-cell">{v.make} {v.model} <span className="muted-cell">{v.year}</span></strong><span className="person-sub"><span className="plate" data-no-translate>{v.plate}</span> · {v.id}</span></td>
               <td className="muted-cell">{v.type}</td>
               <td>{personName(v.driverId) ?? <span className="muted-cell">No driver</span>}</td>
@@ -128,16 +129,16 @@ export default function InventoryPanel({ materials, vehicles, employees, project
               <td className="actions-col"><div className="row-actions"><button className="outline small-btn" onClick={() => setEditingVehicle(v)}>Edit</button></div></td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </div>}</Paged>
         {vehicleRows.length === 0 && <div className="emptystate" role="status">No vehicles match these filters.</div>}
       </Card>}
 
       {showMaterials && <Card flush>
         <PanelHeader padded title="Materials in store" subtitle="Receive new stock, send it to a site, and take back what was left over." />
-        <div className="tablewrap" role="region" aria-label="Materials" tabIndex={0}>
+        <Paged rows={rows} resetKey={`${category}|${status}|${q}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Materials" tabIndex={0}>
           <table className="table" aria-label="Materials in store">
             <thead><tr><th scope="col">Item</th><th scope="col">Category</th><th scope="col" className="num-col">In store</th><th scope="col" className="num-col">Minimum</th><th scope="col" className="num-col">Unit cost</th><th scope="col">Status</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{rows.map((m) => <tr key={m.id}>
+            <tbody>{visible.map((m) => <tr key={m.id}>
               <td><strong className="strong-cell">{m.name}</strong><span className="person-sub">{m.id}</span></td>
               <td className="muted-cell">{m.category}</td>
               <td className="num-col nowrap"><span className="num-cell">{qty(m.inStore, m.unit)}</span></td>
@@ -154,16 +155,16 @@ export default function InventoryPanel({ materials, vehicles, employees, project
               </div></td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </div>}</Paged>
         {rows.length === 0 && <div className="emptystate" role="status">No materials match these filters.</div>}
       </Card>}
 
       {showMaterials && <Card flush>
         <PanelHeader padded title="Issued to sites" subtitle="Every delivery to a site and every return, newest first." />
-        <div className="tablewrap" role="region" aria-label="Issued to sites" tabIndex={0}>
+        <Paged rows={issuedLog}>{(visible) => <div className="tablewrap" role="region" aria-label="Issued to sites" tabIndex={0}>
           <table className="table" aria-label="Materials issued to sites">
             <thead><tr><th scope="col">Date</th><th scope="col">Item</th><th scope="col">Site</th><th scope="col" className="num-col">Quantity</th><th scope="col" className="num-col">Value</th><th scope="col">Type</th></tr></thead>
-            <tbody>{issuedLog.slice(0, 15).map(({ m, mv }) => <tr key={`${m.id}-${mv.id}`}>
+            <tbody>{visible.map(({ m, mv }) => <tr key={`${m.id}-${mv.id}`}>
               <td className="nowrap muted-cell">{formatDate(mv.date)}</td>
               <td><strong className="strong-cell">{m.name}</strong>{mv.note && <span className="person-sub">{mv.note}</span>}</td>
               <td>{projectName(mv.projectId)}</td>
@@ -172,7 +173,7 @@ export default function InventoryPanel({ materials, vehicles, employees, project
               <td><Badge value={mv.kind} /></td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </div>}</Paged>
         {issuedLog.length === 0 && <div className="emptystate">Nothing sent to a site yet.</div>}
       </Card>}
     </div>

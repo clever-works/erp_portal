@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Building2, CalendarDays, Clock3, HardHat, MapPinCheck, Timer, Users, UserX } from "lucide-react";
+import { Building2, CalendarDays, Clock3, FileClock, HardHat, History, MapPinCheck, Timer, Users, UserX, type LucideIcon } from "lucide-react";
 import type { CrewAssignment, Employee, Project } from "@/lib/types";
 import type { AttendanceRecord } from "@/lib/attendance";
 import { formatHours, holidayName, isWorkday, recordsBetween, summarize, workHours } from "@/lib/attendance";
@@ -15,18 +15,27 @@ import SiteAttendancePanel from "@/components/site/SiteAttendancePanel";
 
 type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; notify: (message: string) => void;
   /** Manager portal: opens on By site and calls the list "My team". */
-  team?: boolean };
+  team?: boolean;
+  /** Tabs for the workers' time corrections and monthly timesheets, with how many wait for this person. */
+  fixes: { waiting: number; panel: ReactNode }; sheets: { waiting: number; panel: ReactNode } };
 
 /**
- * Attendance page with two tabs: everyone (today, then the history) and by site (check-ins per site against the 7:00 shift).
+ * Attendance page: everyone (today, then the history), by site (check-ins per site against the 7:00 shift),
+ * time corrections and timesheets.
  * Admin and HR see everyone; a manager sees only their team (`employees` is already limited to it) and starts on By site.
  */
-export default function TeamAttendancePanel({ employees, projects, crew, notify, team = false }: Props) {
-  const [tab, setTab] = useState<"everyone" | "sites">(team ? "sites" : "everyone");
+export default function TeamAttendancePanel({ employees, projects, crew, notify, team = false, fixes, sheets }: Props) {
+  type Tab = "everyone" | "sites" | "fixes" | "sheets";
+  const [tab, setTab] = useState<Tab>(team ? "sites" : "everyone");
+  const everyone: [Tab, string, LucideIcon, number] = ["everyone", team ? "My team" : "Everyone", Users, 0];
+  const bySite: [Tab, string, LucideIcon, number] = ["sites", "By site", MapPinCheck, 0];
+  const views: [Tab, string, LucideIcon, number][] = [...(team ? [bySite, everyone] : [everyone, bySite]), ["fixes", "Time corrections", History, fixes.waiting], ["sheets", "Timesheets", FileClock, sheets.waiting]];
   const tabs = <div className="section-tabs finance-tabs" role="group" aria-label="Attendance views">
-    {(team ? [["sites", "By site", MapPinCheck], ["everyone", "My team", Users]] as const : [["everyone", "Everyone", Users], ["sites", "By site", MapPinCheck]] as const).map(([key, label, Icon]) =>
-      <button key={key} className={tab === key ? "active" : ""} aria-pressed={tab === key} onClick={() => setTab(key)}><Icon size={15} aria-hidden="true" />{label}</button>)}
+    {views.map(([key, label, Icon, waiting]) =>
+      <button key={key} className={tab === key ? "active" : ""} aria-pressed={tab === key} onClick={() => setTab(key)}><Icon size={15} aria-hidden="true" /><span>{label}</span>{waiting > 0 && <span>({waiting})</span>}</button>)}
   </div>;
+  if (tab === "fixes") return <>{tabs}{fixes.panel}</>;
+  if (tab === "sheets") return <>{tabs}{sheets.panel}</>;
   // By site lists only site workers. In Everyone, office staff who are at work show "Office" instead of On site / Off site.
   if (tab === "sites") return <>{tabs}<SiteAttendancePanel employees={employees.filter((e) => e.workMode === "Site")} projects={projects} crew={crew} notify={notify} /></>;
   const office = new Set(employees.filter((e) => e.workMode !== "Site").map((e) => e.id));

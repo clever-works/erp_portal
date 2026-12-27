@@ -8,6 +8,7 @@ import { formatSAR } from "@/lib/payroll";
 import { downloadCsv } from "@/lib/utils";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import Paged from "@/components/ui/Paged";
 
 type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; activeCrew: CrewAssignment[]; notify: (message: string) => void };
 
@@ -45,7 +46,7 @@ export default function SiteReportsPanel({ employees, projects, crew, activeCrew
 
 
   const exportButton = (onClick: () => void, disabled: boolean) => <button className="outline small-btn" disabled={disabled} onClick={onClick}><Download size={14} aria-hidden="true" /> CSV</button>;
-  const table = (label: string, head: ReactNode, body: ReactNode, foot?: ReactNode) => <div className="tablewrap" role="region" aria-label={label} tabIndex={0}><table className="table" aria-label={label}><thead>{head}</thead><tbody>{body}</tbody>{foot && <tfoot>{foot}</tfoot>}</table></div>;
+  const table = (label: string, head: ReactNode, body: ReactNode[], foot?: ReactNode) => <Paged rows={body} resetKey={month}>{(visible) => <div className="tablewrap" role="region" aria-label={label} tabIndex={0}><table className="table" aria-label={label}><thead>{head}</thead><tbody>{visible}</tbody>{foot && <tfoot>{foot}</tfoot>}</table></div>}</Paged>;
 
   return <>
     <div className="filters">

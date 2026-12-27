@@ -13,6 +13,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import ProgressBar from "@/components/ui/ProgressBar";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 import { ClientFormModal, InvoiceFormModal, OrderFormModal, PaymentModal, sar } from "./ClientModals";
 
 type Props = {
@@ -201,10 +202,10 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
 
     {activeTab === "clients" && <Card flush>
       <PanelHeader padded title="Clients" subtitle="What each client has ordered, been invoiced and paid. Click a client to see their POs and invoices." />
-      <div className="tablewrap" role="region" aria-label="Clients" tabIndex={0}>
+      <Paged rows={clientRows} resetKey={q}>{(visible) => <div className="tablewrap" role="region" aria-label="Clients" tabIndex={0}>
         <table className="table" aria-label="Clients">
           <thead><tr><th scope="col">Client ID</th><th scope="col">Client</th><th scope="col">Contact person</th><th scope="col">Phone</th><th scope="col">City</th><th scope="col">VAT no.</th><th scope="col">POs</th><th scope="col">PO value</th><th scope="col">Invoiced</th><th scope="col">Not invoiced yet</th><th scope="col">Paid</th><th scope="col">Balance due</th><th scope="col">Overdue</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{clientRows.map(({ client: c, orders: os, totals: t }) => <tr key={c.id}>
+          <tbody>{visible.map(({ client: c, orders: os, totals: t }) => <tr key={c.id}>
             <td className="nowrap muted-cell">{c.id}</td>
             <td className="nowrap"><button className="person-link" onClick={() => showClient(c.id)}>{c.name}</button></td>
             <td className="nowrap">{c.contactPerson}</td>
@@ -225,16 +226,16 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
             </TableActionMenu></td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {clientRows.length === 0 && <div className="emptystate" role="status">{clients.length ? "No clients match this search." : "No clients yet. Add one with Add client."}</div>}
     </Card>}
 
     {activeTab === "orders" && <Card flush>
       <PanelHeader padded title={one ? `Purchase orders · ${one.name}` : "Purchase orders"} subtitle="Each PO with its invoices. Click a PO number to show or hide its invoices." />
-      <div className="tablewrap" role="region" aria-label="Purchase orders" tabIndex={0}>
+      <Paged rows={orderRows} resetKey={`${clientId}|${q}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Purchase orders" tabIndex={0}>
         <table className="table po-table" aria-label="Purchase orders and invoices">
           <thead><tr><th scope="col">PO number</th>{!one && <th scope="col">Client</th>}<th scope="col">Description</th><th scope="col">Project</th><th scope="col">PO date</th><th scope="col">PO amount</th><th scope="col">Invoiced</th><th scope="col">Left to invoice</th><th scope="col">Paid</th><th scope="col">Balance due</th><th scope="col">Paid % of PO</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{orderRows.map((o) => {
+          <tbody>{visible.map((o) => {
             const t = totalsFor([o], invoices);
             const list = invoicesOf(o.id);
             const expanded = open.has(o.id) || (!!one && !open.has(`closed:${o.id}`));
@@ -255,10 +256,10 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
                 <td className="actions-col nowrap"><button className="outline small-btn" disabled={t.toInvoice <= 0} onClick={() => setNewInvoiceFor(o.id)}><FilePlus2 size={14} aria-hidden="true" /> Invoice</button></td>
               </tr>
               {expanded && <tr className="po-invoices"><td colSpan={one ? 11 : 12}>
-                {list.length ? <table className="table invoice-subtable" aria-label={`Invoices on PO ${o.number}`}>
+                {list.length ? <Paged rows={list} quiet>{(shown) => <table className="table invoice-subtable" aria-label={`Invoices on PO ${o.number}`}>
                   <thead><tr><th scope="col">Invoice</th><th scope="col">Invoice date</th><th scope="col">Due date</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance due</th><th scope="col">Status</th><th scope="col">Note</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-                  <tbody>{list.map((i) => invoiceCells(i, false))}</tbody>
-                </table> : <p className="muted-cell po-empty">No invoices on this PO yet.</p>}
+                  <tbody>{shown.map((i) => invoiceCells(i, false))}</tbody>
+                </table>}</Paged> : <p className="muted-cell po-empty">No invoices on this PO yet.</p>}
               </td></tr>}
             </Fragment>;
           })}</tbody>
@@ -271,18 +272,18 @@ export default function ClientsPanel({ book, projects, adding, onCloseAdd, onCha
             <td colSpan={2} />
           </tr></tfoot>; })()}
         </table>
-      </div>
+      </div>}</Paged>
       {orderRows.length === 0 && <div className="emptystate" role="status">{scopeOrders.length ? "No POs match this search." : one ? `${one.name} has no purchase orders yet. Add one with New PO.` : "No purchase orders yet."}</div>}
     </Card>}
 
     {activeTab === "invoices" && <Card flush>
       <PanelHeader padded title={one ? `Invoices · ${one.name}` : "Invoices"} subtitle="Every invoice with what has been paid and what is still due." />
-      <div className="tablewrap" role="region" aria-label="Invoices" tabIndex={0}>
+      <Paged rows={invoiceRows} resetKey={`${clientId}|${status}|${q}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Invoices" tabIndex={0}>
         <table className="table" aria-label="Invoices">
           <thead><tr><th scope="col">Invoice</th>{!one && <th scope="col">Client</th>}<th scope="col">PO number</th><th scope="col">Invoice date</th><th scope="col">Due date</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance due</th><th scope="col">Status</th><th scope="col">Note</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{invoiceRows.map((i) => invoiceCells(i, true))}</tbody>
+          <tbody>{visible.map((i) => invoiceCells(i, true))}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {invoiceRows.length === 0 && <div className="emptystate" role="status">{scopeInvoices.length ? "No invoices match these filters." : "No invoices yet. Raise one from a PO."}</div>}
     </Card>}
 

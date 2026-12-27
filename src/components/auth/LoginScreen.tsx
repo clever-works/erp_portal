@@ -55,7 +55,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
         <p>HR, attendance, leave, projects, inventory and finance, all in one fast, friendly portal.</p>
       </div>
       <LoginShowcase />
-      <p className="auth-foot">© {new Date().getFullYear()} Bcore · Designed by <a className="credit-link" href="https://clever-works.netlify.app/" target="_blank" rel="noopener noreferrer">Clevers Work</a></p>
+      <p className="auth-foot">© {new Date().getFullYear()} Bcore · Designed by <a className="credit-link" href="https://clever-works.netlify.app/" target="_blank" rel="noopener noreferrer">Clever Works</a></p>
     </section>
 
     <section className="auth-form-side">

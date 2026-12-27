@@ -11,6 +11,7 @@ import StatCard from "@/components/ui/StatCard";
 import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
+import Paged from "@/components/ui/Paged";
 import DocIssueTag from "@/components/documents/DocIssueTag";
 
 type CrewPanelProps = {
@@ -85,10 +86,10 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
 
     <Card flush>
       <PanelHeader padded title="Crew assignment" subtitle="Pick a project to assign or move a worker. Choose Available to free them up." />
-      <div className="tablewrap" role="region" aria-label="Crew assignment" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${show}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Crew assignment" tabIndex={0}>
         <table className="table" aria-label="Workers and their sites">
           <thead><tr><th scope="col">Worker</th><th scope="col">Trade</th><th scope="col">Department</th><th scope="col">Assigned to</th><th scope="col">City</th><th scope="col">On site since</th><th scope="col">Documents</th><th scope="col">Status</th></tr></thead>
-          <tbody>{rows.map((e) => {
+          <tbody>{visible.map((e) => {
             const project = projectOf(e.id);
             return <tr key={e.id}>
               <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><div><strong className="strong-cell">{e.name}</strong><span className="person-sub">{e.id}</span></div></div></td>
@@ -106,7 +107,7 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
             </tr>;
           })}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">No workers match these filters.</div>}
     </Card>
   </>;

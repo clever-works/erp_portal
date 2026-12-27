@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import SearchBox from "@/components/ui/SearchBox";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 
 type Props = { employees: Employee[]; onBack: () => void; onChange: (employeeId: string, dependents: Dependent[]) => void; notify: (message: string) => void };
 
@@ -46,18 +47,18 @@ export default function DependentsPanel({ employees, onBack, onChange, notify }:
       <button className="primary" onClick={() => setEditing({ employeeId: employees[0]?.id ?? "" })}><Plus size={15} aria-hidden="true" /> Add dependent</button>
     </div>
     <Card flush>
-      <div className="tablewrap sheet-wrap" role="region" aria-label="Dependents" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${category}|${query}`}>{(visible, offset) => <div className="tablewrap sheet-wrap" role="region" aria-label="Dependents" tabIndex={0}>
         <table className="table sheet-table" aria-label="Dependents">
           <thead><tr>{dependentHeaders.map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{rows.map(({ e, d }, i) => <tr key={`${e.id}-${d.id}`}>
-            {dependentRow(e, d, i).map((cell, c) => <td key={dependentHeaders[c]} className="nowrap">{!cell ? "—" : dependentDateCols.has(dependentHeaders[c]) ? formatDate(cell) : cell}</td>)}
+          <tbody>{visible.map(({ e, d }, i) => <tr key={`${e.id}-${d.id}`}>
+            {dependentRow(e, d, offset + i).map((cell, c) => <td key={dependentHeaders[c]} className="nowrap">{!cell ? "—" : dependentDateCols.has(dependentHeaders[c]) ? formatDate(cell) : cell}</td>)}
             <td className="actions-col"><TableActionMenu label={d.name}>
               <button onClick={() => setEditing({ employeeId: e.id, dependent: d })}>Edit</button>
               <button onClick={() => { onChange(e.id, (e.dependents ?? []).filter((x) => x.id !== d.id)); notify(`${d.name} removed`); }}>Remove</button>
             </TableActionMenu></td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">No dependents match.</div>}
     </Card>
     {editing && <DependentModal employees={employees} start={editing} onClose={() => setEditing(null)} onSave={save} />}

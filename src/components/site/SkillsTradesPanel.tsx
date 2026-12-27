@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import SearchBox from "@/components/ui/SearchBox";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import { MiniAvatar } from "@/components/ui/Avatar";
+import Paged from "@/components/ui/Paged";
 import { SkillChips } from "@/components/skills/SkillsView";
 import SkillPicker from "@/components/skills/SkillPicker";
 
@@ -55,10 +56,10 @@ export default function SkillsTradesPanel({ employees, projects, crew, catalog, 
     </div>
 
     <Card flush>
-      <div className="tablewrap" role="region" aria-label="Skills" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${trade}|${availability}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Skills" tabIndex={0}>
         <table className="table" aria-label="Workers, job types and skills">
           <thead><tr><th scope="col">Worker</th><th scope="col">Job type</th><th scope="col">Skills</th><th scope="col">Current site</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{rows.map((e) => <tr key={e.id}>
+          <tbody>{visible.map((e) => <tr key={e.id}>
             <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><strong className="strong-cell">{e.name}</strong></div></td>
             <td>{e.role}</td>
             <td className="wrap-cell"><SkillChips skills={e.skills} empty="—" hideLevel /></td>
@@ -66,7 +67,7 @@ export default function SkillsTradesPanel({ employees, projects, crew, catalog, 
             <td className="actions-col"><button className="outline small-btn" onClick={() => setEditing(e.id)}>Edit</button></td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">No workers match these filters.</div>}
     </Card>
 

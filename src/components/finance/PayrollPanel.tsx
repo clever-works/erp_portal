@@ -14,6 +14,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 
 type Props = {
   employees: Employee[]; claims: ExpenseClaim[]; records: PayrollRecords;
@@ -65,17 +66,17 @@ export default function PayrollPanel({ employees, claims, records, onSet, notify
 
     <Card flush>
       <PanelHeader padded title={`Payroll · ${name}`} subtitle="Approve each person once their pay is right, then mark it paid when the bank transfer goes out." />
-      <div className="tablewrap" role="region" aria-label="Payroll" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${month}|${status}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Payroll" tabIndex={0}>
         <table className="table" aria-label={`Payroll for ${name}`}>
           <thead><tr><th scope="col">Employee</th><th scope="col">Work mode</th><th scope="col" className="num-col">Gross</th><th scope="col" className="num-col">GOSI</th><th scope="col" className="num-col">Claims</th><th scope="col" className="num-col">Net pay</th><th scope="col">Status</th><th scope="col">Paid on</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{rows.map((l) => <tr key={l.employee.id}>
+          <tbody>{visible.map((l) => <tr key={l.employee.id}>
             <td><div className="person"><MiniAvatar initials={l.employee.initials} color={l.employee.color} /><div><strong className="strong-cell">{l.employee.name}</strong><span className="person-sub">{l.employee.id} · {l.employee.role}</span></div></div></td>
             <td><Badge value={l.employee.workMode} /></td>
             <td className="num-col nowrap">{money(l.gross)}</td>
             <td className="num-col nowrap muted-cell">−{money(l.deductions)}</td>
             <td className="num-col nowrap">{l.claims ? money(l.claims) : <span className="muted-cell">—</span>}</td>
             <td className="num-col nowrap"><span className="num-cell">{money(l.net)}</span></td>
-            <td><Badge value={l.entry.status} /></td>
+            <td>{l.entry.status !== "Pending" && <Badge value={l.entry.status} />}</td>
             <td className="nowrap muted-cell">{l.entry.paidOn ? formatDate(l.entry.paidOn) : "—"}</td>
             <td className="actions-col"><div className="row-actions">
               {l.entry.status === "Pending" && <button className="outline small-btn" onClick={() => { approve([l.employee.id]); notify(`${l.employee.name}'s salary approved`); }}><BadgeCheck size={14} aria-hidden="true" /> Approve</button>}
@@ -95,7 +96,7 @@ export default function PayrollPanel({ employees, claims, records, onSet, notify
             <td colSpan={3} />
           </tr></tfoot>}
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status"><Users size={16} aria-hidden="true" /> No one matches these filters.</div>}
     </Card>
   </>;

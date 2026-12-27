@@ -1,5 +1,6 @@
-import { Building2, CalendarDays, FileSignature, FileWarning, Users } from "lucide-react";
-import type { CrewAssignment, DemoUser, Employee, Leave, LetterRequest, Project } from "@/lib/types";
+import { Building2, CalendarDays, ClipboardList, FileWarning, Users } from "lucide-react";
+import type { CrewAssignment, DemoUser, Employee, Leave, Project } from "@/lib/types";
+import type { AnyRequest } from "@/lib/services";
 import { documentRows } from "@/lib/documents";
 import { awaitingAdmin } from "@/lib/approvals";
 import DocumentAlertsCard from "./DocumentAlertsCard";
@@ -21,8 +22,8 @@ type AdminDashboardProps = {
   employees: Employee[];
   leaves: Leave[];
   pendingCount: number;
-  /** All letter requests: the dashboard counts the pending ones. */
-  letterRequests: LetterRequest[];
+  /** All service and letter requests: the dashboard counts the pending ones. */
+  requests: AnyRequest[];
   projects: Project[];
   crew: CrewAssignment[];
   onUpdateLeave: (index: number, status: string) => void;
@@ -33,11 +34,11 @@ type AdminDashboardProps = {
 };
 
 /** Admin home as a bento command center. */
-export default function AdminDashboard({ user, employees, leaves, pendingCount, letterRequests, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee, canOpen = () => true }: AdminDashboardProps) {
+export default function AdminDashboard({ user, employees, leaves, pendingCount, requests, projects, crew, onUpdateLeave, onNavigate, onSelectEmployee, canOpen = () => true }: AdminDashboardProps) {
   const headcount = employees.length + 236;
-  const pendingLetters = letterRequests.filter(awaitingAdmin);
+  const pendingRequests = requests.filter(awaitingAdmin);
   const todayKey = localDateKey(new Date());
-  const newLettersToday = pendingLetters.filter((r) => localDateKey(new Date(r.requestedAt)) === todayKey).length;
+  const newToday = pendingRequests.filter((r) => localDateKey(new Date(r.requestedAt)) === todayKey).length;
   const onLeaveToday = leaves.filter((leave) => leave.status === "Approved").length + 8;
   /** Click handler for a stat box, only when this account can open that page. */
   const link = (page: string) => (canOpen(page) ? () => onNavigate(page) : undefined);
@@ -63,7 +64,7 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
     <StatCard className="span-3" label="Total employees" value={String(headcount)} change="+12.5%" hint="vs. last month" icon={Users} tone="indigo" onClick={link("Employees")} />
     <StatCard className="span-3" label="Departments" value="12" change="+2" hint="new this quarter" icon={Building2} tone="sky" onClick={link("Departments")} />
     <StatCard className="span-3" label="On leave today" value={String(onLeaveToday)} change="2 upcoming" hint="this week" icon={CalendarDays} tone="amber" onClick={link("Leave management")} />
-    <StatCard className="span-3" label="Pending letter requests" value={String(pendingLetters.length).padStart(2, "0")} change={newLettersToday ? `${newLettersToday} new` : undefined} hint={newLettersToday ? "today" : "None new today"} icon={FileSignature} tone="emerald" onClick={link("Letter requests")} />
+    <StatCard className="span-3" label="Pending service requests" value={String(pendingRequests.length).padStart(2, "0")} change={newToday ? `${newToday} new` : undefined} hint={newToday ? "today" : "None new today"} icon={ClipboardList} tone="emerald" onClick={link("Service requests")} />
 
     <WorkforceChart className="span-8" />
     <AttendanceRing className="span-4" total={headcount} onOpen={() => onNavigate("Attendance")}
@@ -82,6 +83,6 @@ export default function AdminDashboard({ user, employees, leaves, pendingCount, 
       <TaskList tasks={activeSites.slice(0, 4).map((p) => { const n = crew.filter((c) => c.projectId === p.id).length; return { name: p.name, detail: `${p.city} · ${p.type} · ${n} worker${n === 1 ? "" : "s"}`, status: p.status }; })} />
     </Card>}
 
-    <QuickLinks className="span-12 quicklinks-wide" labels={(canOpen("Projects") ? ["Employees", "Leave management", "Projects", "Finance", "Assets", "Reports"] : ["Employees", "Leave management", "Attendance", "Employee documents", "Letter requests", "Work from home"]).filter(canOpen)} onNavigate={onNavigate} />
+    <QuickLinks className="span-12 quicklinks-wide" labels={(canOpen("Projects") ? ["Employees", "Leave management", "Projects", "Finance", "Assets", "Reports"] : ["Employees", "Leave management", "Attendance", "Employee documents", "Service requests", "Work from home"]).filter(canOpen)} onNavigate={onNavigate} />
   </Bento>;
 }

@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Announcement, Certificate, ContractAttendance, ContractPayment, ContractWorker, CrewAssignment, Department, Dependent, Employee,
   EmployeeAttendance, EmployeeDetails, ExpenseClaim, FieldMark, HolidayCalendar, Incident, InboxNotice, Leave, LetterRequest,
-  ManagerReview, Material, PayrollRecords, PersonalLeave, Project, Skill, SkillCategory, StoredFile, Tool, Vehicle, WfhRequest, WorkerDocument,
+  ManagerReview, Material, PayrollRecords, PersonalLeave, Project, ServiceOption, ServiceRequest, Skill, SkillCategory, StoredFile, TimeFix, Timesheet, Tool, Vehicle, WfhRequest, WorkerDocument,
 } from "@/lib/types";
 import type { ClientBook } from "@/lib/clients";
 import { formatRange } from "@/lib/wfh";
@@ -25,6 +25,10 @@ export type PortalData = {
   holidayCal: HolidayCalendar; workHours: number; clientBook: ClientBook; contractWorkers: ContractWorker[];
   contractPayments: ContractPayment[]; contractAttendance: ContractAttendance[]; vehicles: Vehicle[];
   timesheetApprovals: Record<string, string>; employeeAttendance: EmployeeAttendance | null;
+  /** Undefined until the service request tables exist in the database (see supabase/migrations); then they stay in this browser only. */
+  serviceRequests?: ServiceRequest[]; serviceOptions?: ServiceOption[];
+  /** The same for time corrections and timesheets: undefined until their tables exist. */
+  timeFixes?: TimeFix[]; timesheets?: Timesheet[];
 };
 /** Who is signed in: their login id (for notice "read" marks) and employee id (for their own records). */
 export type SyncUser = { userId: string; employeeId?: string };
@@ -137,6 +141,20 @@ const tables: TableDef[] = [
   { table: "letter_requests", key: ["id"], rows: (d) => d.letterRequests.map((x) => ({
     id: x.id, employee_id: x.employeeId, type: x.type, addressed_to: x.addressedTo, purpose: x.purpose, note: x.note ?? null, status: x.status,
     requested_at: x.requestedAt, decided_on: x.decidedOn || null, ref_no: x.refNo ?? null, issued_on: x.issuedOn || null, hr_note: x.hrNote ?? null, ...reviewRow(x.managerReview),
+  })) },
+  { table: "service_options", key: ["id"], rows: (d) => (d.serviceOptions ?? []).map((o) => ({ id: o.id, name: o.name, hint: o.hint, asks_dates: o.dates, asks_details: o.details, hidden: o.hidden })) },
+  { table: "service_requests", key: ["id"], rows: (d) => (d.serviceRequests ?? []).map((x) => ({
+    id: x.id, employee_id: x.employeeId, type: x.type, start_date: x.start || null, end_date: x.end || null, details: x.details, attachment: x.attachment ?? null, status: x.status,
+    requested_at: x.requestedAt, decided_on: x.decidedOn || null, hr_note: x.hrNote ?? null, ...reviewRow(x.managerReview),
+  })) },
+  { table: "time_fixes", key: ["id"], rows: (d) => (d.timeFixes ?? []).map((f) => ({
+    id: f.id, employee_id: f.employeeId, date: f.date, recorded_in_min: f.recordedIn, recorded_out_min: f.recordedOut, lat: f.location?.lat ?? null, lng: f.location?.lng ?? null,
+    new_in_min: f.newIn, new_out_min: f.newOut, reason: f.reason, status: f.status, requested_at: f.requestedAt, by_admin: !!f.byAdmin,
+    decided_by: f.decidedBy ?? null, decided_on: f.decidedOn || null, note: f.note ?? null, ...reviewRow(f.managerReview),
+  })) },
+  { table: "timesheets", key: ["id"], rows: (d) => (d.timesheets ?? []).map((s) => ({
+    id: s.id, employee_id: s.employeeId, month: s.month, days: s.days, minutes: s.minutes, overtime_minutes: s.overtime, absent_days: s.absent, leave_days: s.leave,
+    status: s.status, submitted_at: s.submittedAt, decided_by: s.decidedBy ?? null, decided_on: s.decidedOn || null, note: s.note ?? null, ...reviewRow(s.managerReview),
   })) },
   { table: "announcements", key: ["id"], rows: (d) => d.announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, ...audienceRow(a.audience), priority: a.priority, author: a.author, published_at: a.publishedAt })) },
   { table: "notices", key: ["id"], rows: (d) => d.notices.map((n) => ({
@@ -297,7 +315,12 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
     "contract_workers", "contract_attendance", "contract_payments", "timesheet_approvals", "attendance_records"] as const;
   // Tables keyed by something other than an `id` column are read in any order.
   const noId = new Set(["company_settings", "departments", "notice_reads", "incident_employees", "contract_attendance", "payroll_entries", "timesheet_approvals"]);
-  const loaded = await Promise.all(names.map((n) => all(db, n, noId.has(n) ? undefined : "id")));
+  // The service request tables may not be in the database yet: sign-in must still work without them.
+  const [loaded, services, times] = await Promise.all([
+    Promise.all(names.map((n) => all(db, n, noId.has(n) ? undefined : "id"))),
+    Promise.all([all(db, "service_requests", "id"), all(db, "service_options", "id")]).catch(() => null),
+    Promise.all([all(db, "time_fixes", "id"), all(db, "timesheets", "id")]).catch(() => null),
+  ]);
   const t = Object.fromEntries(names.map((n, i) => [n, loaded[i]])) as Record<(typeof names)[number], Row[]>;
 
   const kids: Kids = {
@@ -350,6 +373,23 @@ export async function loadPortalData(db: SupabaseClient, user: SyncUser): Promis
       id: Number(r.id), employeeId: String(r.employee_id), ...who(r.employee_id), type: String(r.type), addressedTo: (r.addressed_to as string) ?? "", purpose: (r.purpose as string) ?? "",
       note: opt(r.note as string | null), status: r.status as LetterRequest["status"], requestedAt: String(r.requested_at), decidedOn: opt(r.decided_on as string | null),
       refNo: opt(r.ref_no as string | null), issuedOn: opt(r.issued_on as string | null), hrNote: opt(r.hr_note as string | null), managerReview: reviewFrom(r),
+    })),
+    serviceRequests: services?.[0].map((r) => ({
+      id: Number(r.id), employeeId: String(r.employee_id), ...who(r.employee_id), type: String(r.type), start: opt(r.start_date as string | null), end: opt(r.end_date as string | null),
+      details: (r.details as string) ?? "", attachment: file(r.attachment), status: r.status as ServiceRequest["status"], requestedAt: String(r.requested_at),
+      decidedOn: opt(r.decided_on as string | null), hrNote: opt(r.hr_note as string | null), managerReview: reviewFrom(r),
+    })),
+    serviceOptions: services?.[1].map((r) => ({ id: Number(r.id), name: String(r.name), hint: (r.hint as string) ?? "", dates: !!r.asks_dates, details: !!r.asks_details, hidden: !!r.hidden })),
+    timeFixes: times?.[0].map((r) => ({
+      id: Number(r.id), employeeId: String(r.employee_id), date: String(r.date), recordedIn: r.recorded_in_min as number | null, recordedOut: r.recorded_out_min as number | null,
+      location: r.lat === null || r.lat === undefined ? null : { lat: num(r.lat), lng: num(r.lng) }, newIn: num(r.new_in_min), newOut: num(r.new_out_min),
+      reason: (r.reason as string) ?? "", status: r.status as TimeFix["status"], requestedAt: String(r.requested_at), byAdmin: !!r.by_admin,
+      decidedBy: opt(r.decided_by as string | null), decidedOn: opt(r.decided_on as string | null), note: opt(r.note as string | null), managerReview: reviewFrom(r),
+    })),
+    timesheets: times?.[1].map((r) => ({
+      id: Number(r.id), employeeId: String(r.employee_id), month: String(r.month), days: num(r.days), minutes: num(r.minutes), overtime: num(r.overtime_minutes),
+      absent: num(r.absent_days), leave: num(r.leave_days), status: r.status as Timesheet["status"], submittedAt: String(r.submitted_at),
+      decidedBy: opt(r.decided_by as string | null), decidedOn: opt(r.decided_on as string | null), note: opt(r.note as string | null), managerReview: reviewFrom(r),
     })),
     announcements: t.announcements.map((r) => ({ id: Number(r.id), title: String(r.title), body: String(r.body), audience: audienceFrom(r) as Announcement["audience"], priority: r.priority as Announcement["priority"], publishedAt: String(r.published_at), author: (r.author as string) ?? "" }))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),

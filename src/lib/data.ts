@@ -1,4 +1,4 @@
-import { Activity, IdCard, Banknote, Receipt, UsersRound, HandCoins, Bell, Building2, CalendarDays, CheckCheck, Clock3, FileBadge, FileSignature, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench, Handshake } from "lucide-react";
+import { Activity, IdCard, Banknote, Receipt, UsersRound, HandCoins, Bell, Building2, CalendarDays, CheckCheck, ClipboardList, Clock3, FileBadge, FileText, FolderKanban, GraduationCap, Hammer, HardHat, Laptop, LayoutDashboard, Package, Settings, ShieldAlert, Users, Wallet, Wrench, Handshake } from "lucide-react";
 import type { Announcement, Certificate, CrewAssignment, Dataset, Department, DemoUser, Dependent, Employee, EmployeeDetails, Incident, InboxNotice, Insurance, Leave, NavGroup, NavItem, PersonalLeave, Project, SalaryPackage, Skill, SkillCategory, SkillLevel, Tool, WfhRequest, WorkMode } from "./types";
 
 /* Avatar tints from the brand palette */
@@ -330,9 +330,6 @@ export const renamedDemoPeople: [string, string][] = [
   ["Kamar", "CleversAdmin"], ["Nawas", "CleversStaff"], ["Faisal", "CleversSupervisor"], ["Imran", "CleversSiteWorker"],
   ["cleveradmin@acme.co", "cleversadmin@acme.co"], ["clevernawas@acme.co", "cleversstaff@acme.co"], ["cleverfaisal@acme.co", "cleverssupervisor@acme.co"], ["cleverimran@acme.co", "cleverssiteworker@acme.co"],
 ];
-/** Old demo sign-ins → current ones, so someone already signed in stays signed in. Logins gained a "clever" prefix, then the four demo accounts became CleversAdmin / Staff / Supervisor / SiteWorker (R, 2026-12-03). */
-export const legacyLogins: Record<string, string> = { "jamie.chen@acme.co": "cleversstaff@acme.co", "admin@acme.co": "cleversadmin@acme.co", "nawas@acme.co": "cleversstaff@acme.co", "faisal@acme.co": "cleverssupervisor@acme.co", "imran@acme.co": "cleverssiteworker@acme.co",
-  "cleveradmin@acme.co": "cleversadmin@acme.co", "clevernawas@acme.co": "cleversstaff@acme.co", "cleverfaisal@acme.co": "cleverssupervisor@acme.co", "cleverimran@acme.co": "cleverssiteworker@acme.co" };
 
 /** Demo work-from-home requests (dates relative to today so they always look current). */
 /** yyyy-mm-dd for the n-th Sat–Thu workday from today (negative = in the past). */
@@ -371,20 +368,27 @@ export const demoUsers: DemoUser[] = [
 /** Pages hidden from the admin menu for now (R, 2026-12-03: Tasks was template sample data). The office staff portal still shows them. */
 export const adminHiddenPages = ["Tasks"];
 /**
+ * Work from home is switched off for now (R, 2026-12-27). Set this to true to bring it back in every portal.
+ * Only the page and its links, badge and notices are hidden: the code, saved requests and approved days are kept.
+ */
+export const WFH_ENABLED: boolean = false;
+/** Pages switched off in every portal: no menu item, search result, shortcut, badge or notice. */
+export const disabledPages: string[] = WFH_ENABLED ? [] : ["Work from home"];
+/**
  * HR portal (R, 2026-12-05): the admin pages for people only. No payroll, salaries, finance, projects or company settings;
  * Settings shows just public holidays and Ramadan. Admin still sees everything.
  */
-export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Letter requests", "Employee documents", "Announcements", "Settings"];
+export const hrNavLabels = ["Dashboard", "Employees", "Attendance", "Leave management", "Work from home", "Service requests", "Employee documents", "Announcements", "Settings"];
 /**
  * Manager portal (R, 2026-12-08): their team's details, first approval of the team's leave, letters and claims,
  * and site work (projects, crew, skills, tools). No payroll, salaries, finance or company settings.
  */
-export const managerNavLabels = ["Dashboard", "My team", "Contract workers", "Attendance", "Leave management", "Letter requests", "Expense claims", "Projects", "Crew assignment", "Skills", "Tools & equipment", "Announcements"];
-export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Letter requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
+export const managerNavLabels = ["Dashboard", "My team", "Contract workers", "Attendance", "Leave management", "Service requests", "Expense claims", "Projects", "Crew assignment", "Skills", "Tools & equipment", "Announcements"];
+export const employeeNavLabels = ["Dashboard", "Attendance", "Leave management", "Work from home", "Service requests", "My salary", "My skills", "Tasks", "Documents", "Announcements"];
 
 export const navGroups: NavGroup[] = [
   { title: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard }, { label: "Reports", icon: Activity }] },
-  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "My team", icon: UsersRound, managerOnly: true }, { label: "Contract workers", icon: IdCard, count: "contract" }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3 }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Letter requests", icon: FileSignature, count: "letters" }, { label: "Expense claims", icon: Receipt, count: "claims", managerOnly: true }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
+  { title: "People", items: [{ label: "Employees", icon: Users }, { label: "My team", icon: UsersRound, managerOnly: true }, { label: "Contract workers", icon: IdCard, count: "contract" }, { label: "Employee documents", icon: FileBadge, count: "docs" }, { label: "Departments", icon: Building2 }, { label: "Attendance", icon: Clock3, count: "attendance" }, { label: "Leave management", icon: CalendarDays, count: "leave" }, { label: "Work from home", icon: Laptop, count: "wfh" }, { label: "Service requests", icon: ClipboardList, count: "services" }, { label: "Expense claims", icon: Receipt, count: "claims", managerOnly: true }, { label: "My salary", icon: Banknote, employeeOnly: true }, { label: "My skills", icon: GraduationCap, employeeOnly: true }] },
   { title: "Sites", items: [
     { label: "Projects", icon: FolderKanban }, { label: "Crew assignment", icon: HardHat },
     { label: "Skills", icon: Wrench }, { label: "Tools & equipment", icon: Hammer },
@@ -425,7 +429,7 @@ export const toneByStatus: Record<string, string> = {
   Open: "warning", Closed: "neutral", Accident: "danger", "Near miss": "warning", "Unsafe condition": "warning", "First aid": "info", Low: "neutral",
   Good: "success", "Needs service": "warning", Damaged: "danger", "Not approved": "neutral",
   Expired: "danger", "Expiring soon": "warning", "Renew soon": "caution", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
-  "With manager": "warning", "Manager approved": "info", Admin: "info", Ended: "neutral", "Half day": "warning", "Not marked": "neutral", Daily: "info", Weekly: "info", Monthly: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral", "In use": "info", Available: "success", "Under maintenance": "warning",
+  "No check-out": "warning", "Not sent": "neutral", "With manager": "warning", "Manager approved": "info", Admin: "info", Ended: "neutral", "Half day": "warning", "Not marked": "neutral", Daily: "info", Weekly: "info", Monthly: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral", "In use": "info", Available: "success", "Under maintenance": "warning",
   "Partly paid": "info", Unpaid: "neutral", "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
 };
 
@@ -450,7 +454,7 @@ export const pageDescriptions: Record<string, string> = {
   Reports: "Manpower per site and labour cost per project. Every table exports to CSV.",
   "My salary": "Your monthly pay, how it is split up, and your payslips.",
   "Work from home": "Request days to work remotely and track their approval.",
-  "Letter requests": "Salary certificates, experience letters, NOCs and other HR letters. Approved letters download as a PDF.",
+  "Service requests": "Visas, Iqama, passport, GOSI, benefits, business trips and HR letters. Approved letters download as a PDF.",
   "My team": "All site workers: their details, documents, skills and the site they are on.",
   "Contract workers": "Temporary workers on site, paid a day rate with no overtime. Each payment needs the manager's approval, then Admin's.",
   "Expense claims": "Bills your team paid for the job. Approve them here first; Admin then gives the final approval.",

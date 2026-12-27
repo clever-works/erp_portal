@@ -1,5 +1,6 @@
-import { CalendarDays, FileSignature, FolderKanban, HardHat, Receipt, Users } from "lucide-react";
-import type { CrewAssignment, DemoUser, Employee, ExpenseClaim, Leave, LetterRequest, Project } from "@/lib/types";
+import { CalendarDays, ClipboardList, FolderKanban, HardHat, Receipt, Users } from "lucide-react";
+import type { CrewAssignment, DemoUser, Employee, ExpenseClaim, Leave, Project } from "@/lib/types";
+import { requestKey, type AnyRequest } from "@/lib/services";
 import { formatSAR } from "@/lib/payroll";
 import { todayLabel } from "@/lib/utils";
 import Bento from "@/components/ui/Bento";
@@ -15,13 +16,13 @@ import QuickLinks from "@/components/dashboard/QuickLinks";
 type Props = {
   user: DemoUser; employees: Employee[]; team: Employee[]; projects: Project[]; crew: CrewAssignment[];
   /** The team's requests waiting for this manager. */
-  waitingLeave: Leave[]; waitingLetters: LetterRequest[]; waitingClaims: ExpenseClaim[];
+  waitingLeave: Leave[]; waitingServices: AnyRequest[]; waitingClaims: ExpenseClaim[];
   onNavigate: (page: string) => void; onSelectEmployee: (employee: Employee) => void;
 };
 
 /** Manager home: what is waiting for their approval, their team and where each person is working. */
-export default function ManagerDashboard({ user, employees, team, projects, crew, waitingLeave, waitingLetters, waitingClaims, onNavigate, onSelectEmployee }: Props) {
-  const waiting = waitingLeave.length + waitingLetters.length + waitingClaims.length;
+export default function ManagerDashboard({ user, employees, team, projects, crew, waitingLeave, waitingServices, waitingClaims, onNavigate, onSelectEmployee }: Props) {
+  const waiting = waitingLeave.length + waitingServices.length + waitingClaims.length;
   const siteOf = (id: string) => projects.find((p) => p.id === crew.find((c) => c.employeeId === id)?.projectId);
   const onSite = team.filter((e) => siteOf(e.id)).length;
   const activeProjects = projects.filter((p) => p.status === "Active");
@@ -29,7 +30,7 @@ export default function ManagerDashboard({ user, employees, team, projects, crew
   const viewAll = (page: string) => <button className="linkbtn" onClick={() => onNavigate(page)}>View all</button>;
   const rows = [
     ...waitingLeave.map((l) => ({ key: `l${l.id ?? l.name}`, page: "Leave management", initials: l.initials, color: l.color, title: l.name, detail: `${l.kind} · ${l.dates}` })),
-    ...waitingLetters.map((r) => ({ key: `r${r.id}`, page: "Letter requests", initials: r.initials, color: r.color, title: r.name, detail: `${r.type} · ${r.purpose}` })),
+    ...waitingServices.map((r) => ({ key: `r-${requestKey(r)}`, page: "Service requests", initials: r.initials, color: r.color, title: r.name, detail: r.type })),
     ...waitingClaims.map((c) => { const who = team.find((e) => e.id === c.employeeId); return { key: `c${c.id}`, page: "Expense claims", initials: who?.initials ?? "?", color: who?.color ?? "", title: nameOf(c.employeeId), detail: `${c.category} claim · ${formatSAR(c.amount)}` }; }),
   ];
 
@@ -38,19 +39,19 @@ export default function ManagerDashboard({ user, employees, team, projects, crew
       subtitle={waiting ? <><b>{waiting} {waiting === 1 ? "request" : "requests"}</b> from your team {waiting === 1 ? "is" : "are"} waiting for your approval. Approved requests go on to Admin for the final decision.</> : <>All caught up. Nothing from your team is waiting for you.</>}
       actions={waiting === 0 ? undefined : <>
         {waitingLeave.length > 0 && <button className="primary" onClick={() => onNavigate("Leave management")}><CalendarDays size={15} /> Review leave</button>}
-        {waitingLetters.length > 0 && <button className="primary" onClick={() => onNavigate("Letter requests")}><FileSignature size={15} /> Review letters</button>}
+        {waitingServices.length > 0 && <button className="primary" onClick={() => onNavigate("Service requests")}><ClipboardList size={15} /> Review services</button>}
         {waitingClaims.length > 0 && <button className="primary" onClick={() => onNavigate("Expense claims")}><Receipt size={15} /> Review claims</button>}
       </>} />
     <PersonalInfoCard className="span-4" user={user} employees={employees} onOpenProfile={() => onNavigate("My profile")} />
 
     <StatCard className="span-3" label="My team" value={String(team.length).padStart(2, "0")} hint={`${team.filter((e) => e.status === "On leave").length} on leave`} icon={Users} tone="indigo" onClick={() => onNavigate("My team")} />
-    <StatCard className="span-3" label="Waiting for you" value={String(waiting).padStart(2, "0")} hint="leave, letters and claims" icon={CalendarDays} tone="amber" onClick={() => onNavigate(waitingLeave.length ? "Leave management" : waitingLetters.length ? "Letter requests" : "Expense claims")} />
+    <StatCard className="span-3" label="Waiting for you" value={String(waiting).padStart(2, "0")} hint="leave, services and claims" icon={CalendarDays} tone="amber" onClick={() => onNavigate(waitingLeave.length ? "Leave management" : waitingServices.length ? "Service requests" : "Expense claims")} />
     <StatCard className="span-3" label="Active projects" value={String(activeProjects.length).padStart(2, "0")} hint={`${projects.filter((p) => p.status === "Planned").length} planned`} icon={FolderKanban} tone="sky" onClick={() => onNavigate("Projects")} />
     <StatCard className="span-3" label="Team on a site" value={String(onSite).padStart(2, "0")} hint={`${team.length - onSite} not assigned`} icon={HardHat} tone="emerald" onClick={() => onNavigate("Crew assignment")} />
 
     <Card className="span-6">
       <PanelHeader title="Waiting for your approval" subtitle={waiting ? `${waiting} from your team` : "Nothing waiting"} />
-      {rows.length === 0 && <p className="form-hint">When someone in your team asks for leave, a letter or a claim, it comes here first.</p>}
+      {rows.length === 0 && <p className="form-hint">When someone in your team asks for leave, a letter, a service or a claim, it comes here first.</p>}
       <div className="list">{rows.slice(0, 6).map((r) => <ListRow key={r.key} leading={<MiniAvatar initials={r.initials} color={r.color} />} title={r.title} subtitle={r.detail}>
         <button className="outline small-btn" onClick={() => onNavigate(r.page)}>Review</button>
       </ListRow>)}</div>

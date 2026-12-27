@@ -42,12 +42,23 @@ export function translate(text: string): string | null {
     const match = trimmed.match(pattern);
     if (match) return text.replace(trimmed, render(...match.slice(1)));
   }
+  // "Ahmed · Plumber · Riyadh": translate the parts we know and leave the rest (names) as they are.
+  if (trimmed.includes(" · ")) {
+    const parts = trimmed.split(" · ");
+    const done = parts.map((part) => translate(part) ?? part);
+    if (done.some((part, i) => part !== parts[i])) return text.replace(trimmed, () => done.join(" · "));
+  }
+  // "Riyadh, Jeddah": a list is translated only when every part is a known value, so addresses stay whole.
+  if (trimmed.includes(", ")) {
+    const parts = trimmed.split(", ");
+    if (parts.every((part) => AR[part])) return text.replace(trimmed, () => parts.map((part) => AR[part]).join("، "));
+  }
   return null;
 }
 
 /** Cheap pre-check so whole-sentence matching only runs near text that can start one. */
 const BLOCK_HINT = /attention today|All caught up|sites are active|^Hello /;
-const ATTRS = ["placeholder", "aria-label", "title"] as const;
+const ATTRS = ["placeholder", "aria-label", "title", "label"] as const;
 const SKIP = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA", "NOSCRIPT"]);
 
 /**
@@ -90,8 +101,24 @@ export function startDomTranslator(root: HTMLElement) {
 
   const skipped = (el: Element | null) => !!el && (SKIP.has(el.tagName) || !!el.closest("[data-no-translate]"));
 
+  // <option>Plumbing</option> has no value of its own, so the browser would use the Arabic label as its value,
+  // and filters and forms would compare or save Arabic. Pin the English as the value first.
+  const pinnedOptions = new Set<HTMLOptionElement>();
+  const pinOption = (node: Text) => {
+    const option = node.parentElement;
+    if (!(option instanceof HTMLOptionElement) || (option.hasAttribute("value") && !pinnedOptions.has(option))) return;
+    const english = [...option.childNodes].map((child) => {
+      const seen = textOriginals.get(child as Text);
+      return seen && child.nodeValue === seen.ar ? seen.en : child.nodeValue ?? "";
+    }).join("").replace(/\s+/g, " ").trim();
+    pinnedOptions.add(option);
+    if (option.getAttribute("value") !== english) option.setAttribute("value", english);
+  };
+
   const doText = (node: Text) => {
     if (skipped(node.parentElement)) return;
+    if (node.parentElement?.matches(".avatar, .miniavatar, .fp-avatar")) return; // initials such as "NO" or "IT" are not words
+    pinOption(node);
     const owner = blockOf.get(node);
     if (owner) {
       const block = blocks.get(owner);
@@ -158,6 +185,7 @@ export function startDomTranslator(root: HTMLElement) {
     observer.disconnect();
     [...blocks.keys()].forEach(restoreBlock);
     textOriginals.forEach(({ en, ar }, node) => { if (node.isConnected && node.nodeValue === ar) node.nodeValue = en; });
+    pinnedOptions.forEach((option) => option.removeAttribute("value"));
     attrOriginals.forEach((store, el) => {
       for (const [name, { en, ar }] of Object.entries(store)) if (el.getAttribute(name) === ar) el.setAttribute(name, en);
     });

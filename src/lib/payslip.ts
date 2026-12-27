@@ -1,29 +1,16 @@
-import { company } from "./data";
 import { breakdown, formatSAR, type PayslipPeriod } from "./payroll";
 import { SimplePdf } from "./pdf";
+import { BRAND, BRAND_DEEP, BRAND_SOFT, drawFooter, drawHeader, GOLD, INK, LINE, MUTED, SOFT } from "./pdfTheme";
 import type { Employee } from "./types";
 
-const BRAND = "#0081a7";
-const BRAND_DEEP = "#003443";
-const TEAL = "#00afb9";
-const INK = "#001a22";
-const MUTED = "#4a6a75";
-const LINE = "#dbe5e3";
-const SOFT = "#f3f8f8";
-
 /** Builds a one-page A4 payslip PDF for one employee and month. */
-export function buildPayslip(employee: Employee, period: PayslipPeriod) {
+export async function buildPayslip(employee: Employee, period: PayslipPeriod) {
   const pdf = new SimplePdf();
   const W = pdf.width;
   const M = 40;
   const pay = breakdown(employee.salary);
 
-  // Header band
-  pdf.rect(0, 0, W, 96, BRAND_DEEP).rect(0, 92, W, 4, TEAL);
-  pdf.text(M, 44, "Bcore", { size: 20, bold: true, color: "#ffffff" });
-  pdf.text(M, 64, company.name, { size: 10, color: "#bbefff" });
-  pdf.text(W - M, 44, "PAYSLIP", { size: 20, bold: true, color: "#ffffff", align: "right" });
-  pdf.text(W - M, 64, period.label, { size: 10, color: "#bbefff", align: "right" });
+  await drawHeader(pdf, M, "PAYSLIP", period.label);
 
   // Employee + pay details
   let y = 130;
@@ -59,7 +46,7 @@ export function buildPayslip(employee: Employee, period: PayslipPeriod) {
 
   // Net pay band
   y = 450;
-  pdf.rect(M, y, W - M * 2, 64, "#e3f5fa").rect(M, y, 5, 64, TEAL);
+  pdf.rect(M, y, W - M * 2, 64, BRAND_SOFT).rect(M, y, 5, 64, GOLD);
   pdf.text(M + 20, y + 26, "NET PAY", { size: 9, bold: true, color: MUTED });
   pdf.text(M + 20, y + 48, "Transferred to your registered bank account", { size: 9, color: MUTED });
   pdf.text(W - M - 16, y + 42, formatSAR(pay.net), { size: 22, bold: true, color: BRAND_DEEP, align: "right" });
@@ -70,17 +57,14 @@ export function buildPayslip(employee: Employee, period: PayslipPeriod) {
   pdf.text(M, y + 18, "GOSI is calculated at 9.75% of basic salary plus housing allowance (employee share).", { size: 9, color: MUTED });
   pdf.text(M, y + 34, `Medical cover: ${employee.insurance.provider}. Insured company: ${employee.insurance.insuredCompany}.`, { size: 9, color: MUTED });
 
-  // Footer
-  pdf.line(M, 780, W - M, 780, LINE);
-  pdf.text(M, 798, `${company.name}  |  CR ${company.crNumber}  |  ${company.city}`, { size: 8.5, color: MUTED });
-  pdf.text(W - M, 798, "System-generated payslip. No signature required.", { size: 8.5, color: MUTED, align: "right" });
+  drawFooter(pdf, M, "System-generated payslip. No signature required.");
 
   return pdf.toBlob();
 }
 
 /** Builds the payslip and starts the browser download. */
-export function downloadPayslip(employee: Employee, period: PayslipPeriod) {
-  const url = URL.createObjectURL(buildPayslip(employee, period));
+export async function downloadPayslip(employee: Employee, period: PayslipPeriod) {
+  const url = URL.createObjectURL(await buildPayslip(employee, period));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = `payslip-${employee.name.toLowerCase().replace(/\s+/g, "-")}-${period.key}.pdf`;

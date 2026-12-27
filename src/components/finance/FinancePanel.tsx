@@ -16,6 +16,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import Modal, { ModalActions } from "@/components/ui/Modal";
+import Paged from "@/components/ui/Paged";
 import { approvalLabel, awaitingAdmin, reviewNote } from "@/lib/approvals";
 
 type Props = {
@@ -121,24 +122,24 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
       </div>
       <Card flush>
         <PanelHeader padded title="Expense claims" subtitle="Bills site staff paid for the job. Approved claims are paid back with their next salary." />
-        <div className="tablewrap" role="region" aria-label="Expense claims" tabIndex={0}>
+        <Paged rows={claimRows} resetKey={`${claimFilter}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Expense claims" tabIndex={0}>
           <table className="table" aria-label="Expense claims">
             <thead><tr><th scope="col">Employee</th><th scope="col">Date</th><th scope="col">Site</th><th scope="col">What for</th><th scope="col" className="num-col">Amount</th><th scope="col">Bill</th><th scope="col">Status</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>{claimRows.map((c) => { const who = person(c.employeeId); const st = claimStatus(c, records); return <tr key={c.id}>
+            <tbody>{visible.map((c) => { const who = person(c.employeeId); const st = claimStatus(c, records); return <tr key={c.id}>
               <td><div className="person">{who && <MiniAvatar initials={who.initials} color={who.color} />}<div><strong className="strong-cell">{who?.name ?? c.employeeId}</strong><span className="person-sub">{who?.role}</span></div></div></td>
               <td className="nowrap muted-cell">{formatDate(c.date)}</td>
               <td>{site(c.projectId)}</td>
               <td className="claim-what"><strong className="strong-cell">{c.category}</strong><span className="person-sub">{c.description}</span></td>
               <td className="num-col nowrap"><span className="num-cell">{sar(c.amount)}</span></td>
               <td>{c.receipt ? <button className="outline small-btn" onClick={() => setViewing(c)} aria-label={`View bill for ${who?.name ?? ""}'s ${c.category} claim`}><FileImage size={14} aria-hidden="true" /> View</button> : <span className="muted-cell">—</span>}</td>
-              <td className="claim-status"><Badge value={approvalLabel(c, st)} />{reviewNote(c.managerReview) && <span className="person-sub">{reviewNote(c.managerReview)}</span>}{st === "Approved" && c.payMonth && <span className="person-sub">with {monthLabel(c.payMonth).split(" ")[0]} salary</span>}{st === "Rejected" && c.note && <span className="person-sub">{c.note}</span>}</td>
+              <td className="claim-status">{!awaitingAdmin(c) && <Badge value={approvalLabel(c, st)} />}{reviewNote(c.managerReview) && <span className="person-sub">{reviewNote(c.managerReview)}</span>}{st === "Approved" && c.payMonth && <span className="person-sub">with {monthLabel(c.payMonth).split(" ")[0]} salary</span>}{st === "Rejected" && c.note && <span className="person-sub">{c.note}</span>}</td>
               <td className="actions-col nowrap">{awaitingAdmin(c) && <div className="row-actions">
                 <button className="primary small-btn" onClick={() => onDecide(c.id, "Approved")}><Check size={14} aria-hidden="true" /> Approve</button>
                 <button className="outline small-btn danger" onClick={() => setRejecting(c)}><X size={14} aria-hidden="true" /> Reject</button>
               </div>}</td>
             </tr>; })}</tbody>
           </table>
-        </div>
+        </div>}</Paged>
         {claimRows.length === 0 && <div className="emptystate" role="status">No claims match these filters.</div>}
       </Card>
     </>}
@@ -146,10 +147,10 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
     {tab === "salaries" && <Card flush>
       <PanelHeader padded title="Salary payments" subtitle="Each month's payroll at a glance. Open Payroll to approve and pay people one by one."
         action={<div className="row-actions"><button className="outline small-btn" onClick={exportSalaries}><Download size={14} aria-hidden="true" /> CSV</button><button className="primary small-btn" onClick={onOpenPayroll}><HandCoins size={14} aria-hidden="true" /> Open payroll</button></div>} />
-      <div className="tablewrap" role="region" aria-label="Salary payments" tabIndex={0}>
+      <Paged rows={salaries} quiet>{(visible) => <div className="tablewrap" role="region" aria-label="Salary payments" tabIndex={0}>
         <table className="table" aria-label="Salary payments by month">
           <thead><tr><th scope="col">Month</th><th scope="col">Payday</th><th scope="col" className="num-col">People</th><th scope="col" className="num-col">Net pay</th><th scope="col" className="num-col">Paid</th><th scope="col">Status</th></tr></thead>
-          <tbody>{salaries.map((s) => { const done = s.paid.length === s.lines.length; return <tr key={s.month}>
+          <tbody>{visible.map((s) => { const done = s.paid.length === s.lines.length; return <tr key={s.month}>
             <td><strong className="strong-cell">{monthLabel(s.month)}</strong></td>
             <td className="nowrap muted-cell">{formatDate(paydayOf(s.month))}</td>
             <td className="num-col">{s.lines.length}</td>
@@ -158,16 +159,16 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
             <td><Badge value={done ? "Paid" : s.paid.length || s.approved ? "In progress" : "Pending"} /></td>
           </tr>; })}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
     </Card>}
 
     {tab === "projects" && <Card flush>
       <PanelHeader padded title="Quote vs spent" subtitle="Each whole job so far: what the client was quoted, what has been spent (labour, claims and materials) and what is left. Remaining below zero is a loss."
         action={<button className="outline small-btn" onClick={exportBudgets}><Download size={14} aria-hidden="true" /> CSV</button>} />
-      <div className="tablewrap" role="region" aria-label="Quote vs spent" tabIndex={0}>
+      <Paged rows={budgets}>{(visible) => <div className="tablewrap" role="region" aria-label="Quote vs spent" tabIndex={0}>
         <table className="table" aria-label="Quote vs spent">
           <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col" className="num-col">Quoted (SAR)</th><th scope="col" className="num-col">Spent (SAR)</th><th scope="col">Used</th><th scope="col" className="num-col">Remaining (SAR)</th><th scope="col">Profit / Loss</th></tr></thead>
-          <tbody>{budgets.map((b) => <tr key={b.project.id}>
+          <tbody>{visible.map((b) => <tr key={b.project.id}>
             <td><strong className="strong-cell">{b.project.name}</strong><span className="person-sub">{b.project.client}</span></td>
             <td><Badge value={b.project.status} /></td>
             <td className="num-col nowrap">{b.quote ? num(b.quote) : <span className="muted-cell">No quote</span>}</td>
@@ -177,7 +178,7 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
             <td>{!b.quote ? <span className="muted-cell">Add a quote</span> : <span className={`pl-cell ${b.remaining >= 0 ? "profit" : "loss"}`}>{b.remaining >= 0 ? "Profit" : "Loss"}</span>}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {budgets.length === 0 && <div className="emptystate">No projects yet.</div>}
     </Card>}
 
@@ -185,10 +186,10 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
     {tab === "projects" && <Card flush>
       <PanelHeader padded title={`Project costs · ${monthLabel(month)}`} subtitle="Labour (days worked plus overtime), approved expense claims and materials sent to each site."
         action={<div className="row-actions"><select className="filterselect" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</select><button className="outline small-btn" onClick={exportCosts}><Download size={14} aria-hidden="true" /> CSV</button></div>} />
-      <div className="tablewrap" role="region" aria-label="Project costs" tabIndex={0}>
+      <Paged rows={costs} resetKey={month}>{(visible) => <div className="tablewrap" role="region" aria-label="Project costs" tabIndex={0}>
         <table className="table" aria-label="Project costs">
           <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col" className="num-col">Labour (SAR)</th><th scope="col" className="num-col">Claims (SAR)</th><th scope="col" className="num-col">Materials (SAR)</th><th scope="col" className="num-col">Total (SAR)</th></tr></thead>
-          <tbody>{costs.map((c) => <tr key={c.project.id}>
+          <tbody>{visible.map((c) => <tr key={c.project.id}>
             <td><strong className="strong-cell">{c.project.name}</strong><span className="person-sub">{c.project.client}</span></td>
             <td><Badge value={c.project.status} /></td>
             <td className="num-col nowrap">{num(c.labour)}</td>
@@ -202,7 +203,7 @@ export default function FinancePanel({ employees, projects, crew, claims, materi
             <td className="num-col nowrap"><strong>{num(costs.reduce((s, c) => s + c.materials, 0))}</strong></td>
             <td className="num-col nowrap"><strong>{num(costTotal)}</strong></td></tr></tfoot>}
         </table>
-      </div>
+      </div>}</Paged>
       {costs.length === 0 && <div className="emptystate">No project costs in {monthLabel(month)}.</div>}
     </Card>}
 

@@ -62,7 +62,7 @@ export default function EmployeeDirectory({ employees, onSelect, onExported, onD
       {editDependents && <button className="outline" onClick={() => setShowDependents(true)}><Users size={15} aria-hidden="true" /> Dependents</button>}
     </div>
     <Card flush>
-      <EmployeeTable employees={filtered} onSelect={onSelect} showPay={showPay} />
+      <EmployeeTable employees={filtered} onSelect={onSelect} showPay={showPay} resetKey={[query, status, mode, skill, minLevel].join("|")} />
       {filtered.length === 0 && <div className="emptystate">No employees match these filters.</div>}
     </Card>
   </>;

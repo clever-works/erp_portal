@@ -1,14 +1,20 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, Clock3, FileText, Home, Timer, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench, UserRound } from "lucide-react";
-import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, Tool, WorkerDocument } from "@/lib/types";
-import { claimStatus, payMonthFor, paydayOf } from "@/lib/finance";
+import { CalendarDays, ChevronLeft, ClipboardList, Clock3, FileClock, FileText, Home, Timer, LogIn, LogOut, MapPin, Megaphone, Moon, Navigation, Phone, Receipt, Sun, TriangleAlert, Users, Wallet, Wrench, UserRound } from "lucide-react";
+import type { Announcement, CrewAssignment, DemoUser, Employee, ExpenseClaim, FieldMark, Incident, Leave, PayrollRecords, Project, ServiceOption, TimeFix, Timesheet, Tool, WorkerDocument } from "@/lib/types";
+import { fixFor, isLocked, monthDays, sheetFor, type TimeFixDraft } from "@/lib/timesheets";
+import { monthOptions } from "@/lib/site";
+import TimesheetView from "./TimesheetView";
+import { requestKey, requestText, type AnyRequest, type ServiceDraft } from "@/lib/services";
+import type { LetterDraft } from "@/lib/letters";
+import { FieldServicesView } from "@/components/services/MyServicesPanel";
+import { claimStatus, monthLabel, payMonthFor, paydayOf } from "@/lib/finance";
 import { formatSAR } from "@/lib/payroll";
 import Badge from "@/components/ui/Badge";
 import { approvalLabel } from "@/lib/approvals";
 import MyProfilePage from "@/components/employees/MyProfilePage";
-import { holidayName, isWorkday } from "@/lib/attendance";
+import { formatDay, holidayName, isWorkday } from "@/lib/attendance";
 import { daysLeftLabel, documentIssue, formatDate, rowLabel } from "@/lib/documents";
 import { reaches } from "@/lib/audience";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
@@ -28,15 +34,18 @@ import { todayLabel } from "@/lib/utils";
 export type FieldPortalProps = {
   user: DemoUser; me: Employee; employees: Employee[]; projects: Project[]; crew: CrewAssignment[];
   marks: FieldMark[]; onSaveMarks: (changes: FieldMark[]) => void;
+  /** Every site assignment including past ones, the time corrections and the monthly timesheets. */
+  crewHistory: CrewAssignment[]; timeFixes: TimeFix[]; timesheets: Timesheet[]; onFixTime: (draft: TimeFixDraft) => void; onSendTimesheet: (month: string) => void;
   leaves: Leave[]; onRequestLeave: (employee: Employee, draft: LeaveDraft, by?: string) => void;
   announcements: Announcement[]; tools: Tool[]; incidents: Incident[]; onReport: (draft: ReportDraft) => void;
   claims: ExpenseClaim[]; payroll: PayrollRecords; onClaim: (draft: ClaimDraft) => void;
+  serviceOptions: ServiceOption[]; serviceRequests: AnyRequest[]; onRequestService: (draft: ServiceDraft) => void; onRequestLetter: (draft: LetterDraft) => void;
   /** The approving manager, shown on My profile. */
   reportsTo?: Employee;
   onAddDocument: (doc: WorkerDocument) => void;
   notify: (message: string) => void; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 };
-type View = "profile" | "home" | "expenses" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
+type View = "profile" | "home" | "timesheet" | "expenses" | "services" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
 
 /**
  * Phone-first portal for site workers and supervisors: big buttons, few words.
@@ -58,9 +67,14 @@ export default function FieldPortal(props: FieldPortalProps) {
   const boss = site ? props.employees.find((e) => e.id === (site.supervisorId === me.id ? site.backupSupervisorId : site.supervisorId)) : undefined;
   const today = todayKey();
   const myMark = marks.find((m) => m.employeeId === me.id && m.date === today);
-  const month = monthSummary(me, crew);
+  const month = monthSummary(me, props.crewHistory);
+  // Days this month and last month that ended without a check-out and still need a fix.
+  const [thisMonth, lastMonth] = monthOptions();
+  const missedOut = [thisMonth, lastMonth].filter((m) => !isLocked(sheetFor(props.timesheets, me.id, m.value)))
+    .flatMap((m) => monthDays(me, props.crewHistory, m.value)).filter((d) => d.noCheckOut && fixFor(props.timeFixes, me.id, d.date)?.status !== "Pending");
   const docAlert = documentIssue(me);
   const news = announcements.filter((a) => reaches(a.audience, me.department));
+  const myServices = props.serviceRequests.filter((r) => r.employeeId === me.id);
   const mySites = supervisor ? supervisedSites(projects, me.id) : site ? [site] : [];
   const open = (next: View, preset: Partial<ReportDraft> = {}) => { setReportPreset(preset); setView(next); };
 
@@ -87,8 +101,10 @@ export default function FieldPortal(props: FieldPortalProps) {
   const page = () => {
     switch (view) {
       case "leave": return back("My leave", <LeaveView me={me} leaves={leaves} onSubmit={(draft) => { props.onRequestLeave(me, draft); setView("home"); }} />);
+      case "timesheet": return back("Timesheet", <TimesheetView me={me} crew={props.crewHistory} fixes={props.timeFixes} sheets={props.timesheets} onFix={props.onFixTime} onSend={props.onSendTimesheet} />);
       case "expenses": return back("Expenses", <ExpenseView sites={mySites} claims={props.claims.filter((c) => c.employeeId === me.id).sort((a, b) => b.date.localeCompare(a.date)).map((claim) => ({ claim, status: approvalLabel(claim, claimStatus(claim, props.payroll)) }))}
         onSubmit={(draft) => { props.onClaim(draft); setView("home"); }} />);
+      case "services": return back("Service requests", <FieldServicesView me={me} options={props.serviceOptions} requests={myServices} onSubmit={props.onRequestService} onSubmitLetter={props.onRequestLetter} />);
       case "profile": return back("My profile", <>
         <MyProfilePage compact me={me} account={user} reportsTo={props.reportsTo} leaves={leaves} tools={props.tools} notify={notify} onAddDocument={props.onAddDocument} />
         <button type="button" className="fp-btn ghost wide fp-signout" onClick={onSignOut}><LogOut size={18} /> Sign out</button>
@@ -125,7 +141,10 @@ export default function FieldPortal(props: FieldPortalProps) {
 
   const myLeaveRows = leaves.filter((l) => l.name === me.name).map((l) => ({ key: `l${l.id ?? l.dates}`, title: l.kind, detail: l.dates, status: approvalLabel(l), date: l.start ?? "" }));
   const myClaimRows = props.claims.filter((c) => c.employeeId === me.id).map((c) => ({ key: `c${c.id}`, title: `${c.category} claim`, detail: formatSAR(c.amount), status: approvalLabel(c, claimStatus(c, props.payroll)), date: c.date }));
-  const requests = [...myLeaveRows, ...myClaimRows].sort((a, b) => b.date.localeCompare(a.date));
+  const myServiceRows = myServices.map((r) => ({ key: `r-${requestKey(r)}`, title: r.type, detail: requestText(r), status: approvalLabel(r), date: r.requestedAt.slice(0, 10) }));
+  const myFixRows = props.timeFixes.filter((f) => f.employeeId === me.id && !f.byAdmin).map((f) => ({ key: `t${f.id}`, title: "Time correction", detail: formatDay(f.date), status: approvalLabel(f), date: f.requestedAt.slice(0, 10) }));
+  const mySheetRows = props.timesheets.filter((s) => s.employeeId === me.id).map((s) => ({ key: `m${s.id}`, title: "Timesheet", detail: monthLabel(s.month), status: approvalLabel(s), date: s.submittedAt.slice(0, 10) }));
+  const requests = [...myLeaveRows, ...myClaimRows, ...myServiceRows, ...myFixRows, ...mySheetRows].sort((a, b) => b.date.localeCompare(a.date));
   const openRequests = requests.filter((r) => r.status === "With manager" || r.status === "Manager approved" || r.status === "Pending").length;
   const leaveLeft = leaveBalance(leaves, me.name);
   const workdaysSoFar = (() => { const now = new Date(); let n = 0; for (let d = 1; d <= now.getDate(); d++) if (isWorkday(new Date(now.getFullYear(), now.getMonth(), d))) n++; return Math.max(n, month.days); })();
@@ -136,6 +155,8 @@ export default function FieldPortal(props: FieldPortalProps) {
    */
   const home = () => <Bento modern>
     {docAlert && <button className="fp-alert span-12" onClick={() => setView("documents")}><TriangleAlert size={20} /><span><b>{rowLabel(docAlert)} {docAlert.status === "Expired" ? "expired" : `expires ${formatDate(docAlert.doc.expires)}`}</b>{docAlert.status === "Expired" ? "Please renew it with HR now." : `${daysLeftLabel(docAlert.daysLeft)}. Please start the renewal with HR.`}</span></button>}
+
+    {missedOut.length > 0 && <button className="fp-alert span-12" onClick={() => setView("timesheet")}><Clock3 size={20} /><span><b>{missedOut.length === 1 ? "You missed a check-out" : `You missed ${missedOut.length} check-outs`}</b><span>Tap to fix your time before you send the timesheet.</span></span></button>}
 
     <HeroTile className="span-7 fp-hero" eyebrow={todayLabel()} title={`Hello ${firstName} 👋`}
       subtitle={<><span>Open requests:</span> <b>{openRequests}</b> <span aria-hidden="true">·</span> <span>Leave days left:</span> <b>{leaveLeft}</b></>}
@@ -167,7 +188,7 @@ export default function FieldPortal(props: FieldPortalProps) {
 
     <Card className="span-4">
       <PanelHeader title="My requests" subtitle={`Reports to ${props.reportsTo ? props.reportsTo.name : "Admin"}`} action={<button className="linkbtn" onClick={() => setView("leave")}>View leave</button>} />
-      {requests.length === 0 ? <p className="fp-muted small">No leave or claims yet.</p>
+      {requests.length === 0 ? <p className="fp-muted small">No requests yet.</p>
         : <ul className="fp-list">{requests.slice(0, 3).map((r) => <li key={r.key}><span><b>{r.title}</b><small>{r.detail}</small></span><Badge value={r.status} /></li>)}</ul>}
     </Card>
     <Card className="span-4">
@@ -180,8 +201,10 @@ export default function FieldPortal(props: FieldPortalProps) {
       <nav className="fp-actions" aria-label="Quick actions">
         {supervisor && <Tile icon={<Users />} label="My crew" onClick={() => setView("crew")} />}
         {supervisor && <Tile icon={<CalendarDays />} label="Worker leave" onClick={() => setView("worker-leave")} />}
-        <Tile icon={<CalendarDays />} label="Leave" onClick={() => setView("leave")} />
+        <Tile icon={<FileClock />} label="Timesheet" onClick={() => setView("timesheet")} alert={missedOut.length > 0} />
+        <Tile icon={<CalendarDays />} label="Leave"onClick={() => setView("leave")} />
         <Tile icon={<Receipt />} label="Expenses" onClick={() => setView("expenses")} />
+        <Tile icon={<ClipboardList />} label="Services" onClick={() => setView("services")} />
         <Tile icon={<Wallet />} label="Payslips" onClick={() => setView("payslips")} />
         <Tile icon={<FileText />} label="Documents" onClick={() => setView("documents")} alert={!!docAlert} />
         <Tile icon={<Megaphone />} label="News" onClick={() => setView("news")} />

@@ -7,8 +7,20 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-export const supabase: SupabaseClient | null = url && key ? createClient(url, key) : null;
-export const supabaseEnabled = !!supabase;
+/**
+ * The sign-in is kept in memory only (R, 2026-12-26): everyone enters their email and password each time
+ * the portal is opened or refreshed. While it stays open, the sign-in renews itself as usual.
+ */
+export const supabase: SupabaseClient | null = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+
+/** Deletes sign-ins that earlier versions of the portal saved in this browser. */
+export function clearSavedSignIn() {
+  try {
+    localStorage.removeItem("nexus-auth");
+    // Supabase's default name for a saved session.
+    if (url) localStorage.removeItem(`sb-${new URL(url).hostname.split(".")[0]}-auth-token`);
+  } catch { /* storage is blocked, so nothing was saved */ }
+}
 
 /** Checks a password without touching the current sign-in (used before changing it). "offline" means it could not be checked. */
 export async function checkPassword(email: string, password: string): Promise<"ok" | "wrong" | "offline"> {

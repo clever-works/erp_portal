@@ -14,6 +14,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 
 type Props = {
   tools: Tool[]; projects: Project[]; employees: Employee[];
@@ -76,10 +77,10 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
 
     <Card flush>
       <PanelHeader padded title="Tools and equipment" subtitle={canIssue ? "Issue a tool from the store, take it back with its condition, and open History to see every movement." : "Where every tool is right now. Managers issue and take back tools; open History to see every movement."} />
-      <div className="tablewrap" role="region" aria-label="Tools" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${status}|${site}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Tools" tabIndex={0}>
         <table className="table" aria-label="Tools and equipment">
           <thead><tr><th scope="col">Tool</th><th scope="col">Category</th><th scope="col">Serial no.</th>{canIssue && <th scope="col">Status</th>}<th scope="col">Project</th><th scope="col">Worker</th><th scope="col">Manager</th><th scope="col">Issued</th><th scope="col">Due back</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{rows.map((t) => <tr key={t.id} className={t.status === "Lost" ? "row-inactive" : undefined}>
+          <tbody>{visible.map((t) => <tr key={t.id} className={t.status === "Lost" ? "row-inactive" : undefined}>
             <td><strong className="strong-cell">{t.name}</strong><span className="person-sub">{t.id}</span></td>
             <td className="muted-cell">{t.category}</td>
             <td className="nowrap">{t.serial}</td>
@@ -101,7 +102,7 @@ export default function ToolsPanel({ tools, projects, employees, adding, onClose
             </div>}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">No tools match these filters.</div>}
     </Card>
 

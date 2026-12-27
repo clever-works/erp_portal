@@ -12,6 +12,7 @@ import StatCard from "@/components/ui/StatCard";
 import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 import ProjectModal from "./ProjectModal";
 import { formatSAR } from "@/lib/payroll";
 
@@ -68,14 +69,14 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
 
     <Card flush>
       <PanelHeader padded title="Projects and sites" subtitle="Click a project to edit it or manage its crew." />
-      <div className="tablewrap" role="region" aria-label="Projects" tabIndex={0}>
+      <Paged rows={filtered} resetKey={`${query}|${status}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Projects" tabIndex={0}>
         <table className="table" aria-label="Projects and sites">
           <thead><tr>
             <th scope="col">Project</th><th scope="col">Client</th><th scope="col">City</th><th scope="col">Type</th><th scope="col">Supervisor</th>
             <th scope="col" className="num-col">Crew</th><th scope="col">Timeline</th><th scope="col">Status</th>
             <th scope="col" className="actions-col"><span className="sr-only">Actions</span></th>
           </tr></thead>
-          <tbody>{filtered.map((p) => <tr key={p.id} className={p.status === "Completed" ? "row-inactive" : undefined}>
+          <tbody>{visible.map((p) => <tr key={p.id} className={p.status === "Completed" ? "row-inactive" : undefined}>
             <td><button className="person-link" onClick={() => setOpenId(p.id)}>{p.name}</button><span className="person-sub">{p.id} · {p.site}</span></td>
             <td>{p.client}</td>
             <td>{p.city}</td>
@@ -90,7 +91,7 @@ export default function ProjectsPanel({ projects, crew, employees, onUpdate, onA
             </TableActionMenu></td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {filtered.length === 0 && <div className="emptystate" role="status">No projects match these filters.</div>}
     </Card>
 

@@ -13,6 +13,7 @@ import StatCard from "@/components/ui/StatCard";
 import SearchBox from "@/components/ui/SearchBox";
 import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
+import Paged from "@/components/ui/Paged";
 
 type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[]; notify: (message: string) => void };
 
@@ -83,24 +84,24 @@ export default function SiteAttendancePanel({ employees, projects, crew, notify 
 
     <Card flush>
       <PanelHeader padded title={date === today ? "Today on site" : `On site · ${formatDate(date)}`} subtitle={`${shift.ramadan ? "Ramadan hours (6-hour day for Muslim workers). " : ""}Shift starts ${formatClock(shift.start)}. Arriving after ${formatClock(shift.start + shift.graceMinutes)} counts as late. Time beyond ${shift.regularMinutes / 60} hours is OT.`} />
-      <div className="tablewrap" role="region" aria-label="Site attendance" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${date}|${site}|${status}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Site attendance" tabIndex={0}>
         <table className="table" aria-label="Site attendance">
           <thead><tr><th scope="col">Worker</th><th scope="col">Site</th><th scope="col">Status</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Hours</th><th scope="col" title="Overtime: hours worked beyond the standard working hours">OT</th><th scope="col">Late by</th></tr></thead>
-          <tbody>{rows.map((r) => {
+          <tbody>{visible.map((r) => {
             const e = person(r.employeeId);
             return <tr key={r.employeeId}>
               <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><div><strong className="strong-cell">{e.name}</strong><span className="person-sub">{e.role}</span></div></div></td>
               <td>{projectName(r.projectId)}</td>
               <td><Badge value={r.status} /></td>
               <td className="nowrap">{formatClock(r.checkIn)}</td>
-              <td className="nowrap">{r.live ? <span className="live-tag">On site now</span> : formatClock(r.checkOut)}</td>
+              <td className="nowrap">{r.live ? <span className="live-tag">On site now</span> : r.checkIn !== null && r.checkOut === null ? <Badge value="No check-out" /> : formatClock(r.checkOut)}</td>
               <td className="nowrap">{r.live || r.minutes ? hoursLabel(r.minutes) : "—"}</td>
               <td className={r.overtime ? "nowrap ot-cell" : "muted-cell"}>{r.overtime ? formatHours(r.overtime) : "—"}</td>
               <td className={r.status === "Late" ? "warning-cell" : "muted-cell"}>{r.status === "Late" ? `${lateBy(r)} min` : "—"}</td>
             </tr>;
           })}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">{dayOff ? (holiday ? `${holiday} is a public holiday. Nobody is marked absent.` : "Friday is the weekly day off.") : records.length === 0 ? "No crew was assigned to a site that day." : "No workers match these filters."}</div>}
     </Card>
   </>;

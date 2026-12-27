@@ -28,7 +28,7 @@ export default function ModulePanel({ page, notify, employeeMode = false, datase
     </div>
     <Card flush>
       <PanelHeader padded title={`${page} overview`} subtitle={`${filtered.length} records in your workspace`} liveSubtitle />
-      <DataTable title={page} data={data} rows={filtered} onView={setSelectedRow}
+      <DataTable title={page} data={data} rows={filtered} resetKey={`${page}|${term}`} onView={setSelectedRow}
         rowAction={page === "Documents" ? (row) => <button className="outline small-btn" aria-label={`Download ${row[0]} as PDF`} onClick={() => { downloadDocumentPdf(data.columns, row); notify(`${row[0].replace(/\.[a-z0-9]+$/i, "")} downloaded`); }}><Download size={14} aria-hidden="true" /> PDF</button> : undefined} />
       {filtered.length === 0 && <div className="emptystate" role="status">No records match your search.</div>}
     </Card>

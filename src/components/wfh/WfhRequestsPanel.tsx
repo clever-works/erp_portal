@@ -28,7 +28,7 @@ export default function WfhRequestsPanel({ requests, onDecide }: { requests: Wfh
           <small>{formatRange(r.start, r.end)} · {days} workday{days === 1 ? "" : "s"} · requested {timeAgo(r.requestedAt)}</small>
           <p className="wfh-reason">{r.reason}</p>
         </div>
-        <Badge value={r.status} />
+        {r.status !== "Pending" && <Badge value={r.status} />}
         {r.status === "Pending" && <div className="leave-buttons">
           <button className="outline success" onClick={() => onDecide(r.id, "Approved")}><Check size={14} /> Approve</button>
           <button className="outline danger" onClick={() => onDecide(r.id, "Rejected")}><X size={14} /> Reject</button>

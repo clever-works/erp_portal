@@ -1,6 +1,7 @@
 import { avatarTints, company } from "./data";
 import { formatSAR, grossOf } from "./payroll";
 import { SimplePdf } from "./pdf";
+import { BRAND, BRAND_DEEP, drawFooter, drawHeader, GOLD, INK, LINE, MUTED, SOFT } from "./pdfTheme";
 import type { Employee, LetterRequest } from "./types";
 
 /** HR letters office staff can ask for. `salary` = the letter states the monthly pay. */
@@ -22,6 +23,7 @@ export const letterTypes: { name: string; hint: string; salary: boolean; default
   { name: "No objection certificate (NOC)", hint: "The company has no objection, e.g. to a family visit visa, a driving licence or further study.", salary: false, defaultTo: "" },
   { name: "Visa / embassy letter", hint: "For a travel visa: confirms your job, salary and that you will return to work.", salary: true, defaultTo: "" },
 ];
+export type LetterDraft = Pick<LetterRequest, "type" | "addressedTo" | "purpose" | "note">;
 export const letterType = (name: string) => letterTypes.find((t) => t.name === name) ?? letterTypes[0];
 
 /** Next reference number for an approved letter, e.g. BC/HR/2026/0004. */
@@ -40,14 +42,6 @@ export function seedLetterRequests(): LetterRequest[] {
     { id: 6002, employeeId: "EMP-1046", name: "CleversStaff", initials: "ST", color: avatarTints[1], type: "Salary certificate", addressedTo: "To whom it may concern", purpose: "Renewing the apartment lease", status: "Approved", requestedAt: daysAgo(9), decidedOn: daysAgo(8).slice(0, 10), issuedOn: daysAgo(8).slice(0, 10), refNo: `BC/HR/${new Date().getFullYear()}/0001` },
   ];
 }
-
-const BRAND = "#0081a7";
-const BRAND_DEEP = "#003443";
-const TEAL = "#00afb9";
-const INK = "#001a22";
-const MUTED = "#4a6a75";
-const LINE = "#dbe5e3";
-const SOFT = "#f3f8f8";
 
 const longDate = (key?: string) => (key ? new Date(`${key.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
 /** PDF text is plain ASCII: swap the typographic characters people type for safe ones. */
@@ -122,20 +116,16 @@ function paragraphs(employee: Employee, request: LetterRequest) {
 }
 
 /** Builds a one-page A4 letter PDF, laid out like the payslip. */
-export function buildLetter(employee: Employee, request: LetterRequest) {
+export async function buildLetter(employee: Employee, request: LetterRequest) {
   const pdf = new SimplePdf();
   const W = pdf.width;
   const M = 56;
   const textW = W - M * 2;
 
-  // Letterhead
-  pdf.rect(0, 0, W, 96, BRAND_DEEP).rect(0, 92, W, 4, TEAL);
-  pdf.text(40, 44, "Bcore", { size: 20, bold: true, color: "#ffffff" });
-  pdf.text(40, 64, `${company.name}  |  CR ${company.crNumber}  |  ${company.city}`, { size: 9.5, color: "#bbefff" });
-  pdf.text(W - 40, 44, "HUMAN RESOURCES", { size: 14, bold: true, color: "#ffffff", align: "right" });
+  await drawHeader(pdf, M, "HUMAN RESOURCES", `CR ${company.crNumber}  |  ${company.city}`);
 
   // Reference and date
-  let y = 136;
+  let y = 120;
   pdf.text(M, y, `Ref: ${request.refNo ?? "DRAFT"}`, { size: 9.5, color: MUTED });
   pdf.text(W - M, y, `Date: ${longDate(request.issuedOn ?? new Date().toISOString())}`, { size: 9.5, color: MUTED, align: "right" });
 
@@ -144,7 +134,7 @@ export function buildLetter(employee: Employee, request: LetterRequest) {
   y += 30;
   const subject = request.type.replace(" (NOC)", "").toUpperCase();
   pdf.text(W / 2, y, subject, { size: 14, bold: true, color: BRAND_DEEP, align: "center" });
-  pdf.line(W / 2 - pdf.textWidth(subject, 14, true) / 2, y + 5, W / 2 + pdf.textWidth(subject, 14, true) / 2, y + 5, TEAL, 1.2);
+  pdf.line(W / 2 - pdf.textWidth(subject, 14, true) / 2, y + 5, W / 2 + pdf.textWidth(subject, 14, true) / 2, y + 5, GOLD, 1.2);
   y += 34;
   pdf.text(M, y, "Dear Sir / Madam,", { size: 10.5, color: INK });
   y += 24;
@@ -197,17 +187,14 @@ export function buildLetter(employee: Employee, request: LetterRequest) {
     .forEach(([x1, y1, x2, y2]) => pdf.line(x1, y1, x2, y2, LINE, 0.8));
   pdf.text(stampX + 60, y + 41, "Company stamp", { size: 8.5, color: MUTED, align: "center" });
 
-  // Footer
-  pdf.line(40, 780, W - 40, 780, LINE);
-  pdf.text(40, 798, `${company.name}  |  CR ${company.crNumber}  |  ${company.city}`, { size: 8.5, color: MUTED });
-  pdf.text(W - 40, 798, request.refNo ? `Ref ${request.refNo}. Verify with HR before relying on this letter.` : "Draft preview. Not valid until approved.", { size: 8.5, color: MUTED, align: "right" });
+  drawFooter(pdf, M, request.refNo ? `Ref ${request.refNo}. Verify with HR before relying on this letter.` : "Draft preview. Not valid until approved.");
 
   return pdf.toBlob();
 }
 
 /** Builds the letter and starts the browser download. */
-export function downloadLetter(employee: Employee, request: LetterRequest) {
-  const url = URL.createObjectURL(buildLetter(employee, request));
+export async function downloadLetter(employee: Employee, request: LetterRequest) {
+  const url = URL.createObjectURL(await buildLetter(employee, request));
   const anchor = document.createElement("a");
   anchor.href = url;
   const slug = (text: string) => text.toLowerCase().replace(/\(.*?\)/g, "").trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

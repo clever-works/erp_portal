@@ -14,6 +14,7 @@ import StatCard from "@/components/ui/StatCard";
 import SearchBox from "@/components/ui/SearchBox";
 import { Card, PanelHeader } from "@/components/ui/Card";
 import Modal, { ModalActions } from "@/components/ui/Modal";
+import Paged from "@/components/ui/Paged";
 
 export type ContractWorkerDraft = Omit<ContractWorker, "id" | "addedBy" | "addedOn" | "status">;
 export type PaymentDraft = Pick<ContractPayment, "workerId" | "from" | "to" | "days" | "note">;
@@ -90,10 +91,10 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
 
     <Card flush>
       <PanelHeader padded title="Contract workers" subtitle={manager ? "Temporary workers on site. Add one with Add contract worker; pay them with Request payment." : "Who each manager has added, and the project they work on. Managers add and pay them; you give the final payment approval."} />
-      <div className="tablewrap" role="region" aria-label="Contract workers" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${site}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Contract workers" tabIndex={0}>
         <table className="table" aria-label="Contract workers">
           <thead><tr><th scope="col">Name</th><th scope="col">Iqama ID</th><th scope="col">Nationality</th><th scope="col">Project</th><th scope="col">Manager</th><th scope="col">Pay basis</th><th scope="col">Day rate</th><th scope="col">This month</th><th scope="col">Status</th>{manager && <th scope="col" className="actions-col"><span className="sr-only">Actions</span></th>}</tr></thead>
-          <tbody>{rows.map((w) => <tr key={w.id} className={w.status === "Ended" ? "row-inactive" : undefined}>
+          <tbody>{visible.map((w) => <tr key={w.id} className={w.status === "Ended" ? "row-inactive" : undefined}>
             <td><strong className="strong-cell">{w.name}</strong><span className="person-sub">{w.id} · <bdi>{w.mobile}</bdi></span></td>
             <td className="nowrap"><bdi>{w.iqamaId}</bdi></td>
             <td>{w.nationality}</td>
@@ -109,7 +110,7 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
             </div></td>}
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">{workers.length ? "No contract workers match these filters." : "No contract workers yet."}</div>}
     </Card>
 
@@ -148,7 +149,7 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
             {(note || p.note) && <small className="manager-review-note">{[note, p.note && p.note !== p.managerReview?.note ? p.note : ""].filter(Boolean).join(" · ")}</small>}
           </div>
           <strong className="contract-amount">{formatSAR(p.amount)}</strong>
-          <Badge value={approvalLabel(p)} />
+          {!canDecide(p) && <Badge value={approvalLabel(p)} />}
           {canDecide(p) && <div className="row-actions">
             <button className="outline small-btn success" onClick={() => onDecide(p.id, "Approved")}><Check size={14} aria-hidden="true" /> Approve</button>
             <button className="outline small-btn danger" onClick={() => setRejecting(p)}><X size={14} aria-hidden="true" /> Reject</button>

@@ -9,6 +9,7 @@ import { formatSAR } from "@/lib/payroll";
 import { localDateKey } from "@/lib/utils";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import Badge from "@/components/ui/Badge";
+import Paged from "@/components/ui/Paged";
 
 const saudiCities = ["Riyadh", "Jeddah", "Makkah", "Madinah", "Dammam", "Al Khobar", "Dhahran", "Jubail", "Taif", "Tabuk", "Abha", "Khamis Mushait", "Buraidah", "Hail", "Najran", "Jazan", "Yanbu"];
 export const sar = (n: number) => formatSAR(money(n)).replace(/\.00$/, "");
@@ -168,12 +169,12 @@ export function PaymentModal({ invoice, order, client, onSave, onClose }: { invo
       <div><small>Balance due</small><b className={due ? "pl-cell loss" : ""}>{sar(due)}</b></div>
       <div><small>Status</small><b><Badge value={invoiceStatus(invoice)} /></b></div>
     </div>
-    {invoice.payments.length > 0 && <div className="tablewrap client-subtable">
+    {invoice.payments.length > 0 && <Paged rows={invoice.payments} quiet>{(visible) => <div className="tablewrap client-subtable">
       <table className="table" aria-label="Payments received">
         <thead><tr><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col">Amount (SAR)</th></tr></thead>
-        <tbody>{invoice.payments.map((p, i) => <tr key={i}><td className="nowrap">{formatDate(p.date)}</td><td>{p.method}</td><td className="muted-cell">{p.reference ?? "—"}</td><td className="nowrap"><span className="num-cell">{sar(p.amount)}</span></td></tr>)}</tbody>
+        <tbody>{visible.map((p, i) => <tr key={i}><td className="nowrap">{formatDate(p.date)}</td><td>{p.method}</td><td className="muted-cell">{p.reference ?? "—"}</td><td className="nowrap"><span className="num-cell">{sar(p.amount)}</span></td></tr>)}</tbody>
       </table>
-    </div>}
+    </div>}</Paged>}
     {due > 0 ? <form className="employee-form" onSubmit={submit} noValidate>
       <fieldset><legend>Record a payment</legend>
         {field("pay-amount", "Amount received (SAR)", <input id="pay-amount" autoFocus inputMode="decimal" value={form.amount} onChange={(e) => set("amount")(e.target.value)} />, errors.amount)}

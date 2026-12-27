@@ -14,6 +14,7 @@ import Badge from "@/components/ui/Badge";
 import { MiniAvatar } from "@/components/ui/Avatar";
 import AttachmentLink from "@/components/ui/AttachmentLink";
 import TableActionMenu from "@/components/ui/TableActionMenu";
+import Paged from "@/components/ui/Paged";
 
 type WorkerDocumentsPanelProps = {
   employees: Employee[];
@@ -85,10 +86,10 @@ export default function WorkerDocumentsPanel({ employees, onRenew, onRemove, onE
 
     <Card flush>
       <PanelHeader padded title="Employee documents" subtitle={`Most urgent first. Red: expired · amber: within ${EXPIRY_WARNING_DAYS} days · yellow: within ${EXPIRY_NOTICE_DAYS} days. Use Renew to enter the new number and expiry date.`} />
-      <div className="tablewrap" role="region" aria-label="Employee documents" tabIndex={0}>
+      <Paged rows={rows} resetKey={`${status}|${type}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Employee documents" tabIndex={0}>
         <table className="table" aria-label="Employee documents and expiry dates">
           <thead><tr><th scope="col">Employee</th><th scope="col">Document</th><th scope="col">Number</th><th scope="col">Expiry date</th><th scope="col">Time left</th><th scope="col">Status</th><th scope="col">File</th><th scope="col" className="actions-col"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{rows.map((r) => { const { employee: e, doc, daysLeft, status: s } = r; return <tr key={`${e.id}-${doc.id}`}>
+          <tbody>{visible.map((r) => { const { employee: e, doc, daysLeft, status: s } = r; return <tr key={`${e.id}-${doc.id}`}>
             <td><div className="person"><MiniAvatar initials={e.initials} color={e.color} /><div><strong className="strong-cell">{e.name}</strong><span className="person-sub">{e.role} · {e.department}</span></div></div></td>
             <td>{doc.type}{r.holder && <span className="person-sub">{r.holder}</span>}</td>
             <td className="nowrap">{doc.number}</td>
@@ -104,7 +105,7 @@ export default function WorkerDocumentsPanel({ employees, onRenew, onRemove, onE
             </TableActionMenu></td>
           </tr>; })}</tbody>
         </table>
-      </div>
+      </div>}</Paged>
       {rows.length === 0 && <div className="emptystate" role="status">{status === "Needs attention" && !query && type === "All documents" ? `All documents are valid. Nothing expires in the next ${EXPIRY_NOTICE_DAYS} days.` : "No documents match these filters."}</div>}
     </Card>
   </>;

@@ -75,7 +75,7 @@ export default function LeaveRequestsPanel({ leaves, onUpdate, canDecide = await
         {reviewNote(leave.managerReview) && <small className="manager-review-note">{reviewNote(leave.managerReview)}</small>}
       </div>
       <div className="leave-side">
-        <Badge value={approvalLabel(leave)} />
+        {!canDecide(leave) && <Badge value={approvalLabel(leave)} />}
         {canDecide(leave) && <div className="leave-buttons">
           <button className="outline success" aria-label={`Approve ${leave.name}'s leave`} title="Approve" onClick={() => onUpdate(index, "Approved")}><Check size={15} /><span className="btn-text">Approve</span></button>
           <button className="outline danger" aria-label={`Reject ${leave.name}'s leave`} title="Reject" onClick={() => onUpdate(index, "Rejected")}><X size={15} /><span className="btn-text">Reject</span></button>

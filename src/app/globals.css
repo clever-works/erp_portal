@@ -284,7 +284,7 @@ h1, h2, h3 { color: var(--text); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .panel { padding: 20px; min-width: 0; }
-.panel.flush { padding: 0; overflow: hidden; }
+.panel.flush { padding: 0; overflow: clip; }
 .paneltitle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .paneltitle.padded { padding: 18px 20px; margin: 0; border-bottom: 1px solid var(--line); }
 .paneltitle h2 { margin: 0; color: var(--label); font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
@@ -417,7 +417,7 @@ h1, h2, h3 { color: var(--text); }
 .emptystate { padding: 48px 20px; text-align: center; color: var(--muted); font-size: 14px; }
 
 /* Footer */
-/* "Designed by Clevers Work" credit: opens the studio's site in a new tab */
+/* "Designed by Clever Works" credit: opens the studio's site in a new tab */
 .credit-link { color: inherit; font-weight: 600; text-decoration: none; }
 .credit-link:hover, .credit-link:focus-visible { color: var(--primary); text-decoration: underline; }
 .design-credit { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); text-align: end; color: var(--muted); font-size: 12px; }
@@ -735,7 +735,34 @@ h1, h2, h3 { color: var(--text); }
 .history-summary span { color: var(--label); font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .history-summary strong { font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .holiday-note { margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-.table-more { display: flex; justify-content: center; padding: 14px; border-top: 1px solid var(--line); }
+/* Range and page buttons below every table (R, 2026-12-27) */
+.slide-table { position: relative; scroll-margin-top: 90px; }
+/* Tables wider than the screen: a hint with left and right arrows, and a fade on the side with more columns (R, 2026-12-27) */
+.slide-bar { position: sticky; top: 78px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 20px; border-block: 1px solid var(--line); background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--surface); color: var(--primary-ink); font-size: 13px; font-weight: 600; }
+.slide-hint { display: inline-flex; align-items: center; gap: 8px; }
+.slide-hint svg { flex: none; animation: slide-nudge 1.2s ease-in-out 6; }
+@keyframes slide-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .slide-hint svg { animation: none; } }
+.slide-arrows { display: flex; flex: none; gap: 6px; }
+.slide-arrows button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary); cursor: pointer; }
+.slide-arrows button:hover:not(:disabled) { background: var(--primary-hover); }
+.slide-arrows button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.slide-arrows button:disabled { opacity: .3; cursor: not-allowed; }
+/* The arrows mean the real left and right, so they are not mirrored in Arabic. */
+[dir="rtl"] .slide-arrows .lucide { transform: none; }
+.slide-body { position: relative; }
+.slide-body.more-end::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 4; width: 40px; background: linear-gradient(to right, transparent, rgba(var(--tint-rgb), .22)); pointer-events: none; }
+[dir="rtl"] .slide-body.more-end::after { background: linear-gradient(to left, transparent, rgba(var(--tint-rgb), .22)); }
+@media (max-width: 560px) { .slide-bar { top: 70px; padding: 8px 14px; } .slide-arrows button { width: 40px; height: 40px; } }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 52px; padding: 10px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.pager-range { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pager-pages { display: flex; align-items: center; gap: 4px; }
+.pager-pages button { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pager-pages button:hover:not(:disabled, .active) { background: var(--soft); color: var(--text); }
+.pager-pages button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pager-pages button.active { background: var(--primary); color: var(--on-primary); }
+.pager-pages button:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 560px) { .pager { padding: 10px 14px; } .pager-pages { gap: 2px; } .pager-pages button { min-width: 36px; height: 36px; padding: 0 6px; } }
 @media (max-width: 760px) {
   .history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-field, .filter-field .filterselect, .period-switch { width: 100%; min-width: 0; }
@@ -1989,4 +2016,24 @@ button.fp-avatar { border: 0; cursor: pointer; }
 .expiry-cell { display: grid; gap: 4px; justify-items: start; }
 .expiry-note { display: inline-flex; align-items: center; gap: 6px; }
 .expiry-note small { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+
+/* Timesheets and time corrections (R, 2026-12-23) */
+.time-compare { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 6px 28px; margin: 10px 0 0; }
+.time-compare dt, .sheet-totals dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.time-compare dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; }
+.time-compare .attachment-link { font-size: 13.5px; }
+.time-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.time-recorded { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0; border-block: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+.time-recorded b { color: var(--text); }
+.sheet-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.sheet-totals dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; }
+.sheet-state { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 700; }
+.sheet-days { max-height: 52vh; overflow-y: auto; }
+.sheet-day { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 4px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.sheet-day:first-child { border-top: 0; }
+.sheet-day span { display: grid; gap: 1px; }
+.sheet-day small { color: var(--muted); font-size: 12px; }
+.sheet-day-hours { min-width: 62px; text-align: end; font-weight: 600; }
+.fp-bigbtn.small:disabled { cursor: not-allowed; }
+@media (max-width: 560px) { .time-compare { grid-template-columns: 1fr; } .time-compare > div { display: flex; justify-content: space-between; gap: 12px; } }
 .plate { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; letter-spacing: .04em; color: var(--text); background: var(--surface-2, transparent); }
