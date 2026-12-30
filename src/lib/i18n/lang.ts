@@ -56,6 +56,11 @@ export function translate(text: string): string | null {
   return null;
 }
 
+/** Asks "are you sure?" in the chosen language (the browser's own box is outside the page, so the page translator can't reach it). */
+export function confirmAction(question: string): boolean {
+  return window.confirm(getLang() === "ar" ? translate(question) ?? question : question);
+}
+
 /** Cheap pre-check so whole-sentence matching only runs near text that can start one. */
 const BLOCK_HINT = /attention today|All caught up|sites are active|^Hello /;
 const ATTRS = ["placeholder", "aria-label", "title", "label"] as const;

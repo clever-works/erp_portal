@@ -25,6 +25,14 @@ type ProjectModalProps = {
 /** Project details: status, quote and supervisors (saved as you change them), plus the crew on this site. */
 export default function ProjectModal({ project, projects, crew, employees, onUpdate, onAssign, onClose, crewPool = employees }: ProjectModalProps) {
   const [pick, setPick] = useState("");
+  // The box keeps what was typed (so "1500." can become "1500.50"); the project gets the number.
+  const [quoteText, setQuoteText] = useState(project.quote === undefined ? "" : String(project.quote));
+  const changeQuote = (typed: string) => {
+    const text = typed.replace(/[^\d.]/g, "");
+    if (text === "." || (text.match(/\./g) ?? []).length > 1) return;
+    setQuoteText(text);
+    onUpdate(project.id, { quote: Number(text) > 0 ? Number(text) : undefined });
+  };
   const members = crew.filter((c) => c.projectId === project.id)
     .map((c) => ({ ...c, employee: employees.find((e) => e.id === c.employeeId) }))
     .filter((c): c is CrewAssignment & { employee: Employee } => !!c.employee);
@@ -67,7 +75,7 @@ export default function ProjectModal({ project, projects, crew, employees, onUpd
           <div className="formrow"><label htmlFor="project-backup">Backup supervisor</label>
             <select id="project-backup" value={project.backupSupervisorId ?? ""} onChange={(e) => onUpdate(project.id, { backupSupervisorId: e.target.value || undefined })}><option value="">None</option>{employees.filter((e) => e.status !== "Inactive" && e.id !== project.supervisorId).map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}</select></div>
           <div className="formrow"><label htmlFor="project-quote">Quoted amount (SAR)</label>
-            <input id="project-quote" inputMode="decimal" placeholder="e.g. 450000" value={project.quote ?? ""} onChange={(e) => { const n = Number(e.target.value.replace(/[^d.]/g, "")); onUpdate(project.id, { quote: e.target.value.trim() && Number.isFinite(n) ? n : undefined }); }} /></div>
+            <input id="project-quote" inputMode="decimal" placeholder="e.g. 450000" value={quoteText} onChange={(e) => changeQuote(e.target.value)} /></div>
         </div>
       </section>
 

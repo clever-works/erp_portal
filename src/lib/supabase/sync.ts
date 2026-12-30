@@ -113,7 +113,13 @@ const reviewFrom = (r: Row): ManagerReview | undefined => (r.manager_id && r.man
 /* ---------- table definitions ---------- */
 
 /** One database table filled from a list in the portal state. Listed parents first, so new rows can point at them. */
-type TableDef = { table: string; key: string[]; rows: (d: PortalData, u: SyncUser) => Row[] };
+type TableDef = {
+  table: string; key: string[]; rows: (d: PortalData, u: SyncUser) => Row[];
+  /** New rows are added and existing rows changed as two separate steps, not as one "add or replace" (see `saveInSteps`). */
+  inSteps?: boolean;
+  /** The id is a running number (TL-011). When someone else took it first, the new record gets the next free one (see `addNumbered`). */
+  numbered?: boolean;
+};
 /** A list that belongs to one record (e.g. an employee's skills): replaced as a whole when it changes. */
 type ChildDef = { table: string; parent: string; groups: (d: PortalData) => Map<string, Row[]> };
 
@@ -140,14 +146,14 @@ const audienceFrom = (r: Row) => (r.audience_type === "departments" ? (r.departm
 const tables: TableDef[] = [
   { table: "company_settings", key: ["id"], rows: (d) => [{ id: 1, name: d.company.name, cr_number: d.company.crNumber || null, city: d.company.city || null, payday: d.company.payday, payday_history: d.company.paydayHistory, work_hours: d.workHours }] },
   { table: "departments", key: ["name"], rows: (d) => d.departments.map((x) => ({ name: x.name, head: x.head, headcount: x.headcount, budget: x.budget, status: x.status })) },
-  { table: "employees", key: ["id"], rows: (d) => d.employees.map(employeeRow) },
-  { table: "projects", key: ["id"], rows: (d) => d.projects.map((p) => ({
+  { table: "employees", key: ["id"], numbered: true, rows: (d) => d.employees.map(employeeRow) },
+  { table: "projects", key: ["id"], numbered: true, rows: (d) => d.projects.map((p) => ({
     id: p.id, name: p.name, client: p.client, site: p.site, city: p.city, type: p.type, start_date: p.start || null, end_date: p.end || null, status: p.status,
     supervisor_id: p.supervisorId ?? null, backup_supervisor_id: p.backupSupervisorId ?? null, quote: p.quote ?? null, notes: p.notes ?? null,
   })) },
-  { table: "leave_requests", key: ["id"], rows: leaveRows },
+  { table: "leave_requests", key: ["id"], inSteps: true, rows: leaveRows },
   { table: "wfh_requests", key: ["id"], rows: (d) => d.wfhRequests.map((w) => ({ id: w.id, employee_id: w.employeeId, start_date: w.start, end_date: w.end, reason: w.reason, status: w.status, requested_at: w.requestedAt })) },
-  { table: "letter_requests", key: ["id"], rows: (d) => d.letterRequests.map((x) => ({
+  { table: "letter_requests", key: ["id"], inSteps: true, rows: (d) => d.letterRequests.map((x) => ({
     id: x.id, employee_id: x.employeeId, type: x.type, addressed_to: x.addressedTo, purpose: x.purpose, note: x.note ?? null, status: x.status,
     requested_at: x.requestedAt, decided_on: x.decidedOn || null, ref_no: x.refNo ?? null, issued_on: x.issuedOn || null, hr_note: x.hrNote ?? null, ...reviewRow(x.managerReview),
   })) },
@@ -166,30 +172,30 @@ const tables: TableDef[] = [
     amount: o.amount ?? null, pay_month: o.payMonth ?? null, ...reviewRow(o.managerReview),
   })) },
   { table: "announcements", key: ["id"], rows: (d) => d.announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, ...audienceRow(a.audience), priority: a.priority, author: a.author, published_at: a.publishedAt })) },
-  { table: "notices", key: ["id"], rows: (d) => d.notices.map((n) => ({
+  { table: "notices", key: ["id"], inSteps: true, rows: (d) => d.notices.map((n) => ({
     id: n.id, title: n.title, body: n.body, page: n.page, time_label: n.time, ...audienceRow(n.audience), employee_id: n.employeeId ?? null, manager_id: n.managerId ?? null,
     key: n.key ?? null, from_announcement: !!n.fromAnnouncement, ...(n.createdAt ? { created_at: n.createdAt } : {}),
   })) },
   { table: "notice_reads", key: ["notice_id", "user_id"], rows: (d, u) => d.notices.filter((n) => n.read).map((n) => ({ notice_id: n.id, user_id: u.userId })) },
-  { table: "crew_assignments", key: ["employee_id", "project_id", "since"], rows: (d) => d.crew.map((c) => ({ employee_id: c.employeeId, project_id: c.projectId, since: c.since, until: c.until ?? null })) },
+  { table: "crew_assignments", key: ["employee_id", "project_id", "since"], inSteps: true, rows: (d) => d.crew.map((c) => ({ employee_id: c.employeeId, project_id: c.projectId, since: c.since, until: c.until ?? null })) },
   { table: "field_marks", key: ["employee_id", "date"], rows: (d) => d.fieldMarks.map((m) => ({
     date: m.date, employee_id: m.employeeId, project_id: m.projectId, status: m.status, check_in_at: m.checkInAt ?? null, check_out_at: m.checkOutAt ?? null,
     lat: m.location?.lat ?? null, lng: m.location?.lng ?? null, marked_by: m.markedBy, self: m.self,
   })) },
-  { table: "tools", key: ["id"], rows: (d) => d.tools.map((t) => ({
+  { table: "tools", key: ["id"], numbered: true, rows: (d) => d.tools.map((t) => ({
     id: t.id, name: t.name, category: t.category, serial: t.serial, status: t.status, project_id: t.projectId ?? null, employee_id: t.employeeId ?? null,
     issued_on: t.issuedOn || null, due_back: t.dueBack || null,
   })) },
-  { table: "materials", key: ["id"], rows: (d) => d.materials.map((m) => ({ id: m.id, name: m.name, category: m.category, unit: m.unit, in_store: m.inStore, min_level: m.minLevel, unit_cost: m.unitCost })) },
-  { table: "incidents", key: ["id"], rows: (d) => d.incidents.map((i) => ({
+  { table: "materials", key: ["id"], numbered: true, rows: (d) => d.materials.map((m) => ({ id: m.id, name: m.name, category: m.category, unit: m.unit, in_store: m.inStore, min_level: m.minLevel, unit_cost: m.unitCost })) },
+  { table: "incidents", key: ["id"], inSteps: true, rows: (d) => d.incidents.map((i) => ({
     id: i.id, date: i.date, time: i.time || null, project_id: i.projectId || null, type: i.type, severity: i.severity, description: i.description, action: i.action,
     status: i.status, reported_by: i.reportedBy, closed_on: i.closedOn || null,
   })) },
-  { table: "vehicles", key: ["id"], rows: (d) => d.vehicles.map((v) => ({
+  { table: "vehicles", key: ["id"], numbered: true, rows: (d) => d.vehicles.map((v) => ({
     id: v.id, plate: v.plate, make: v.make, model: v.model, year: v.year, type: v.type, status: v.status, driver_id: v.driverId ?? null, project_id: v.projectId ?? null,
     registration_expiry: v.registrationExpiry || null, insurance_expiry: v.insuranceExpiry || null, odometer_km: v.odometerKm ?? null, notes: v.notes ?? null,
   })) },
-  { table: "expense_claims", key: ["id"], rows: (d) => d.claims.map((c) => ({
+  { table: "expense_claims", key: ["id"], inSteps: true, rows: (d) => d.claims.map((c) => ({
     id: c.id, employee_id: c.employeeId, project_id: c.projectId ?? null, date: c.date, category: c.category, amount: c.amount, description: c.description,
     receipt: c.receipt ?? null, receipt_path: c.receipt?.name ?? null, status: c.status, submitted_at: c.submittedAt, decided_on: c.decidedOn || null,
     pay_month: c.payMonth ?? null, note: c.note ?? null, ...reviewRow(c.managerReview),
@@ -199,17 +205,17 @@ const tables: TableDef[] = [
   }))) },
   { table: "public_holidays", key: ["id"], rows: (d) => d.holidayCal.holidays.map((h) => ({ id: h.id, name: h.name, start_date: h.start, end_date: h.end })) },
   { table: "ramadan_periods", key: ["id"], rows: (d) => d.holidayCal.ramadan.map((r) => ({ id: r.id, start_date: r.start, end_date: r.end, office_start_min: r.officeStart, site_start_min: r.siteStart })) },
-  { table: "clients", key: ["id"], rows: (d) => d.clientBook.clients.map((c) => ({
+  { table: "clients", key: ["id"], numbered: true, rows: (d) => d.clientBook.clients.map((c) => ({
     id: c.id, name: c.name, contact_person: c.contactPerson, phone: c.phone, email: c.email, city: c.city, vat_number: c.vatNumber ?? null, address: c.address ?? null, created_at: c.createdAt,
   })) },
-  { table: "purchase_orders", key: ["id"], rows: (d) => d.clientBook.orders.map((o) => ({ id: o.id, client_id: o.clientId, number: o.number, date: o.date, description: o.description, amount: o.amount, project_id: o.projectId ?? null })) },
-  { table: "invoices", key: ["id"], rows: (d) => d.clientBook.invoices.map((i) => ({ id: i.id, po_id: i.poId, date: i.date, due_date: i.dueDate, amount: i.amount, note: i.note ?? null })) },
-  { table: "contract_workers", key: ["id"], rows: (d) => d.contractWorkers.map((w) => ({
+  { table: "purchase_orders", key: ["id"], numbered: true, rows: (d) => d.clientBook.orders.map((o) => ({ id: o.id, client_id: o.clientId, number: o.number, date: o.date, description: o.description, amount: o.amount, project_id: o.projectId ?? null })) },
+  { table: "invoices", key: ["id"], numbered: true, rows: (d) => d.clientBook.invoices.map((i) => ({ id: i.id, po_id: i.poId, date: i.date, due_date: i.dueDate, amount: i.amount, note: i.note ?? null })) },
+  { table: "contract_workers", key: ["id"], numbered: true, rows: (d) => d.contractWorkers.map((w) => ({
     id: w.id, name: w.name, mobile: w.mobile, iqama_id: w.iqamaId, nationality: w.nationality, wage_basis: w.wageBasis, day_rate: w.dayRate,
     project_id: w.projectId ?? null, manager_id: w.managerId, added_by: w.addedBy, added_on: w.addedOn, status: w.status,
   })) },
   { table: "contract_attendance", key: ["worker_id", "date"], rows: (d) => d.contractAttendance.map((a) => ({ date: a.date, worker_id: a.workerId, status: a.status, project_id: a.projectId ?? null, marked_by: a.markedBy })) },
-  { table: "contract_payments", key: ["id"], rows: (d) => d.contractPayments.map((p) => ({
+  { table: "contract_payments", key: ["id"], inSteps: true, rows: (d) => d.contractPayments.map((p) => ({
     id: p.id, worker_id: p.workerId, from_date: p.from, to_date: p.to, days: p.days, amount: p.amount, requested_by: p.requestedBy, requested_on: p.requestedOn,
     status: p.status, decided_by: p.decidedBy ?? null, decided_on: p.decidedOn || null, note: p.note ?? null, ...reviewRow(p.managerReview),
   })) },
@@ -250,19 +256,103 @@ const children: ChildDef[] = [
 
 const keyOf = (row: Row, key: string[]) => key.map((k) => String(row[k])).join("|");
 
-/** Writes the difference between two states. Returns the tables that could not be saved (e.g. not allowed for this role). */
-export async function savePortalData(db: SupabaseClient, before: PortalData, after: PortalData, user: SyncUser): Promise<string[]> {
+/** A record that got another number than the one shown when it was added: [number it had, number it got]. */
+export type Renumbered = [from: string, to: string];
+export type SaveResult = { failed: string[]; renumbered: Renumbered[] };
+
+/**
+ * Adds one record with a running number. When that number was taken in the meantime (two people adding at the same
+ * time), it tries the next free one, so nobody's record is overwritten. Returns the number it got, or null when not saved.
+ */
+async function addNumbered(db: SupabaseClient, table: string, row: Row, inUse: Set<string>): Promise<string | null> {
+  let id = String(row.id);
+  for (let tries = 0; tries < 50; tries++) {
+    const { error } = await db.from(table).insert({ ...row, id });
+    if (!error) return id;
+    if (error.code !== "23505" || !error.message.includes(`${table}_pkey`)) return null;
+    do id = id.replace(/\d+$/, (n) => String(Number(n) + 1).padStart(n.length, "0")); while (inUse.has(id));
+  }
+  return null;
+}
+
+/** Puts a record's new number everywhere the portal's state uses the old one, also inside keys such as "2026-12|EMP-1072". */
+export function renumber<T>(data: T, [from, to]: Renumbered): T {
+  const swap = (text: string) => (text === from ? to : text.length < 200 && text.includes(from) ? text.split(/([|:])/).map((part) => (part === from ? to : part)).join("") : text);
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return swap(value);
+    if (Array.isArray(value)) { const next = value.map(walk); return next.some((v, i) => v !== value[i]) ? next : value; }
+    if (!value || typeof value !== "object") return value;
+    const entries = Object.entries(value);
+    const next = entries.map(([k, v]) => [swap(k), walk(v)] as const);
+    return next.some(([k, v], i) => k !== entries[i][0] || v !== entries[i][1]) ? Object.fromEntries(next) : value;
+  };
+  return walk(data) as T;
+}
+
+/**
+ * Saves changed rows without "add or replace", which the database refuses when the table has no unique rule for
+ * the key (crew assignments), when the person may change a row but not add one (a manager's approval), or when they
+ * may add a row but not read it back (a bell notice to someone else).
+ * Removed rows go first, then edits, then new rows: a worker may only have one open assignment at a time.
+ * Returns false when something was not saved. Records that got another number are added to `renumbered`.
+ */
+async function saveInSteps(db: SupabaseClient, def: TableDef, old: Map<string, Row>, changed: Row[], gone: Row[], renumbered: Renumbered[]): Promise<boolean> {
+  for (const row of gone) {
+    let query = db.from(def.table).delete();
+    for (const k of def.key) query = query.eq(k, row[k] as string);
+    const { error } = await query;
+    if (error) return false;
+  }
+  let saved = true;
+  const added = changed.filter((r) => !old.has(keyOf(r, def.key)));
+  const fresh = def.numbered ? [] : added;
+  for (const row of changed.filter((r) => old.has(keyOf(r, def.key)))) {
+    let query = db.from(def.table).update(row, { count: "exact" });
+    for (const k of def.key) query = query.eq(k, row[k] as string);
+    const { error, count } = await query;
+    if (error) { saved = false; continue; }
+    // Nothing matched: an earlier save of this row never reached the database, so add it now.
+    if (count === 0) fresh.push(row);
+  }
+  if (def.numbered) {
+    const inUse = new Set([...old.keys(), ...added.map((r) => String(r.id))]);
+    for (const row of added) {
+      const id = await addNumbered(db, def.table, row, inUse);
+      if (!id) { saved = false; continue; }
+      inUse.add(id);
+      if (id !== row.id) renumbered.push([String(row.id), id]);
+    }
+  }
+  if (!fresh.length) return saved;
+  const { error } = await db.from(def.table).insert(fresh);
+  return saved && !error;
+}
+
+/**
+ * Writes the difference between two states. Returns the tables that could not be saved (e.g. not allowed for this role)
+ * and the new records that got another number.
+ */
+export async function savePortalData(db: SupabaseClient, before: PortalData, latest: PortalData, user: SyncUser): Promise<SaveResult> {
+  let after = latest;
+  const renumbered: Renumbered[] = [];
   const failed: string[] = [];
   const removals: { def: TableDef; rows: Row[] }[] = [];
   for (const def of tables) {
     const old = new Map(def.rows(before, user).map((r) => [keyOf(r, def.key), r]));
     const now = new Map(def.rows(after, user).map((r) => [keyOf(r, def.key), r]));
     const changed = [...now].filter(([k, r]) => JSON.stringify(old.get(k)) !== JSON.stringify(r)).map(([, r]) => r);
+    const gone = [...old].filter(([k]) => !now.has(k)).map(([, r]) => r);
+    if (def.inSteps || def.numbered) {
+      const known = renumbered.length;
+      if ((changed.length || gone.length) && !(await saveInSteps(db, def, old, changed, gone, renumbered))) failed.push(def.table);
+      // The rows saved after this one must point at the new number.
+      for (const change of renumbered.slice(known)) after = renumber(after, change);
+      continue;
+    }
     if (changed.length) {
       const { error } = await db.from(def.table).upsert(changed, { onConflict: def.key.join(",") });
       if (error) failed.push(def.table);
     }
-    const gone = [...old].filter(([k]) => !now.has(k)).map(([, r]) => r);
     if (gone.length) removals.push({ def, rows: gone });
   }
   for (const def of children) {
@@ -293,7 +383,7 @@ export async function savePortalData(db: SupabaseClient, before: PortalData, aft
       if (error) { failed.push(def.table); break; }
     }
   }
-  return [...new Set(failed)];
+  return { failed: [...new Set(failed)], renumbered };
 }
 
 /* ---------- load ---------- */

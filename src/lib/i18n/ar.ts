@@ -1,3 +1,5 @@
+import { AR_MORE } from "./arMore";
+
 /**
  * English → Arabic phrase book for the whole portal.
  * Keys are the exact English text shown on screen (or in a placeholder, title or aria-label).
@@ -591,19 +593,80 @@ export const AR: Record<string, string> = {
   "Procedure": "إجراء",
   "Safety": "السلامة",
   "Template": "قالب",
+  ...AR_MORE,
 };
 
 /** The Arabic for a fixed value inside a longer sentence, or the text itself when it has none. */
 const word = (text: string) => AR[text] ?? text;
 
+type Pattern = [RegExp, (...groups: string[]) => string];
+const MONTH = "(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const WEEKDAY = "(?:(Sun|Mon|Tue|Wed|Thu|Fri|Sat)[a-z]*, )?";
+const monthAr = (m: string) => word(m.slice(0, 3));
+const yearAr = (y?: string) => (y ? ` ${y}` : "");
+/** Dates as the portal writes them: "Dec 29, 2026", "Tuesday, December 29, 2026", "Dec 3 – 5, 2026", "December 2026 (this month)". */
+const DATE_PATTERNS: Pattern[] = [
+  [new RegExp(`^${WEEKDAY}${MONTH} (\\d{1,2})(?:, (\\d{4}))?$`), (w, m, d, y) => `${w ? `${word(w)}، ` : ""}${d} ${monthAr(m)}${yearAr(y)}`],
+  [new RegExp(`^${MONTH} (\\d{1,2}) – (\\d{1,2})(?:, (\\d{4}))?$`), (m, a, b, y) => `من ${a} إلى ${b} ${monthAr(m)}${yearAr(y)}`],
+  [new RegExp(`^${MONTH} (\\d{1,2}) – ${MONTH} (\\d{1,2})(?:, (\\d{4}))?$`), (m, a, n, b, y) => `من ${a} ${monthAr(m)} إلى ${b} ${monthAr(n)}${yearAr(y)}`],
+  [new RegExp(`^${MONTH} (\\d{4})( \\((?:this month|so far)\\))?$`), (m, y, now) => `${monthAr(m)} ${y}${now ? (now.includes("so far") ? " (حتى الآن)" : " (هذا الشهر)") : ""}`],
+];
+/** The Arabic for a date inside a longer sentence, or the text itself when it is not one. */
+const date = (text: string) => {
+  for (const [pattern, render] of DATE_PATTERNS) { const match = text.match(pattern); if (match) return render(...match.slice(1)); }
+  return text;
+};
+/** "Expired 12 days ago", "5 days left", "Expires today". */
+const timeLeft = (text: string) => {
+  const gone = text.match(/^Expired (\d+) days? ago$/); if (gone) return `انتهى منذ ${gone[1]} يوم`;
+  const left = text.match(/^(\d+) days? left$/); if (left) return `متبقٍ ${left[1]} ${left[1] === "1" ? "يوم" : "أيام"}`;
+  return word(text);
+};
+
 /** Text with a number in it ("12 days", "3 pending") is matched by these patterns. */
-export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
+export const AR_PATTERNS: Pattern[] = [
+  ...DATE_PATTERNS,
+  // Texts that were still English (2026-12-29)
+  [/^(Expired \d+ days? ago)$/, timeLeft],
+  [/^(.+)\. Please renew\.$/, (t) => `${timeLeft(t)}. يرجى التجديد.`],
+  [/^(.+)\. Please start the renewal with HR\.$/, (t) => `${timeLeft(t)}. يرجى بدء التجديد مع الموارد البشرية.`],
+  [/^expires (.+)$/, (d) => `ينتهي ${date(d)}`],
+  [/^paid (.+)$/, (d) => `دُفع ${date(d)}`],
+  [/^payday (.+)$/, (d) => `يوم الدفع ${date(d)}`],
+  [/^Net pay (SAR [\d,.]+)$/, (a) => `صافي الراتب ${a}`],
+  [/^(SAR [\d,.]+) waiting$/, (a) => `${a} بالانتظار`],
+  [/^(\d+) of (\d+)$/, (a, b) => `${a} من ${b}`],
+  [/^(\d+) approved, not yet paid$/, (n) => `${n} معتمدة ولم تُدفع بعد`],
+  [/^(\d+) work days? \(Sat–Thu\)$/, (n) => `${n} ${n === "1" ? "يوم" : "أيام"} عمل (السبت–الخميس)`],
+  [/^This week \((.+)\)$/, (d) => `هذا الأسبوع (${date(d)})`],
+  [/^([\d.]+) hours a day$/, (n) => `${n} ساعات يوميًا`],
+  [/^Beyond ([\d.]+) h a day$/, (n) => `بعد ${n} ساعات يوميًا`],
+  [/^(\d+) records in your workspace$/, (n) => `${n} سجلات في مساحة عملك`],
+  [/^Notifications, (\d+) unread$/, (n) => `الإشعارات، ${n} غير مقروءة`],
+  [/^Open (.+) profile$/, (n) => `فتح ملف ${n}`],
+  [/^on (\d+) projects$/, (n) => `في ${n} مشاريع`],
+  [/^across (\d+) projects$/, (n) => `في ${n} مشاريع`],
+  [/^Expiring in (\d+) days$/, (n) => `تنتهي خلال ${n} يومًا`],
+  [/^Due in (\d+)–(\d+) days$/, (a, b) => `تستحق خلال \u2066${a}–${b}\u2069 يومًا`],
+  [/^(\d+) of (\d+) documents valid$/, (a, b) => `${a} من ${b} مستندات سارية`],
+  [/^Iqama, passport, visa, .+ Anything expiring within (\d+) days is flagged, and within (\d+) days it turns urgent\.$/, (a, b) => `تواريخ انتهاء الإقامة والجواز والتأشيرة والرخصة وعقد قوى والتأمين الطبي وإقامات التابعين. يُنبَّه على ما ينتهي خلال ${a} يومًا، ويصبح عاجلًا خلال ${b} يومًا.`],
+  [/^Most urgent first\. Red: expired · amber: within (\d+) days · yellow: within (\d+) days\. .+$/, (a, b) => `الأكثر إلحاحًا أولًا. أحمر: منتهٍ · برتقالي: خلال ${a} يومًا · أصفر: خلال ${b} يومًا. استخدم تجديد لإدخال الرقم الجديد وتاريخ الانتهاء.`],
+  [/^All documents are valid\. Nothing expires in the next (\d+) days\.$/, (n) => `جميع المستندات سارية. لا شيء ينتهي خلال ${n} يومًا القادمة.`],
+  [/^Crew on each site today, by job title, and worker-days in (.+)\.$/, (m) => `الطاقم في كل موقع اليوم حسب المسمى الوظيفي، وأيام العمل في ${date(m)}.`],
+  [/^Wages for days worked on each site plus overtime pay, (.+)\.$/, (m) => `أجور أيام العمل في كل موقع مع أجر العمل الإضافي، ${date(m)}.`],
+  [/^(.+) already exists\.$/, (n) => `${word(n)} موجود بالفعل.`],
+  [/^(.+) already has a leave request covering some of these days\.$/, (n) => `لدى ${n} بالفعل طلب إجازة يشمل بعض هذه الأيام.`],
+  [/^(.+) to (.+) already has a payment request\. Pick other dates\.$/, (a, b) => `يوجد بالفعل طلب دفعة من ${date(a)} إلى ${date(b)}. اختر تواريخ أخرى.`],
+  [/^End (.+)'s contract\? .+$/, (n) => `إنهاء عقد ${n}؟ لن يمكن تسجيل حضوره أو الدفع له بعد ذلك.`],
+  [/^Remove (.+) from (.+)'s dependents\?$/, (d, e) => `إزالة ${d} من تابعي ${e}؟`],
+  [/^(\S+) was just taken by someone else\. Yours is saved as (\S+)$/, (a, b) => `أُخذ الرقم ${a} للتو. حُفظ سجلك برقم ${b}`],
+  [/^Paid with your (.+) salary$/, (m) => `يُدفع مع راتب ${word(m)}`],
   [/^(\d+) joined this month$/, (n) => `انضم ${n} هذا الشهر`],
   [/^(\d+) with employees$/, (n) => `${n} فيها موظفون`],
   [/^(\d+) more in the next 7 days$/, (n) => `${n} أخرى خلال الأيام السبعة القادمة`],
   [/^(\d+) employees have no joining date, so they are not in this chart\.$/, (n) => `${n} موظفين ليس لهم تاريخ انضمام، لذلك لا يظهرون في هذا الرسم.`],
   [/^Day off: (.+)$/, (h) => `يوم عطلة: ${word(h)}`],
-  [/^Last paid (.+)$/, (d) => `آخر صرف ${d}`],
+  [/^Last paid (.+)$/, (d) => `آخر صرف ${date(d)}`],
   [/^Salary is paid on day (\d+) of the month$/, (n) => `يُدفع الراتب في يوم ${n} من الشهر`],
   [/^(\d+) waiting for (you|Admin|HR)$/, (n, who) => `${n} بانتظار ${who === "you" ? "موافقتك" : who === "HR" ? "الموارد البشرية" : "المسؤول"}`],
   [/^Preview (.+)'s (.+)$/, (name, type) => `معاينة ${word(type)} لـ ${name}`],
@@ -655,7 +718,7 @@ export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
   // Worker dashboard (2026-12-08)
   [/^of (\d+) days this year$/, (n) => `من ${n} يومًا هذا العام`],
   [/^of (\d+) workdays this month$/, (n) => `من ${n} يوم عمل هذا الشهر`],
-  [/^Next payday (.+)$/, (d) => `يوم الدفع التالي ${d}`],
+  [/^Next payday (.+)$/, (d) => `يوم الدفع التالي ${date(d)}`],
   [/^Reports to (.+)$/, (n) => `يرفع إلى ${n}`],
   // Clients, purchase orders and invoices
   [/^(\d+) clients?$/, (n) => `${n} عملاء`],
@@ -669,7 +732,7 @@ export const AR_PATTERNS: [RegExp, (...groups: string[]) => string][] = [
   [/^(\d+)% of invoiced$/, (n) => `${n}% من المفوتر`],
   [/^(\d+)% of PO$/, (n) => `${n}% من أمر الشراء`],
   [/^(\d+)% of the PO value has been paid$/, (n) => `تم دفع ${n}% من قيمة أوامر الشراء`],
-  [/^due ([A-Z][a-z]{2} \d{1,2}, \d{4})$/, (d) => `الاستحقاق ${d}`],
+  [/^due ([A-Z][a-z]{2} \d{1,2}, \d{4})$/, (d) => `الاستحقاق ${date(d)}`],
   [/^VAT (\d+)$/, (n) => `الرقم الضريبي ${n}`],
   [/^(CL-\d+) · VAT (\d+)$/, (id, n) => `${id} · الرقم الضريبي ${n}`],
   [/^Purchase orders · (.+)$/, (c) => `أوامر الشراء · ${c}`],

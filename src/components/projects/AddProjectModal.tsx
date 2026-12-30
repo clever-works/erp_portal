@@ -26,11 +26,11 @@ export default function AddProjectModal({ employees, onCreate, onClose }: { empl
     const next: Record<string, string> = {};
     if (!form.name.trim()) next.name = "Enter the project or building name.";
     if (!form.client.trim()) next.client = "Enter the client's name.";
-    if (!form.city.trim()) next.city = "Enter the city.";
+    if (!form.city.trim()) next.city = "Enter the city.";
     if (!form.start) next.start = "Choose a start date.";
     if (!form.end) next.end = "Choose a finish date.";
     else if (form.start && form.end < form.start) next.end = "The finish date must be after the start date.";
-    const quote = form.quote.trim() ? Number(form.quote.replace(/[^d.]/g, "")) : undefined;
+    const quote = form.quote.trim() ? Number(form.quote.replace(/[^\d.]/g, "")) : undefined;
     if (quote !== undefined && !(quote > 0)) next.quote = "Enter the quoted amount in SAR, or leave it empty.";
     setErrors(next);
     if (Object.keys(next).length) return;

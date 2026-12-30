@@ -17,6 +17,7 @@ import MyProfilePage from "@/components/employees/MyProfilePage";
 import { formatDay, holidayName, isWorkday } from "@/lib/attendance";
 import { daysLeftLabel, documentIssue, formatDate, rowLabel } from "@/lib/documents";
 import { reaches } from "@/lib/audience";
+import { confirmAction } from "@/lib/i18n/lang";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
 import { ANNUAL_LEAVE_DAYS, clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
 import { FieldCompanyDocuments } from "@/components/documents/CompanyDocumentsPanel";
@@ -90,7 +91,7 @@ export default function FieldPortal(props: FieldPortalProps) {
     notify(`Checked in at ${clock(now)}${location ? "" : " (location not shared)"}`);
   };
   const checkOut = () => {
-    if (!myMark) return;
+    if (!myMark || !confirmAction("Check out now? You can't check in again today.")) return;
     const now = new Date().toISOString();
     onSaveMarks([{ ...myMark, checkOutAt: now }]);
     notify(`Checked out at ${clock(now)}`);

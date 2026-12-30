@@ -7,6 +7,7 @@ import { insurers } from "@/lib/data";
 import { formatDate } from "@/lib/documents";
 import { dependentCategories, dependentDateCols, dependentHeaders, dependentRow, genders, insuranceClasses, relationsFor } from "@/lib/employeeSheet";
 import { exportDependentsCsv } from "@/lib/exports";
+import { confirmAction } from "@/lib/i18n/lang";
 import { Card } from "@/components/ui/Card";
 import SearchBox from "@/components/ui/SearchBox";
 import Modal, { ModalActions } from "@/components/ui/Modal";
@@ -54,7 +55,7 @@ export default function DependentsPanel({ employees, onBack, onChange, notify }:
             {dependentRow(e, d, offset + i).map((cell, c) => <td key={dependentHeaders[c]} className="nowrap">{!cell ? "—" : dependentDateCols.has(dependentHeaders[c]) ? formatDate(cell) : cell}</td>)}
             <td className="actions-col"><TableActionMenu label={d.name}>
               <button onClick={() => setEditing({ employeeId: e.id, dependent: d })}>Edit</button>
-              <button onClick={() => { onChange(e.id, (e.dependents ?? []).filter((x) => x.id !== d.id)); notify(`${d.name} removed`); }}>Remove</button>
+              <button onClick={() => { if (!confirmAction(`Remove ${d.name} from ${e.name}'s dependents?`)) return; onChange(e.id, (e.dependents ?? []).filter((x) => x.id !== d.id)); notify(`${d.name} removed`); }}>Remove</button>
             </TableActionMenu></td>
           </tr>)}</tbody>
         </table>

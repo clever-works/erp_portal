@@ -950,11 +950,15 @@ h1, h2, h3 { color: var(--text); }
 .holiday-ramadan label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .holiday-ramadan small { font-weight: 400; }
 .holiday-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* Tablets: the four Ramadan fields need two rows, or the page scrolls sideways. */
+@media (max-width: 1000px) {
+  .holiday-ramadan { grid-template-columns: repeat(2, minmax(0, 1fr)) 32px; }
+  .holiday-ramadan > .iconbtn { grid-column: 3; grid-row: 1; }
+}
 @media (max-width: 720px) {
   .holiday-row { grid-template-columns: 1fr 1fr 32px; }
   .holiday-row input:first-child { grid-column: 1 / -1; }
   .holiday-row.head { display: none; }
-  .holiday-ramadan { grid-template-columns: 1fr 1fr; }
 }
 /* One column on small screens, in the order you fill it: leave type → calendar → selected days → reason → submit */
 @media (max-width: 900px) {

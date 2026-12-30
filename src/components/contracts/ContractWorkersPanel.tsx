@@ -177,7 +177,7 @@ export default function ContractWorkersPanel({ role, workers, payments, attendan
     </Card>
 
     {adding && <AddContractWorkerModal projects={projects} managerId={meId ?? ""} onClose={onCloseAdd} onAdd={(draft) => { onAdd(draft); onCloseAdd(); }} />}
-    {paying && <PaymentModal worker={paying} attendance={attendance} onClose={() => setPaying(null)} onSubmit={(draft) => { onRequestPayment(draft); setPaying(null); }} />}
+    {paying && <PaymentModal worker={paying} attendance={attendance} payments={payments} onClose={() => setPaying(null)} onSubmit={(draft) => { onRequestPayment(draft); setPaying(null); }} />}
     {rejecting && <RejectModal payment={rejecting} name={workerOf(rejecting.workerId)?.name ?? ""} onClose={() => setRejecting(null)} onReject={(note) => { onDecide(rejecting.id, "Rejected", note); setRejecting(null); }} />}
   </>;
 }
@@ -226,7 +226,7 @@ function AddContractWorkerModal({ projects, managerId, onAdd, onClose }: { proje
   </Modal>;
 }
 
-function PaymentModal({ worker, attendance, onSubmit, onClose }: { worker: ContractWorker; attendance: ContractAttendance[]; onSubmit: (draft: PaymentDraft) => void; onClose: () => void }) {
+function PaymentModal({ worker, attendance, payments, onSubmit, onClose }: { worker: ContractWorker; attendance: ContractAttendance[]; payments: ContractPayment[]; onSubmit: (draft: PaymentDraft) => void; onClose: () => void }) {
   const start = defaultPeriod(worker.wageBasis);
   const [from, setFrom] = useState(start.from);
   const [to, setTo] = useState(start.to);
@@ -239,6 +239,9 @@ function PaymentModal({ worker, attendance, onSubmit, onClose }: { worker: Contr
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!from || !to || to < from) { setError("Pick a period: the end date can't be before the start date."); return; }
+    // The same days are never paid twice; a rejected request can be sent again.
+    const same = payments.find((p) => p.workerId === worker.id && p.status !== "Rejected" && p.from <= to && p.to >= from);
+    if (same) { setError(`${formatDate(same.from)} to ${formatDate(same.to)} already has a payment request. Pick other dates.`); return; }
     if (days === 0) { setError("No days marked present for these dates. Mark attendance first."); return; }
     onSubmit({ workerId: worker.id, from, to, days, note: note.trim() || undefined });
   };

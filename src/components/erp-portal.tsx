@@ -73,7 +73,8 @@ import EmployeeAttendancePanel from "@/components/attendance/EmployeeAttendanceP
 import SettingsPanel from "@/components/settings/SettingsPanel";
 import ModulePanel from "@/components/modules/ModulePanel";
 import { clearSavedBrowserData, supabase } from "@/lib/supabase/client";
-import { emptyPortalData, loadPortalData, savePortalData, type PortalData, type SyncUser } from "@/lib/supabase/sync";
+import { confirmAction } from "@/lib/i18n/lang";
+import { emptyPortalData, loadPortalData, renumber, savePortalData, type PortalData, type SyncUser } from "@/lib/supabase/sync";
 import { clearProfilePhoto, loadProfilePhoto } from "@/lib/supabase/profilePhoto";
 
 /** Old page names (saved notices, browser history) mapped to their current name. */
@@ -83,6 +84,11 @@ const currentPageName = (name: string) => { const current = renamedPages[name] ?
 
 /** The name shown for a login that has no employee record: the part of its email before the @. */
 const nameFromEmail = (email: string) => { const name = email.split("@")[0].replace(/[._-]+/g, " ").trim(); return name.charAt(0).toUpperCase() + name.slice(1); };
+/** True when nothing changed between two states (every list is still the same one). */
+const sameData = (a: PortalData, b: PortalData) => (Object.keys(a) as (keyof PortalData)[]).every((k) => a[k] === b[k]);
+/** How often a portal that stays open looks for other people's changes, and how soon it does so when someone returns to its tab. */
+const REFRESH_EVERY = 5 * 60_000;
+const REFRESH_ON_RETURN = 30_000;
 /** Nothing is shown before sign-in: every list starts empty and is filled from the database. */
 const empty = emptyPortalData();
 
@@ -180,7 +186,13 @@ export default function ERPPortal() {
   // The last state written to (or read from) the database; changes are compared against it so only edits are saved.
   const dbSnapshot = useRef<PortalData | null>(null);
   const dbUser = useRef<SyncUser | null>(null);
-  const portalData: PortalData = { employees, departments, leaves, employeeLeave, wfhRequests, letterRequests, announcements, notices, projects, crew, tools, incidents, fieldMarks, skillCatalog, claims, materials, payroll, holidayCal, workHours, clientBook, contractWorkers, contractPayments, contractAttendance, vehicles, timesheetApprovals, employeeAttendance, serviceRequests, serviceOptions, timeFixes, overtimeApprovals, company: companyInfo, attendanceDays };
+  const portalData: PortalData = { employees, departments, leaves, employeeLeave, wfhRequests, letterRequests, announcements, notices, projects, crew, tools, incidents, fieldMarks, skillCatalog, claims, materials, payroll, holidayCal, workHours, clientBook, contractWorkers, contractPayments, contractAttendance, vehicles, timesheetApprovals, employeeAttendance, serviceRequests, serviceOptions, timeFixes, overtimeApprovals, company: companyInfo, attendanceDays, myManager };
+  // What is on screen now, for saves and refreshes that run a moment later.
+  const latestData = useRef<PortalData>(empty);
+  useEffect(() => { latestData.current = portalData; });
+  // Saves and refreshes run one after another, never at the same time.
+  const dbQueue = useRef<Promise<void>>(Promise.resolve());
+  const lastLoad = useRef(0);
   const applyPortalData = (d: PortalData) => {
     setEmployees(d.employees); setDepartments(d.departments); setLeaves(d.leaves); setEmployeeLeave(d.employeeLeave); setWfhRequests(d.wfhRequests);
     setLetterRequests(d.letterRequests); setAnnouncements(d.announcements); setNotices(d.notices); setProjects(d.projects); setCrew(d.crew); setTools(d.tools);
@@ -208,7 +220,7 @@ export default function ERPPortal() {
       email, role: profile.role as DemoUser["role"], employeeId: me?.id ?? profile.employee_id ?? "",
       name, department: me?.department ?? "", jobTitle: me?.role ?? (profile.role === "admin" ? "Admin" : ""), initials: me?.initials || initialsOf(name),
     };
-    dbUser.current = user; dbSnapshot.current = data;
+    dbUser.current = user; dbSnapshot.current = data; latestData.current = data; lastLoad.current = Date.now();
     applyPortalData(data);
     setAuthUser(account); setPage("Dashboard"); replacePage("Dashboard");
     void loadProfilePhoto();
@@ -228,19 +240,58 @@ export default function ERPPortal() {
       if (problem) setLoginError(problem); else setCodeFor(null);
     } catch { setLoginError("The database is not responding yet. Wait a minute and try again."); } finally { setCodeBusy(false); }
   }
+  /** Writes what changed since the last save. Resolves when it is done, also when it failed (a message says so). */
+  const saveChanges = () => {
+    dbQueue.current = dbQueue.current.then(async () => {
+      const before = dbSnapshot.current; const user = dbUser.current; const next = latestData.current;
+      if (!supabase || !before || !user || sameData(before, next)) return;
+      const { failed, renumbered } = await savePortalData(supabase, before, next, user);
+      if (dbUser.current !== user) return;
+      const withNewNumbers = (data: PortalData) => { let result = data; for (const change of renumbered) result = renumber(result, change); return result; };
+      dbSnapshot.current = withNewNumbers(next);
+      if (renumbered.length) {
+        // Someone else had taken the number: show the one it really got. Lists that did not change since keep matching the snapshot.
+        const shown = latestData.current; const updated = withNewNumbers(shown);
+        const saved = dbSnapshot.current;
+        latestData.current = Object.fromEntries((Object.keys(updated) as (keyof PortalData)[]).map((k) => [k, shown[k] === next[k] ? saved[k] : updated[k]])) as unknown as PortalData;
+        applyPortalData(latestData.current);
+        setToast(renumbered.map(([from, to]) => `${from} was just taken by someone else. Yours is saved as ${to}`).join(". "));
+      }
+      if (failed.length) setToast("Some changes could not be saved to the database");
+    }).catch(() => setToast("Some changes could not be saved to the database"));
+    return dbQueue.current;
+  };
+  /** Shows what other people changed. Skipped while a window is open or something is still being typed or saved. */
+  const refreshData = () => {
+    dbQueue.current = dbQueue.current.then(async () => {
+      const user = dbUser.current; const before = dbSnapshot.current; const shown = latestData.current;
+      const busy = () => !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches("input, textarea, select");
+      if (!supabase || !user || !before || !sameData(before, shown) || busy()) return;
+      const data = await loadPortalData(supabase, user);
+      lastLoad.current = Date.now();
+      if (dbUser.current !== user || !sameData(latestData.current, shown) || busy()) return;
+      dbSnapshot.current = data; latestData.current = data;
+      applyPortalData(data);
+    }).catch(() => { /* no connection right now: the next round tries again */ });
+  };
   // Every change is written to the database shortly after it happens (only the rows that changed).
   useEffect(() => {
     if (!supabase || !dbSnapshot.current || !dbUser.current) return;
-    const next = portalData;
-    const timer = setTimeout(() => {
-      const before = dbSnapshot.current; const user = dbUser.current;
-      if (!supabase || !before || !user) return;
-      dbSnapshot.current = next;
-      void savePortalData(supabase, before, next, user).then((failed) => { if (failed.length) setToast("Some changes could not be saved to the database"); });
-    }, 700);
+    const timer = setTimeout(() => void saveChanges(), 700);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employees, departments, leaves, employeeLeave, wfhRequests, letterRequests, announcements, notices, projects, crew, tools, incidents, fieldMarks, skillCatalog, claims, materials, payroll, holidayCal, workHours, clientBook, contractWorkers, contractPayments, contractAttendance, vehicles, timesheetApprovals, employeeAttendance, serviceRequests, serviceOptions, timeFixes, overtimeApprovals, companyInfo]);
+  // Other people's changes: looked up when someone comes back to this tab, and every few minutes while it stays open.
+  useEffect(() => {
+    if (!authUser) return;
+    const check = (age: number) => { if (document.visibilityState === "visible" && Date.now() - lastLoad.current >= age) refreshData(); };
+    const back = () => check(REFRESH_ON_RETURN);
+    const timer = setInterval(() => check(REFRESH_EVERY), 60_000);
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser]);
 
   /*
    * Iqama / passport / Qiwa / insurance reminders: when a document reaches 60 days, 30 days or its expiry date,
@@ -328,8 +379,12 @@ export default function ERPPortal() {
       if (problem) setLoginError(problem); else setLoginPassword("");
     });
   };
-  const signOut = () => {
-    dbSnapshot.current = null; dbUser.current = null; if (supabase) void supabase.auth.signOut();
+  const signOut = async () => {
+    // A change made just before signing out is saved first (at most 8 seconds, so signing out also works without internet).
+    await Promise.race([saveChanges(), new Promise((done) => setTimeout(done, 8000))]);
+    dbSnapshot.current = null; dbUser.current = null;
+    // Only this browser: the same person can stay signed in on their phone.
+    if (supabase) void supabase.auth.signOut({ scope: "local" });
     // Nothing of this person's data stays behind for the next one.
     applyPortalData(emptyPortalData());
     clearProfilePhoto(); setCodeFor(null); setAuthUser(null); setProfileView(null); setPage("Dashboard"); setLoginPassword("");
@@ -347,7 +402,12 @@ export default function ERPPortal() {
 
   const createEmployee = (draft: NewEmployee) => {
     const nextNumber = Math.max(1050, ...employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
-    setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email: `clever${draft.name.toLowerCase().replace(/\s+/g, ".")}@acme.co`, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
+    // Two people can have the same name, but not the same email: the second one gets a 2, and so on.
+    const mailName = `clever${draft.name.trim().toLowerCase().replace(/\s+/g, ".")}`;
+    const taken = new Set(employees.map((e) => e.email.toLowerCase()));
+    let email = `${mailName}@acme.co`;
+    for (let n = 2; taken.has(email); n++) email = `${mailName}${n}@acme.co`;
+    setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
     setAddingEmployee(false); notify("Employee added successfully");
   };
   const createDepartment = (department: Department) => {
@@ -499,10 +559,11 @@ export default function ERPPortal() {
     notify(`${by ? `Leave request sent for ${worker.name}` : "Leave request sent"}${managerReview ? " to the manager" : ""}`);
   };
   const reportFieldIssue = (draft: ReportDraft) => {
-    const now = new Date(); const id = Math.max(8000, ...incidents.map((i) => i.id)) + 1;
+    // Not "highest number + 1": a worker only sees their own reports, so that number could already be taken.
+    const now = new Date(); const id = now.getTime();
     const me = employees.find((e) => e.id === authUser?.employeeId);
     const severity = draft.type === "Accident" ? "High" : draft.type === "Near miss" ? "Medium" : "Low";
-    setIncidents([{ id, date: localDateKey(now), time: now.toTimeString().slice(0, 5), projectId: draft.projectId, type: draft.type, severity, employeeIds: me ? [me.id] : [], description: draft.description, action: "", status: "Open", reportedBy: authUser?.name ?? "Site" }, ...incidents]);
+    setIncidents([{ id, date: localDateKey(now), time: now.toTimeString().slice(0, 5), projectId: draft.projectId, type: draft.type, severity, employeeIds: me ? [me.id] : [], description: draft.description, action: "", status: "Open", reportedBy: me?.name ?? authUser?.name ?? "Site" }, ...incidents]);
     setNotices([{ id: Date.now(), title: `${draft.type} reported`, body: `${authUser?.name} at ${projects.find((p) => p.id === draft.projectId)?.name}: ${draft.description.slice(0, 90)}`, time: "Just now", createdAt: now.toISOString(), page: "Safety & incidents", read: false, audience: "admin" }, ...notices]);
     notify("Report sent to the office");
   };
@@ -558,8 +619,9 @@ export default function ERPPortal() {
   };
   const endContract = (id: string) => {
     const worker = contractWorkers.find((w) => w.id === id);
+    if (!worker || !confirmAction(`End ${worker.name}'s contract? They can't be marked present or paid after this.`)) return;
     setContractWorkers(contractWorkers.map((w) => (w.id === id ? { ...w, status: "Ended" } : w)));
-    if (worker) notify(`${worker.name}'s contract ended`);
+    notify(`${worker.name}'s contract ended`);
   };
   const requestContractPayment = (draft: PaymentDraft) => {
     const worker = contractWorkers.find((w) => w.id === draft.workerId);
@@ -809,7 +871,7 @@ export default function ERPPortal() {
       case "Service requests": return <ManagerServicesPanel me={myRecord} team={teamServices} mine={myServices} employees={employees} options={serviceOptions} canDecide={forMe} onDecide={decideRequest} onSubmit={submitService} onSubmitLetter={submitLetter} />;
       case "Expense claims": return <ManagerClaimsPanel claims={teamClaims} employees={employees} projects={projects} records={payroll} managerId={authUser.employeeId} onDecide={managerDecideClaim} />;
       case "Projects": return <ProjectsPanel projects={projects} crew={activeCrew} employees={employees} crewPool={siteWorkforce} onUpdate={updateProject} onAssign={assignWorker} notify={notify} />;
-      case "Crew assignment": return <CrewPanel employees={siteWorkforce} projects={projects} crew={activeCrew} onAssign={assignWorker} onOpenProject={() => switchPage("Projects")} notify={notify} />;
+      case "Crew assignment": return <CrewPanel employees={siteWorkforce} projects={projects} crew={activeCrew} showDocuments={false} onAssign={assignWorker} onOpenProject={() => switchPage("Projects")} notify={notify} />;
       case "Skills": return <SkillsTradesPanel employees={siteWorkforce} projects={projects} crew={activeCrew} catalog={skillCatalog} notify={notify}
         onAddSkill={addSkill}
         onChangeSkills={(id, skills) => setEmployees(employees.map((e) => (e.id === id ? { ...e, skills } : e)))} />;

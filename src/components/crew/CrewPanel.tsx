@@ -21,6 +21,8 @@ type CrewPanelProps = {
   onAssign: (employeeId: string, projectId: string | null) => void;
   onOpenProject: () => void;
   notify: (message: string) => void;
+  /** Off for managers: they can't see workers' documents, so a count or "Valid" would be wrong. */
+  showDocuments?: boolean;
 };
 
 /**
@@ -28,7 +30,8 @@ type CrewPanelProps = {
  * Office staff never appear or count here, even if an old assignment points at them. Changing the "Assigned to" dropdown
  * assigns, moves or frees the worker. Above it, a card per active site lists who is there.
  */
-export default function CrewPanel({ employees, projects, crew, onAssign, onOpenProject, notify }: CrewPanelProps) {
+export default function CrewPanel({ employees, projects, crew, onAssign, onOpenProject, notify, showDocuments = true }: CrewPanelProps) {
+  const tile = showDocuments ? "span-3" : "span-4";
   const [query, setQuery] = useState("");
   const [show, setShow] = useState("Everyone");
 
@@ -61,10 +64,10 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
 
   return <>
     <Bento>
-      <StatCard className="span-3" label="Site workers" value={String(field.length)} hint="work mode Site" icon={HardHat} tone="indigo" />
-      <StatCard className="span-3" label="On a site" value={String(assignedField.length)} hint={`across ${new Set(assignedField.map((e) => projectOf(e.id)?.id)).size} projects`} icon={UserCheck} tone="emerald" />
-      <StatCard className="span-3" label="Available" value={String(field.length - assignedField.length)} hint="not assigned to any project" icon={UserPlus} tone="sky" />
-      <StatCard className="span-3" label="Crew with document issues" value={String(crewWithIssues.length)} hint="expired or expiring papers" icon={FileWarning} tone="amber" />
+      <StatCard className={tile} label="Site workers" value={String(field.length)} hint="work mode Site" icon={HardHat} tone="indigo" />
+      <StatCard className={tile} label="On a site" value={String(assignedField.length)} hint={`across ${new Set(assignedField.map((e) => projectOf(e.id)?.id)).size} projects`} icon={UserCheck} tone="emerald" />
+      <StatCard className={tile} label="Available" value={String(field.length - assignedField.length)} hint="not assigned to any project" icon={UserPlus} tone="sky" />
+      {showDocuments && <StatCard className="span-3" label="Crew with document issues" value={String(crewWithIssues.length)} hint="expired or expiring papers" icon={FileWarning} tone="amber" />}
 
       {activeSites.map((p) => {
         const members = crew.filter((c) => c.projectId === p.id).map((c) => field.find((e) => e.id === c.employeeId)).filter((e): e is Employee => !!e);
@@ -79,7 +82,7 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
 
     <div className="filters page-filters">
       <SearchBox label="Search workers" placeholder="Search name, trade or project…" value={query} onChange={setQuery} />
-      <select className="filterselect" aria-label="Filter by assignment" value={show} onChange={(e) => setShow(e.target.value)}><option>Everyone</option><option>On a site</option><option>Available</option><option>Document issues</option></select>
+      <select className="filterselect" aria-label="Filter by assignment" value={show} onChange={(e) => setShow(e.target.value)}><option>Everyone</option><option>On a site</option><option>Available</option>{showDocuments && <option>Document issues</option>}</select>
       <span className="filters-count">{rows.length} worker{rows.length === 1 ? "" : "s"}</span>
       <button className="outline" disabled={rows.length === 0} onClick={exportCsv}><Download size={15} aria-hidden="true" /> Export CSV</button>
     </div>
@@ -88,7 +91,7 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
       <PanelHeader padded title="Crew assignment" subtitle="Pick a project to assign or move a worker. Choose Available to free them up." />
       <Paged rows={rows} resetKey={`${show}|${query}`}>{(visible) => <div className="tablewrap" role="region" aria-label="Crew assignment" tabIndex={0}>
         <table className="table" aria-label="Workers and their sites">
-          <thead><tr><th scope="col">Worker</th><th scope="col">Trade</th><th scope="col">Department</th><th scope="col">Assigned to</th><th scope="col">City</th><th scope="col">On site since</th><th scope="col">Documents</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Worker</th><th scope="col">Trade</th><th scope="col">Department</th><th scope="col">Assigned to</th><th scope="col">City</th><th scope="col">On site since</th>{showDocuments && <th scope="col">Documents</th>}<th scope="col">Status</th></tr></thead>
           <tbody>{visible.map((e) => {
             const project = projectOf(e.id);
             return <tr key={e.id}>
@@ -102,7 +105,7 @@ export default function CrewPanel({ employees, projects, crew, onAssign, onOpenP
               </select></td>
               <td>{project?.city ?? "—"}</td>
               <td className="nowrap muted-cell">{project ? formatDate(assignmentOf(e.id)?.since ?? "") : "—"}</td>
-              <td>{documentIssue(e) ? <DocIssueTag employee={e} /> : <Badge value="Valid" />}</td>
+              {showDocuments && <td>{documentIssue(e) ? <DocIssueTag employee={e} /> : <Badge value="Valid" />}</td>}
               <td><Badge value={e.status} /></td>
             </tr>;
           })}</tbody>

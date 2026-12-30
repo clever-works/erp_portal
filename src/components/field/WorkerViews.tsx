@@ -79,7 +79,7 @@ export function LeaveForm({ onSubmit, existing, who, submitLabel = "Send request
 export function LeaveList({ items, empty }: { items: Leave[]; empty: string }) {
   if (!items.length) return <p className="fp-muted center">{empty}</p>;
   return <ul className="fp-list">{items.map((l, i) => <li key={l.id ?? i}>
-    <span><b>{l.kind}</b><small>{l.dates} · {leaveDays(l)} day{leaveDays(l) === 1 ? "" : "s"}</small></span><Badge value={approvalLabel(l)} />
+    <span><b>{l.kind}</b><small>{`${l.dates} · ${leaveDays(l)} day${leaveDays(l) === 1 ? "" : "s"}`}</small></span><Badge value={approvalLabel(l)} />
   </li>)}</ul>;
 }
 
@@ -99,7 +99,7 @@ export function DocumentsView({ me }: { me: Employee }) {
   return <ul className="fp-list">{docs.map((d) => {
     const days = daysUntil(d.expires); const status = expiryStatus(days);
     return <li key={d.id} className={status === "Valid" ? "" : status === "Expired" ? "danger" : "warn"}>
-      <span><b>{d.type}</b><small>{d.number} · expires {formatDate(d.expires)}</small>{status !== "Valid" && <small className="fp-strong">{daysLeftLabel(days)}. Please renew.</small>}</span>
+      <span><b>{d.type}</b><small>{`${d.number} · expires ${formatDate(d.expires)}`}</small>{status !== "Valid" && <small className="fp-strong">{`${daysLeftLabel(days)}. Please renew.`}</small>}</span>
       <Badge value={status} />
     </li>;
   })}</ul>;
@@ -110,7 +110,7 @@ export function PayslipsView({ me, records, overtime, notify }: { me: Employee; 
   const periods = paidPeriods(records, me.id);
   if (!periods.length) return <p className="fp-muted center">No payslips yet. They appear here once your salary is marked paid.</p>;
   return <ul className="fp-list">{periods.map((p) => <li key={p.key}>
-    <span><b>{p.label}</b><small>Net pay {formatSAR(breakdown(me.salary, extra(p.key)).net)} · paid {p.payDate}</small></span>
+    <span><b>{p.label}</b><small>{`Net pay ${formatSAR(breakdown(me.salary, extra(p.key)).net)} · paid ${p.payDate}`}</small></span>
     <button className="fp-btn ghost" onClick={() => { downloadPayslip(me, p, extra(p.key)); notify(`${p.label} payslip downloaded`); }} aria-label={`Download ${p.label} payslip`}><Download size={17} /> PDF</button>
   </li>)}</ul>;
 }
@@ -202,7 +202,7 @@ export function ExpenseView({ sites, claims, onSubmit }: { sites: Project[]; cla
     {claims.length === 0 ? <p className="fp-muted center">No claims yet.</p>
       : <ul className="fp-list">{claims.map(({ claim, status }) => <li key={claim.id}>
         <span><b>{formatSAR(claim.amount)}</b><small>{claim.category} · {claim.description} · {formatRange(claim.date, claim.date)}</small>
-          {status === "Approved" && claim.payMonth && <small>Paid with your {new Date(`${claim.payMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" })} salary</small>}
+          {status === "Approved" && claim.payMonth && <small>{`Paid with your ${new Date(`${claim.payMonth}-01T00:00:00`).toLocaleDateString("en-US", { month: "long" })} salary`}</small>}
           {status === "Rejected" && claim.note && <small className="fp-strong">{claim.note}</small>}</span>
         <Badge value={status} />
       </li>)}</ul>}
