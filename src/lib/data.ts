@@ -96,6 +96,7 @@ export const toneByStatus: Record<string, string> = {
   Expired: "danger", "Expiring soon": "warning", "Renew soon": "caution", Valid: "success", Planned: "info", "On hold": "warning", Unassigned: "neutral", Assigned: "success",
   "No check-out": "warning", "With manager": "warning", "Manager approved": "info", Admin: "info", Ended: "neutral", "Half day": "warning", "Not marked": "neutral", Daily: "info", Weekly: "info", Monthly: "info", Manager: "violet", "Site worker": "success", "Office staff": "neutral", "In use": "info", Available: "success", "Under maintenance": "warning",
   "Partly paid": "info", Unpaid: "neutral", "Remote work": "violet", Remote: "violet", Office: "info", Site: "success", Paid: "success", Leave: "warning", Working: "success", Inactive: "neutral", Beginner: "neutral", Intermediate: "info", Advanced: "success",
+  Invited: "warning", "Link not used yet": "warning", "Switched off": "danger",
 };
 
 export const pageDescriptions: Record<string, string> = {

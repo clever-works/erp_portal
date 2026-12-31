@@ -1,0 +1,11 @@
+<!-- Supabase: Authentication > Email Templates > "Reset password". Subject: Choose a new password for the Bcore portal -->
+<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1c2540;max-width:480px">
+  <h2 style="color:#0033a0">Choose a new password</h2>
+  <p>Your Admin has sent you a link to choose a new password for the Bcore portal.</p>
+  <p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&type=recovery" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#0033a0;color:#ffffff;text-decoration:none">Choose your password</a></p>
+  <p style="color:#5b6478;font-size:13px">The link works once. If it has expired, ask your Admin for a new one. If you did not expect this email, you can ignore it.</p>
+  <div dir="rtl" style="border-top:1px solid #dde2ec;padding-top:14px">
+    <p>أرسل لك المسؤول رابطًا لاختيار كلمة مرور جديدة لبوابة Bcore.</p>
+    <p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&type=recovery" style="color:#0033a0">اختر كلمة المرور</a></p>
+  </div>
+</div>

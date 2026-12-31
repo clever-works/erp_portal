@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Award, BadgeCheck, Box, BriefcaseBusiness, Building2, CalendarDays, Camera, Car, Eye, EyeOff, FileText, FolderOpen, Hash, HeartPulse, IdCard, KeyRound, Landmark, Lock, Mail, Phone, ShieldCheck, Upload, UserCheck, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
-import type { DemoUser, Employee, Leave, Tool, Vehicle, WorkerDocument } from "@/lib/types";
+import { Award, BadgeCheck, Box, BriefcaseBusiness, Building2, CalendarDays, Camera, Car, Eye, EyeOff, FileText, FolderOpen, Hash, HeartPulse, IdCard, KeyRound, Landmark, Lock, Mail, Phone, Plus, ShieldCheck, Upload, UserCheck, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { loginName, usesEmployeeId } from "@/lib/logins";
+import type { Certificate, DemoUser, Employee, Leave, Tool, Vehicle, WorkerDocument } from "@/lib/types";
 import { removeProfilePhoto, saveProfilePhoto, useProfilePhoto } from "@/lib/supabase/profilePhoto";
 import { ChangePasswordForm, TwoFactorSetup } from "./ProfileSecurity";
 import UploadDocumentModal from "./UploadDocumentModal";
@@ -11,8 +12,10 @@ import Badge from "@/components/ui/Badge";
 import { Avatar, MiniAvatar } from "@/components/ui/Avatar";
 import MiniDonut from "@/components/ui/MiniDonut";
 import { CertificateList, SkillChips } from "@/components/skills/SkillsView";
+import CertificateModal from "@/components/skills/CertificateModal";
 import { ANNUAL_LEAVE_DAYS, leaveBalance } from "@/components/field/fieldLib";
 import { sheetValue } from "./ProfileModal";
+import { Rows, Section, blank, type Row } from "./ProfileSection";
 
 type Props = {
   me: Employee; account: DemoUser;
@@ -30,9 +33,10 @@ type Props = {
   notify: (message: string) => void;
   /** Adds a document the person uploaded to their own record. */
   onAddDocument: (doc: WorkerDocument) => void;
+  /** Admin only: saves the certificates on their own record. Without it certificates are view only. */
+  onChangeCertificates?: (certificates: Certificate[]) => void;
 };
 
-type Row = [label: string, value: ReactNode];
 type Stat = { label: string; value: number; icon: LucideIcon };
 type Tab = "profile" | "dependents" | "skills" | "team" | "password" | "twofactor";
 type TabItem = { id: Tab; label: string; icon: LucideIcon; count?: number };
@@ -52,24 +56,6 @@ function ProfilePhoto({ initials, notify }: { initials: string; notify: (message
     </label>
     {photo && <button type="button" className="pf-photo-remove" disabled={busy} onClick={() => void run(removeProfilePhoto(), "Photo removed")}>Remove photo</button>}
   </div>;
-}
-
-function Section({ title, count, icon: Icon, action, children }: { title: string; count?: number; icon: LucideIcon; action?: ReactNode; children: ReactNode }) {
-  return <section className="card pf-card">
-    <header className="pf-card-head"><span className="pf-card-icon"><Icon size={17} aria-hidden="true" /></span><h2>{title}</h2>{count !== undefined && <span className="pf-count">{count}</span>}{action}</header>
-    <div className="pf-card-body">{children}</div>
-  </section>;
-}
-
-const blank = (value: ReactNode) => value === "" || value === "—" || value == null;
-/** Only the details that are filled in; the empty ones are named once in a single quiet line instead of a column of dashes. */
-function Rows({ items }: { items: Row[] }) {
-  const filled = items.filter(([, value]) => !blank(value));
-  const missing = items.filter(([, value]) => blank(value));
-  return <>
-    {filled.length > 0 && <dl className="pf-rows">{filled.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{typeof value === "string" ? <bdi>{value}</bdi> : value}</dd></div>)}</dl>}
-    {missing.length > 0 && <p className="pf-missing"><b>Not added yet</b>{missing.map(([label]) => <span key={label}>{label}</span>)}</p>}
-  </>;
 }
 
 /** People rows: name, job and department only, no user-type or status tags (R, 2026-12-17). */
@@ -94,9 +80,10 @@ function yearsSince(date?: string) {
  * "My profile" page. Layout from R's reference (2026-12-17): tabs, a dark banner with the person and key facts,
  * then one card per topic (blue with a gold accent, R 2026-12-27) with a label and value on each line. Pay is hidden until the eye button is pressed.
  */
-export default function MyProfilePage({ me, account, reportsTo, team = [], adminAccount = false, compact = false, people = [], leaves = [], tools = [], vehicles = [], notify, onAddDocument }: Props) {
+export default function MyProfilePage({ me, account, reportsTo, team = [], adminAccount = false, compact = false, people = [], leaves = [], tools = [], vehicles = [], notify, onAddDocument, onChangeCertificates }: Props) {
   const [showPay, setShowPay] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [certForm, setCertForm] = useState<Certificate | "new" | null>(null);
   const [tab, setTab] = useState<Tab>("profile");
   // The built-in Admin account has no employee record, so only its account details are real.
   const hasRecord = !adminAccount || people.some((e) => e.id === me.id);
@@ -117,7 +104,7 @@ export default function MyProfilePage({ me, account, reportsTo, team = [], admin
       <p><span>{role}</span>{hasRecord && <> <span aria-hidden="true">·</span> <span>{me.workMode}</span></>}</p>
       <ul className="pf-chips">
         {(account.employeeId || me.id) && <li><Hash size={13} aria-hidden="true" /><bdi>{account.employeeId || me.id}</bdi></li>}
-        <li><Mail size={13} aria-hidden="true" /><bdi>{account.email}</bdi></li>
+        {!usesEmployeeId(account.email) && <li><Mail size={13} aria-hidden="true" /><bdi>{account.email}</bdi></li>}
         {department && <li><Building2 size={13} aria-hidden="true" /><span>{department}</span></li>}
       </ul>
     </div>
@@ -172,8 +159,9 @@ export default function MyProfilePage({ me, account, reportsTo, team = [], admin
   const tabs: TabItem[] = [
     { id: "profile", label: "My profile", icon: UserRound },
     // Dependents always shows (R, 2026-12-17); skills and team are left out when there is nothing inside.
+    // Admin always sees certificates, to add the first one (R, 2026-12-31).
     { id: "dependents", label: "Dependents", icon: Users, count: dependents.length },
-    ...(skills.length + certificates.length ? [{ id: "skills" as const, label: "Skills and certificates", icon: Award, count: skills.length + certificates.length }] : []),
+    ...(onChangeCertificates || skills.length + certificates.length ? [{ id: "skills" as const, label: onChangeCertificates && !skills.length ? "Certificates" : "Skills and certificates", icon: Award, count: skills.length + certificates.length }] : []),
     ...(!adminAccount && team.length ? [{ id: "team" as const, label: "My team", icon: UserCheck, count: team.length }] : []),
     ...securityTabs,
   ];
@@ -188,7 +176,7 @@ export default function MyProfilePage({ me, account, reportsTo, team = [], admin
       <div className="pf-wrap"><div className="pf-grid topics">
         <Section icon={UserRound} title="Personal"><Rows items={[["Full name", me.name], ...pick("Father's Name", "Gender", "Date of Birth", "Nationality", "Marital Status", "Education")]} /></Section>
         <div className="pf-stack">
-          <Section icon={Mail} title="Contact"><Rows items={[["Email", me.email], ...(account.email !== me.email ? [["Sign-in email", account.email] as Row] : []), ["Mobile no", <bdi key="phone">{me.phone}</bdi>], ...(me.extension !== "—" ? [["Extension", me.extension] as Row] : []), ["Home address", me.details?.homeAddress || "—"]]} /></Section>
+          <Section icon={Mail} title="Contact"><Rows items={[["Email", me.email], ...(account.email !== me.email ? [(usesEmployeeId(account.email) ? ["Signs in with", loginName(account.email)] : ["Sign-in email", account.email]) as Row] : []), ["Mobile no", <bdi key="phone">{me.phone}</bdi>], ...(me.extension !== "—" ? [["Extension", me.extension] as Row] : []), ["Home address", me.details?.homeAddress || "—"]]} /></Section>
           {!adminAccount && <Section icon={UserCheck} title="Reports to">
             {boss ? <>
               <div className="reports-to-person"><MiniAvatar initials={boss.initials} color={boss.color} />
@@ -241,11 +229,17 @@ export default function MyProfilePage({ me, account, reportsTo, team = [], admin
       </Section>)}</div>)}
 
     {tab === "skills" && <div className="pf-grid">
-      <Section icon={BadgeCheck} title="Skills" count={skills.length}><SkillChips skills={skills} hideLevel /></Section>
-      <Section icon={Award} title="Certificates" count={certificates.length}><CertificateList certificates={certificates} /></Section>
+      {(!onChangeCertificates || skills.length > 0) && <Section icon={BadgeCheck} title="Skills" count={skills.length}><SkillChips skills={skills} hideLevel /></Section>}
+      <Section icon={Award} title="Certificates" count={certificates.length} action={onChangeCertificates && <button type="button" className="pf-upload" onClick={() => setCertForm("new")}><Plus size={15} aria-hidden="true" /><span>Add certificate</span></button>}>
+        <CertificateList certificates={certificates} onEdit={onChangeCertificates && setCertForm} empty={onChangeCertificates ? "No certificates yet. Add your first one." : undefined} />
+      </Section>
     </div>}
 
     {tab === "team" && <Section icon={Users} title="People who report to you" count={team.length}><People list={team} /></Section>}
+    {certForm && onChangeCertificates && <CertificateModal existing={certForm === "new" ? undefined : certForm} onClose={() => setCertForm(null)} onSave={(saved) => {
+      onChangeCertificates(certForm === "new" ? [...certificates, saved] : certificates.map((c) => (c.id === saved.id ? saved : c)));
+      setCertForm(null); notify(certForm === "new" ? "Certificate added" : "Certificate updated");
+    }} />}
     {uploading && <UploadDocumentModal onClose={() => setUploading(false)} onSave={(doc) => { setUploading(false); onAddDocument(doc); }} />}
   </div>;
 }

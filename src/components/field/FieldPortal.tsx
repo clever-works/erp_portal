@@ -19,11 +19,13 @@ import { daysLeftLabel, documentIssue, formatDate, rowLabel } from "@/lib/docume
 import { reaches } from "@/lib/audience";
 import { confirmAction } from "@/lib/i18n/lang";
 import LanguageToggle from "@/components/i18n/LanguageToggle";
+import WorkerLanguageSelect from "@/components/i18n/WorkerLanguageSelect";
 import { ANNUAL_LEAVE_DAYS, clock, getLocation, leaveBalance, mapLink, minutesLabel, monthSummary, shiftLabel, siteOf, supervisedSites, todayKey } from "./fieldLib";
 import { FieldCompanyDocuments } from "@/components/documents/CompanyDocumentsPanel";
 import { DocumentsView, ExpenseView, LeaveView, NewsView, PayslipsView, ReportView, type ClaimDraft, type LeaveDraft, type ReportDraft } from "./WorkerViews";
 import { CrewCard, CrewView, SiteToolsView, WorkerLeaveView } from "./SupervisorViews";
 import { useBackLayer } from "@/lib/backStack";
+import { noteView } from "@/lib/keepSignedIn";
 import InstallAppCard from "@/components/pwa/InstallAppCard";
 import Bento from "@/components/ui/Bento";
 import { Card, PanelHeader } from "@/components/ui/Card";
@@ -34,6 +36,8 @@ import PersonalInfoCard from "@/components/dashboard/PersonalInfoCard";
 import { tint, todayLabel } from "@/lib/utils";
 
 export type FieldPortalProps = {
+  /** The screen that was open before a refresh. */
+  startView?: string;
   user: DemoUser; me: Employee; employees: Employee[]; projects: Project[]; crew: CrewAssignment[];
   marks: FieldMark[]; onSaveMarks: (changes: FieldMark[]) => void;
   /** Every site assignment including past ones, and the time corrections. */
@@ -50,6 +54,9 @@ export type FieldPortalProps = {
   notify: (message: string) => void; dark: boolean; onToggleTheme: () => void; onSignOut: () => void;
 };
 type View = "profile" | "home" | "timesheet" | "expenses" | "services" | "leave" | "documents" | "payslips" | "news" | "report" | "crew" | "worker-leave" | "tools";
+/** Screens a refresh can open again. The last three are for supervisors only. */
+const WORKER_VIEWS: string[] = ["profile", "timesheet", "expenses", "services", "leave", "documents", "payslips", "news", "report"];
+const SUPERVISOR_VIEWS = [...WORKER_VIEWS, "crew", "worker-leave", "tools"];
 
 /**
  * Phone-first portal for site workers and supervisors: big buttons, few words.
@@ -58,7 +65,8 @@ type View = "profile" | "home" | "timesheet" | "expenses" | "services" | "leave"
 export default function FieldPortal(props: FieldPortalProps) {
   const { user, me, projects, crew, marks, onSaveMarks, leaves, announcements, notify, dark, onToggleTheme, onSignOut } = props;
   const supervisor = user.role === "supervisor";
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => (props.startView && (supervisor ? SUPERVISOR_VIEWS : WORKER_VIEWS).includes(props.startView) ? props.startView as View : "home"));
+  useEffect(() => { noteView(view); }, [view]);
   useBackLayer(view !== "home", () => setView("home"));
   const [reportPreset, setReportPreset] = useState<Partial<ReportDraft>>({});
   const [busy, setBusy] = useState(false);
@@ -237,7 +245,8 @@ export default function FieldPortal(props: FieldPortalProps) {
     <header className="fp-top">
       <button type="button" className="fp-avatar" style={{ background: tint(me.color) }} onClick={() => setView("profile")} aria-label="Open my profile">{me.initials}</button>
       <div className="fp-top-hello"><small>{supervisor ? "Supervisor" : "Site worker"}</small><b><span>Hello</span>, <span data-no-translate>{firstName}</span></b></div>
-      <LanguageToggle className="fp-icon" />
+      {/* Hindi and Urdu are for site workers only (R, 2026-12-31); supervisors keep English and Arabic. */}
+      {supervisor ? <LanguageToggle className="fp-icon" /> : <WorkerLanguageSelect />}
       <button className="fp-icon" onClick={onToggleTheme} aria-label={dark ? "Use light theme" : "Use dark theme"}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button>
     </header>
     <main className="fp-main">{page()}</main>

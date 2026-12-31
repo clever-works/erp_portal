@@ -1,0 +1,11 @@
+<!-- Supabase: Authentication > Email Templates > "Invite user". Subject: Your Bcore portal sign-in -->
+<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1c2540;max-width:480px">
+  <h2 style="color:#0033a0">Welcome to the Bcore portal</h2>
+  <p>Your Admin has created a sign-in for you. Choose a password to start using the portal.</p>
+  <p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&type=invite" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#0033a0;color:#ffffff;text-decoration:none">Choose your password</a></p>
+  <p style="color:#5b6478;font-size:13px">The link works once. If it has expired, ask your Admin for a new one. </p>
+  <div dir="rtl" style="border-top:1px solid #dde2ec;padding-top:14px">
+    <p>أنشأ لك المسؤول حساب دخول إلى بوابة Bcore. اختر كلمة مرور لبدء الاستخدام.</p>
+    <p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}&type=invite" style="color:#0033a0">اختر كلمة المرور</a></p>
+  </div>
+</div>

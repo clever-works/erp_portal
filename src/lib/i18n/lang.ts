@@ -1,18 +1,39 @@
 "use client";
 
 import { AR, AR_BLOCKS, AR_PATTERNS } from "./ar";
+import { HI, UR, type PhraseBook } from "./worker";
 
-export type Lang = "en" | "ar";
+/** Hindi and Urdu are for the Worker portal only (R, 2026-12-31); every other page is English or Arabic. */
+export type Lang = "en" | "ar" | "hi" | "ur";
+type Translated = Exclude<Lang, "en">;
+const BOOKS: Record<Translated, PhraseBook> = { ar: { words: AR, patterns: AR_PATTERNS, blocks: AR_BLOCKS, comma: "، " }, hi: HI, ur: UR };
 const KEY = "bcore-lang";
+/** A worker's Hindi or Urdu choice. Kept apart from KEY, so the sign-in page and the other portals never see it. */
+const WORKER_KEY = "bcore-worker-lang";
+let workerPortal = false;
 const listeners = new Set<() => void>();
 
 export function getLang(): Lang {
   if (typeof window === "undefined") return "en";
-  try { return localStorage.getItem(KEY) === "ar" ? "ar" : "en"; } catch { return "en"; }
+  try {
+    const worker = workerPortal ? localStorage.getItem(WORKER_KEY) : null;
+    if (worker === "hi" || worker === "ur") return worker;
+    return localStorage.getItem(KEY) === "ar" ? "ar" : "en";
+  } catch { return "en"; }
+}
+
+/** Call while the Worker portal is on screen: Hindi and Urdu work until the returned function is called. */
+export function openWorkerLanguages() {
+  workerPortal = true;
+  listeners.forEach((listener) => listener());
+  return () => { workerPortal = false; listeners.forEach((listener) => listener()); };
 }
 
 export function setLang(lang: Lang) {
-  try { localStorage.setItem(KEY, lang); } catch { /* still switches for this visit */ }
+  try {
+    if (lang === "hi" || lang === "ur") localStorage.setItem(WORKER_KEY, lang);
+    else { localStorage.setItem(KEY, lang); if (workerPortal) localStorage.removeItem(WORKER_KEY); }
+  } catch { /* still switches for this visit */ }
   applyDocumentLang(lang);
   listeners.forEach((listener) => listener());
 }
@@ -22,43 +43,45 @@ export function subscribeLang(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-/** Sets <html lang> and dir so the whole layout flips to right-to-left for Arabic. */
+/** Sets <html lang> and dir so the whole layout flips to right-to-left for Arabic and Urdu. */
 export function applyDocumentLang(lang: Lang) {
   const root = document.documentElement;
   root.lang = lang;
-  root.dir = lang === "ar" ? "rtl" : "ltr";
+  root.dir = lang === "ar" || lang === "ur" ? "rtl" : "ltr";
 }
 
-/** Arabic for one piece of English text, or null when the phrase book has no entry. */
-export function translate(text: string): string | null {
+/** The chosen language for one piece of English text, or null when its phrase book has no entry. */
+export function translate(text: string, lang: Translated): string | null {
+  const { words, patterns, comma } = BOOKS[lang];
   const trimmed = text.trim();
   if (!trimmed || !/[A-Za-z]/.test(trimmed)) return null;
-  const hit = AR[trimmed];
+  const hit = words[trimmed];
   if (hit) return text.replace(trimmed, hit);
   // "Site:" style labels: look the word up without the colon.
   const colon = trimmed.match(/^(.*?)\s*:$/);
-  if (colon && AR[colon[1]]) return text.replace(trimmed, `${AR[colon[1]]}:`);
-  for (const [pattern, render] of AR_PATTERNS) {
+  if (colon && words[colon[1]]) return text.replace(trimmed, `${words[colon[1]]}:`);
+  for (const [pattern, render] of patterns) {
     const match = trimmed.match(pattern);
     if (match) return text.replace(trimmed, render(...match.slice(1)));
   }
   // "Ahmed · Plumber · Riyadh": translate the parts we know and leave the rest (names) as they are.
   if (trimmed.includes(" · ")) {
     const parts = trimmed.split(" · ");
-    const done = parts.map((part) => translate(part) ?? part);
+    const done = parts.map((part) => translate(part, lang) ?? part);
     if (done.some((part, i) => part !== parts[i])) return text.replace(trimmed, () => done.join(" · "));
   }
   // "Riyadh, Jeddah": a list is translated only when every part is a known value, so addresses stay whole.
   if (trimmed.includes(", ")) {
     const parts = trimmed.split(", ");
-    if (parts.every((part) => AR[part])) return text.replace(trimmed, () => parts.map((part) => AR[part]).join("، "));
+    if (parts.every((part) => words[part])) return text.replace(trimmed, () => parts.map((part) => words[part]).join(comma));
   }
   return null;
 }
 
 /** Asks "are you sure?" in the chosen language (the browser's own box is outside the page, so the page translator can't reach it). */
 export function confirmAction(question: string): boolean {
-  return window.confirm(getLang() === "ar" ? translate(question) ?? question : question);
+  const lang = getLang();
+  return window.confirm(lang === "en" ? question : translate(question, lang) ?? question);
 }
 
 /** Cheap pre-check so whole-sentence matching only runs near text that can start one. */
@@ -67,11 +90,12 @@ const ATTRS = ["placeholder", "aria-label", "title", "label"] as const;
 const SKIP = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA", "NOSCRIPT"]);
 
 /**
- * Translates the page in place while Arabic is on, and keeps translating
+ * Translates the page in place while Arabic (or a worker's Hindi or Urdu) is on, and keeps translating
  * whatever React renders next. Switching back to English restores every
  * original string. Mark an element with data-no-translate to leave it alone.
+ * Names such as `ar` below hold the translated text, whichever language it is.
  */
-export function startDomTranslator(root: HTMLElement) {
+export function startDomTranslator(root: HTMLElement, lang: Translated) {
   const textOriginals = new Map<Text, { en: string; ar: string }>();
   const attrOriginals = new Map<Element, Record<string, { en: string; ar: string }>>();
 
@@ -92,7 +116,7 @@ export function startDomTranslator(root: HTMLElement) {
     const en = nodes.map((node) => { const seen = textOriginals.get(node); return seen && node.nodeValue === seen.ar ? seen.en : node.nodeValue ?? ""; });
     const full = en.join("").replace(/\s+/g, " ").trim();
     if (!full || full.length > 300) return false;
-    for (const [pattern, render] of AR_BLOCKS) {
+    for (const [pattern, render] of BOOKS[lang].blocks) {
       const match = full.match(pattern);
       if (!match) continue;
       const sentence = render(...match.slice(1));
@@ -140,20 +164,21 @@ export function startDomTranslator(root: HTMLElement) {
     const value = node.nodeValue ?? "";
     const seen = textOriginals.get(node);
     if (seen && value === seen.ar) return; // our own write
-    const ar = translate(value);
+    const ar = translate(value, lang);
     if (ar === null) { if (seen) textOriginals.delete(node); return; }
     textOriginals.set(node, { en: value, ar });
     node.nodeValue = ar;
   };
 
   const doAttrs = (el: Element) => {
-    if (skipped(el)) return;
+    // What is typed in a <textarea> is never touched, but in Hindi and Urdu its placeholder is translated.
+    if (skipped(el.tagName === "TEXTAREA" && lang !== "ar" ? el.parentElement : el)) return;
     for (const name of ATTRS) {
       const value = el.getAttribute(name);
       if (value === null) continue;
       const store = attrOriginals.get(el) ?? {};
       if (store[name] && store[name].ar === value) continue;
-      const ar = translate(value);
+      const ar = translate(value, lang);
       if (ar === null) continue;
       store[name] = { en: value, ar };
       attrOriginals.set(el, store);

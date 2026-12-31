@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Award, BadgeCheck, Briefcase, HeartPulse, IdCard, UserRound, UsersRound, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { Award, BadgeCheck, Briefcase, HeartPulse, IdCard, KeyRound, Mail, UserRound, UsersRound, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import type { DemoUser, ProfileTarget } from "@/lib/types";
 import { daysUntil, documentRows, expiryStatus, formatDate } from "@/lib/documents";
 import Badge from "@/components/ui/Badge";
@@ -7,13 +7,16 @@ import { Avatar } from "@/components/ui/Avatar";
 import Modal, { ModalActions } from "@/components/ui/Modal";
 import SalaryBreakdown from "@/components/payroll/SalaryBreakdown";
 import { CertificateList, SkillChips } from "@/components/skills/SkillsView";
+import { canHaveLogin } from "@/lib/logins";
 import { displayCell, sheetColumns } from "@/lib/employeeSheet";
 import type { Employee } from "@/lib/types";
+import { Rows, Section, blank, type Row } from "./ProfileSection";
 
 /** The Employee Detail sheet fields, grouped for the admin profile. */
 const sheetGroups: [string, LucideIcon, string[]][] = [
-  ["Personal", UserRound, ["Father's Name", "Nationality", "Date of Birth", "Gender", "Marital Status", "Education", "Home address"]],
-  ["Job", Briefcase, ["Manager", "Work Location", "Cost Center", "Hire Date", "Last Working Date"]],
+  ["Personal", UserRound, ["Father's Name", "Nationality", "Date of Birth", "Gender", "Marital Status", "Education"]],
+  ["Contact", Mail, ["Email", "Mobile no", "Extension", "Home address"]],
+  ["Employment", Briefcase, ["Manager", "Work Location", "Cost Center", "Hire Date", "Last Working Date"]],
   ["Iqama, passport and visa", IdCard, ["Iqama No", "Iqama Expiry Date", "Passport No", "Passport Expiry Date", "Visa Type", "Sponsor", "Profession"]],
   ["GOSI and Qiwa", BadgeCheck, ["GOSI Start date", "Qiwa Start date", "Qiwa End date"]],
   ["Medical insurance", HeartPulse, ["Insurance Company", "Insurance No", "Insurance Class", "Insurance Start Date", "Insurance Expiry Date"]],
@@ -24,6 +27,8 @@ export const sheetValue = (e: Employee, header: string) => { const c = sheetColu
 /** Dates that run out: they show a coloured tag when they are close or past. */
 const expiryHeaders = new Set(["Iqama Expiry Date", "Passport Expiry Date", "Qiwa End date", "Insurance Expiry Date"]);
 function sheetItem(e: Employee, header: string): ReactNode {
+  if (header === "Email") return e.email;
+  if (header === "Extension") return e.extension;
   const text = sheetValue(e, header);
   if (header === "Gross Salary (SAR)") return <span className="profile-total">{text}</span>;
   const raw = expiryHeaders.has(header) ? sheetColumns.find((c) => c.header === header)?.value(e, 0) : "";
@@ -31,22 +36,21 @@ function sheetItem(e: Employee, header: string): ReactNode {
   return status === "Valid" ? text : <span className="profile-expiry"><Badge value={status} /> {text}</span>;
 }
 
-function Group({ title, icon: Icon, count, children }: { title: string; icon: LucideIcon; count?: number; children: ReactNode }) {
-  return <section className="profile-group">
-    <h3><span className="profile-group-icon"><Icon size={16} aria-hidden="true" /></span><span>{title}</span>{count !== undefined && <span className="pf-count">{count}</span>}</h3>
-    {children}
-  </section>;
-}
-
-/** Only the details that are filled in; the empty ones are named once in a quiet line. */
-function DetailGroup({ title, icon, items }: { title: string; icon: LucideIcon; items: [string, ReactNode][] }) {
-  const blank = (value: ReactNode) => !value || value === "—";
-  const filled = items.filter(([, value]) => !blank(value));
-  const missing = items.filter(([, value]) => blank(value));
-  return <Group title={title} icon={icon}>
-    {filled.length > 0 && <div className="profile-details">{filled.map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>}
-    {missing.length > 0 && <p className="pf-missing"><b>Not added yet</b>{missing.map(([label]) => <span key={label}>{label}</span>)}</p>}
-  </Group>;
+/** A box and roughly how tall it is, in lines, so the two columns can be filled evenly. */
+type Box = { lines: number; box: ReactNode };
+const rowsBox = (title: string, icon: LucideIcon, items: Row[]): Box => {
+  const empty = items.filter(([, value]) => blank(value)).length;
+  return { lines: items.length - empty + (empty ? 1 + Math.ceil(empty / 3) / 2 : 0), box: <Section key={title} title={title} icon={icon}><Rows items={items} /></Section> };
+};
+/** Two columns: each box goes to the shorter one, and the boxes then stretch so both columns end level. */
+function BoxColumns({ boxes }: { boxes: Box[] }) {
+  const columns: { lines: number; boxes: ReactNode[] }[] = [{ lines: 0, boxes: [] }, { lines: 0, boxes: [] }];
+  for (const { lines, box } of boxes) {
+    const column = columns[columns[1].lines < columns[0].lines ? 1 : 0];
+    column.lines += lines + 2.5; // the box's own title and spacing
+    column.boxes.push(box);
+  }
+  return <div className="profile-boxes">{columns.map((column, i) => <div key={i} className="pf-stack">{column.boxes}</div>)}</div>;
 }
 
 /** Blue header: who it is, and the details people open this for. */
@@ -58,10 +62,10 @@ function ProfileHeader({ initials, name, subtitle, status, facts }: { initials: 
 }
 
 /**
- * Profile card for an employee (contact, work, salary, insurance), or for the signed-in admin / HR account ("admin").
+ * Profile card for an employee, one box per topic like My profile (contact, work, salary, insurance), or for the signed-in admin / HR account ("admin").
  * `showSalary` off (HR portal) hides the salary and bank details.
  */
-export default function ProfileModal({ profile, account, onClose, onOpenSettings, showSalary = true, onSetStatus, onEdit }: { profile: ProfileTarget; account: DemoUser; onClose: () => void; onOpenSettings?: () => void; showSalary?: boolean; onSetStatus?: (id: string, status: "Active" | "Inactive") => void; onEdit?: () => void }) {
+export default function ProfileModal({ profile, account, onClose, onOpenSettings, showSalary = true, onSetStatus, onEdit, login }: { /** The "Portal sign-in" part, for Admin only. */ login?: ReactNode; profile: ProfileTarget; account: DemoUser; onClose: () => void; onOpenSettings?: () => void; showSalary?: boolean; onSetStatus?: (id: string, status: "Active" | "Inactive") => void; onEdit?: () => void }) {
   if (profile === "admin") {
     const admin = account;
     return <Modal labelledBy="profile-title" onClose={onClose} className="user-profile-modal" closeLabel="Close profile" focusClose>
@@ -70,23 +74,27 @@ export default function ProfileModal({ profile, account, onClose, onOpenSettings
     </Modal>;
   }
 
+  const dependents = profile.dependents ?? [], skills = profile.skills ?? [], certificates = profile.certificates ?? [];
+  const boxes: Box[] = [
+    ...(!onEdit && showSalary ? [{ lines: 12, box: <Section key="salary" title="Monthly salary" icon={Wallet}><SalaryBreakdown salary={profile.salary} compact /></Section> }] : []),
+    ...(login ? [{ lines: canHaveLogin(profile) ? 7 : 1.5, box: <Section key="login" title="Portal sign-in" icon={KeyRound}>{login}</Section> }] : []),
+    ...(onEdit ? [
+      ...sheetGroups.filter(([title]) => showSalary || title !== "Salary and bank").map(([title, icon, headers]) => rowsBox(title, icon, headers.map((h): Row => [h, sheetItem(profile, h)]))),
+      { lines: Math.max(1, dependents.length), box: <Section key="dependents" title="Dependents" icon={UsersRound} count={dependents.length}>
+        {dependents.length ? <dl className="pf-rows">{dependents.map((d) => <div key={d.id}><dt>{d.relation}</dt><dd>{d.name}{d.iqamaNo ? ` · ${d.iqamaNo}` : ""}</dd></div>)}</dl> : <p className="form-hint">None. Add them from Employees, then Dependents.</p>}
+      </Section> },
+    ] : [
+      rowsBox("Medical insurance", HeartPulse, [["Insurance provider", profile.insurance.provider], ["Insured company", profile.insurance.insuredCompany]]),
+      ...((profile.documents ?? []).length > 0 ? [rowsBox("ID and permits", IdCard, documentRows([{ ...profile, status: "Active" }]).map((r): Row => [r.doc.type, <span key={r.doc.id}>{r.doc.number} · expires {formatDate(r.doc.expires)} {r.status !== "Valid" && <Badge value={r.status} />}</span>]))] : []),
+    ]),
+    { lines: Math.max(1, skills.length / 3), box: <Section key="skills" title="Skills" icon={Wrench}><SkillChips skills={skills} hideLevel /></Section> },
+    { lines: Math.max(1, certificates.length * 2), box: <Section key="certificates" title="Certificates" icon={Award}><CertificateList certificates={certificates} /></Section> },
+  ];
+
   return <Modal labelledBy="profile-title" onClose={onClose} className="user-profile-modal wide" closeLabel="Close profile" focusClose>
     <ProfileHeader initials={profile.initials} name={profile.name} subtitle={`${profile.role} · ${profile.department}`} status={profile.status}
       facts={[["Employee ID", profile.id], ["Mobile no", profile.phone && <a href={`tel:${profile.phone.replace(/\s/g, "")}`}><bdi>{profile.phone}</bdi></a>], ["Email", profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>], ["Extension", profile.extension], ["Work mode", profile.workMode]]} />
-    <div className="profile-scroll">
-      {onEdit ? <>
-        {sheetGroups.filter(([title]) => showSalary || title !== "Salary and bank").map(([title, icon, headers]) => <DetailGroup key={title} title={title} icon={icon} items={headers.map((h): [string, ReactNode] => [h, sheetItem(profile, h)])} />)}
-        <Group title="Dependents" icon={UsersRound} count={(profile.dependents ?? []).length}>
-          {(profile.dependents ?? []).length ? <div className="profile-details">{(profile.dependents ?? []).map((d) => <div key={d.id}><small>{d.relation}</small><strong>{d.name}{d.iqamaNo ? ` · ${d.iqamaNo}` : ""}</strong></div>)}</div> : <p className="form-hint">None. Add them from Employees, then Dependents.</p>}
-        </Group>
-      </> : <>
-        <DetailGroup title="Medical insurance" icon={HeartPulse} items={[["Insurance provider", profile.insurance.provider], ["Insured company", profile.insurance.insuredCompany]]} />
-        {(profile.documents ?? []).length > 0 && <DetailGroup title="ID and permits" icon={IdCard} items={documentRows([{ ...profile, status: "Active" }]).map((r): [string, ReactNode] => [r.doc.type, <span key={r.doc.id}>{r.doc.number} · expires {formatDate(r.doc.expires)} {r.status !== "Valid" && <Badge value={r.status} />}</span>])} />}
-      </>}
-      <Group title="Skills" icon={Wrench}><SkillChips skills={profile.skills ?? []} hideLevel /></Group>
-      <Group title="Certificates" icon={Award}><CertificateList certificates={profile.certificates ?? []} /></Group>
-      {!onEdit && showSalary && <Group title="Monthly salary" icon={Wallet}><SalaryBreakdown salary={profile.salary} compact /></Group>}
-    </div>
+    <div className="profile-scroll"><BoxColumns boxes={boxes} /></div>
     <ModalActions>
       {onEdit && <button className="outline" onClick={onEdit}>Edit details</button>}
       {onSetStatus && (profile.status === "Inactive"

@@ -176,7 +176,8 @@ h1, h2, h3 { color: var(--text); }
 .sidebar .brandname small, .brand.light .brandname small { color: var(--sidebar-text); }
 .nav { flex: 1; min-height: 0; overflow: hidden auto; padding: 6px 12px 12px; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
-.navgroup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-bottom: 14px; }
+.navgroup, .navitems { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.navgroup { margin-bottom: 14px; }
 .navlabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--sidebar-label); padding: 6px 12px 6px; }
 .nav button, .mobile-drawer button {
   position: relative; display: flex; align-items: center; gap: 11px; width: 100%;
@@ -405,9 +406,15 @@ h1, h2, h3 { color: var(--text); }
 .table :is(.nowrap, .num-col, .actions-col, .badge, button:not(.person-link, .linkbtn), bdi) { white-space: nowrap; }
 .table thead .num-col { white-space: normal; }
 .table td:not(.nowrap):has(> .strong-cell, > .person, > .person-link) { min-width: 140px; }
-.table th { padding: 11px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.table th { padding: 12px 14px; font-size: 13px; font-weight: 700; line-height: 1.3; }
+/* Heading row (R, 2026-12-31): a soft navy band with a gold line under it. Long names wrap evenly, centred in the band. */
+.table { --table-head: color-mix(in srgb, var(--primary) 11%, var(--surface)); }
+.table thead th { background: var(--table-head); border-bottom: 2px solid var(--chart-warm); color: var(--primary-ink); vertical-align: middle; text-wrap: balance; }
 /* Headers line up with their cells (browsers centre th by default). */
 .table th { text-align: start; }
+/* The outer edges match: the last column keeps as much space as the first (R, 2026-12-31). */
+.table :is(th, td):first-child { padding-inline-start: 20px; }
+.table :is(th, td):last-child { padding-inline-end: 20px; }
 .table td { padding: 13px 14px; border-bottom: 1px solid var(--line); color: var(--text-2); font-size: 13.5px; vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr { transition: background-color .12s ease; }
@@ -651,8 +658,8 @@ h1, h2, h3 { color: var(--text); }
 }
 /* The short employee list on the dashboard fits its card without sliding: long emails are shortened, then left out. */
 .bento .card:has(> .slide-table .table), .bento .card:has(> .tablewrap) { container: dash-table / inline-size; }
-.bento .table th, .bento .table td { padding-inline: 10px; }
-.bento .table :is(th, td):first-child { padding-inline-start: 20px; }
+.bento .table :is(th, td):not(:first-child) { padding-inline-start: 10px; }
+.bento .table :is(th, td):not(:last-child) { padding-inline-end: 10px; }
 .bento .table .muted-cell { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 @container dash-table (max-width: 720px) { .bento .table :is(th, td):nth-child(2) { display: none; } }
 
@@ -710,6 +717,10 @@ h1, h2, h3 { color: var(--text); }
    Employee details, salary and payslips
    ================================================================== */
 .num-col { text-align: end !important; font-variant-numeric: tabular-nums; }
+/* Head counts (workers per trade): equal columns, with the heading and its numbers centred. */
+.table .num-col.count-col { min-width: 96px; padding-inline-start: 6px; text-align: center !important; }
+.table .num-col.count-col:not(:last-child) { padding-inline-end: 6px; }
+.table thead .count-col > span { display: inline-block; width: min-content; } /* one word per line, so two-word trades all look alike */
 .nowrap { white-space: nowrap; }
 .small-btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 
@@ -1029,6 +1040,8 @@ h1, h2, h3 { color: var(--text); }
 .skill-chip select { height: 26px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--soft); color: var(--text-2); font-size: 12px; font-weight: 600; }
 .skill-remove { width: 24px; height: 24px; display: grid; place-items: center; flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
 .skill-remove:hover { background: var(--danger-soft); color: var(--danger); }
+.skill-remove.cert-edit { width: 34px; height: 34px; }
+.skill-remove.cert-edit:hover { background: var(--primary-soft); color: var(--primary-ink); }
 .cert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .cert-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .cert-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--warning-soft); color: var(--warning); }
@@ -1051,6 +1064,8 @@ h1, h2, h3 { color: var(--text); }
 .wfh-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .wfh-form-foot .form-hint { margin: 0; }
 .wfh-item { align-items: flex-start; flex-wrap: wrap; }
+/* The status tag and the buttons share one centre line in the row. */
+.wfh-item > :is(.badge, .leave-buttons, .outline) { align-self: center; }
 .wfh-reason { margin: 6px 0 0; color: var(--text-2); font-size: 13.5px; }
 @media (max-width: 640px) { .wfh-form { grid-template-columns: 1fr; } }
 
@@ -1078,7 +1093,6 @@ h1, h2, h3 { color: var(--text); }
 .app .card, .app .sectionhead, .app .section-tabs, .app .topbar { background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); }
 .app .sectionhead { background: radial-gradient(600px 200px at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--glass); }
 .app .hero-tile { background: var(--hero-bg); border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 24px 50px -24px rgba(var(--tint-rgb), .6); backdrop-filter: none; }
-.app .table th { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 .app .table tbody tr:hover td { background: color-mix(in srgb, var(--surface) 55%, transparent); }
 .app .quicklinks button, .app .attendance-summary > div { background: color-mix(in srgb, var(--surface) 55%, transparent); }
 /* Dialogs, dropdowns and menus stay solid so their text is always readable.
@@ -1093,7 +1107,20 @@ h1, h2, h3 { color: var(--text); }
 .sidebar { inset-block: 12px; inset-inline: 12px auto; border-radius: 24px; background: linear-gradient(180deg, color-mix(in srgb, var(--sidebar-bg) 92%, var(--primary)), var(--sidebar-bg) 60%); border: 1px solid var(--sidebar-line); box-shadow: 0 20px 40px -20px rgba(var(--tint-rgb), .55); }
 .main { margin-inline-start: calc(var(--sidebar-w) + 24px); }
 .sidebar .nav button.active::before { inset-inline-start: -12px; }
-.sidebar .navgroup { gap: 1px; margin-bottom: 10px; }
+.sidebar .navgroup, .sidebar .navitems { gap: 1px; }
+.sidebar .navgroup { margin-bottom: 10px; }
+/* Section headings that open and close, one at a time, so every section fits in view */
+.sidebar .navgroup.folds { margin-bottom: 4px; }
+.sidebar .navgroup.folds .navitems { padding-bottom: 4px; }
+.sidebar .nav button.navsection { min-height: 38px; color: var(--sidebar-strong); font-weight: 600; }
+.nav button.navsection > svg { color: var(--sidebar-label); transition: transform .2s ease; }
+.nav button.navsection[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.nav button.navsection:hover > svg { color: var(--sidebar-strong); }
+.nav button.navsection.current { background: var(--sidebar-active); }
+@media (max-height: 760px) {
+  .sidebar .navgroup.folds { margin-bottom: 1px; }
+  .sidebar .navgroup.folds button { min-height: 32px; padding-block: 5px; }
+}
 /* The list fades out at the bottom when there is more to scroll to */
 .sidebar .nav { padding-bottom: 28px; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 @media (min-width: 1200px) {
@@ -1114,7 +1141,6 @@ h1, h2, h3 { color: var(--text); }
 
 @media (max-width: 1400px) {
   .table th, .table td { padding-inline: 10px; }
-  .table :is(th, td):first-child { padding-inline-start: 18px; }
   .table .doc-tag { white-space: normal; }
   .table .crew-select { min-width: 0; width: 170px; }
   .table .company-doc-file { max-width: 220px; }
@@ -1304,7 +1330,7 @@ h1, h2, h3 { color: var(--text); }
 .file-label svg { flex: none; }
 .formrow input[type="file"] { height: auto; padding: 8px 10px; width: 100%; min-width: 0; max-width: 100%; }
 .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.table tfoot td { padding: 12px 14px; border-top: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-size: 13.5px; }
+.table tfoot td { padding-block: 12px; border-top: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-size: 13.5px; }
 .wrap-cell { white-space: normal; min-width: 260px; }
 .wrap-cell .skill-chips { margin: 0; }
 .live-tag { display: inline-flex; padding: 3px 9px; background: var(--success-soft); color: var(--success); font-size: 12px; font-weight: 600; }
@@ -1439,7 +1465,7 @@ select { white-space: nowrap; }
 
 /* ---------- Site worker & supervisor portal (phone-first: big buttons, few words) ---------- */
 .fp { min-height: 100vh; min-height: 100dvh; background: var(--mesh, var(--bg)); background-color: var(--bg); color: var(--text); }
-.fp-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--glass-border); }
+.fp-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .fp-top .brandmark { width: 30px; height: 30px; border-radius: 9px; }
 .fp-top > b { font-family: var(--font-display); font-size: 17px; }
 .fp-role { margin-inline-end: auto; padding: 2px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); font-size: 12px; font-weight: 700; }
@@ -1565,10 +1591,10 @@ select { white-space: nowrap; }
 /* Employees: the full Employee Detail sheet. Wide table that scrolls sideways; S.No, ID and name stay pinned. */
 .sheet-table { min-width: max-content; white-space: nowrap; }
 .sheet-table th { white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
-.sheet-table tbody th { padding: 13px 14px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 13.5px; font-weight: 600; text-transform: none; letter-spacing: 0; text-align: start; background: transparent; }
+.sheet-table tbody th { padding-block: 13px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 13.5px; font-weight: 600; text-transform: none; letter-spacing: 0; text-align: start; background: transparent; }
 .sheet-table .person { gap: 8px; }
 .sheet-table .pin { position: sticky; z-index: 2; background: var(--surface); }
-.sheet-table thead .pin { z-index: 3; background: var(--surface-2); }
+.sheet-table thead .pin { z-index: 3; }
 .sheet-table .pin-1 { inset-inline-start: 0; min-width: 64px; width: 64px; }
 .sheet-table .pin-2 { inset-inline-start: 64px; min-width: 112px; width: 112px; }
 .sheet-table .pin-3 { inset-inline-start: 176px; min-width: 190px; box-shadow: 6px 0 8px -6px rgba(0, 0, 0, .18); }
@@ -1580,7 +1606,7 @@ select { white-space: nowrap; }
 }
 .sheet-table tbody tr.row-inactive .pin { opacity: 1; color: var(--muted); }
 .app .sheet-table tbody .pin, .sheet-table tbody .pin { background: var(--surface); }
-.app .sheet-table thead .pin, .sheet-table thead .pin { background: var(--surface-2); }
+.app .sheet-table thead .pin, .sheet-table thead .pin { background: var(--table-head); }
 .app .sheet-table tbody tr:hover .pin { background: var(--surface-2); }
 
 /* Profile menu close (×) button */
@@ -1656,6 +1682,13 @@ button.manager-team-row:hover { background: color-mix(in srgb, currentColor 5%, 
 .lang-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: "Cairo", var(--font); font-size: 12.5px; font-weight: 700; line-height: 1; }
 .topaction.lang-toggle { width: auto; padding: 0 10px; border-radius: 999px; }
 .fp-icon.lang-toggle { width: auto; padding: 0 10px; }
+/* Worker portal: English, Arabic, Hindi and Urdu in one list */
+.lang-select { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 42px; padding-inline-start: 10px; border-radius: 12px; color: var(--text-2); }
+.lang-select:hover { background: var(--soft); }
+.lang-select select { height: 100%; width: auto; max-width: 92px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font-family: "Cairo", var(--font); font-size: 13px; font-weight: 700; cursor: pointer; }
+.lang-select option { background: var(--surface); color: var(--text); }
+[lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3 { letter-spacing: 0; }
+[lang="ur"] .range-cal-dow { font-size: 11px; }
 .auth-card { position: relative; }
 .auth-lang { position: absolute; top: 18px; inset-inline-end: 18px; height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--primary-ink); cursor: pointer; }
 .auth-lang:hover { background: var(--primary-soft); }
@@ -1775,7 +1808,7 @@ button.fp-avatar { border: 0; cursor: pointer; }
 /* Employee profile pop-up (R, 2026-12-08): round avatar, and the same small cards as My profile. */
 .profile-hero > .avatar { flex: none; }
 .modal.wide.user-profile-modal { width: min(900px, 100%); }
-/* Employee details pop-up (R, 2026-12-27): a blue header with the key details, then flat sections in two columns */
+/* Employee details pop-up (R, 2026-12-27): a blue header with the key details, then the same boxes as My profile in two columns (R, 2026-12-31) */
 .user-profile-modal { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); padding: 0; overflow: hidden; }
 .user-profile-modal .profile-top { flex: none; padding: 24px 28px 20px; background: var(--hero-bg); color: var(--on-dark); }
 .user-profile-modal .profile-close { z-index: 1; color: var(--on-dark); }
@@ -1791,10 +1824,17 @@ button.fp-avatar { border: 0; cursor: pointer; }
 .profile-facts dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
 .profile-facts a { color: inherit; text-decoration: none; }
 .profile-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.user-profile-modal .profile-scroll { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 22px 28px 6px; columns: 2; column-gap: 56px; column-rule: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.user-profile-modal .profile-group { break-inside: avoid; margin: 0; padding: 0 0 26px; border: 0; }
-.user-profile-modal .profile-group h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; color: var(--text); font-size: 15px; font-weight: 700; letter-spacing: -.1px; text-transform: none; }
-.profile-group-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--primary-soft); color: var(--primary-ink); }
+.user-profile-modal .profile-scroll { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 20px 28px; background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.profile-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.user-profile-modal .pf-card, .user-profile-modal .pf-card:hover { transform: none; box-shadow: none; }
+/* All boxes share what is left at the end of the shorter column. */
+.profile-boxes .pf-stack:has(.pf-card) > .pf-card.pf-card { flex: 1 1 auto; }
+/* The salary colour keys sit beside their labels, not in the corner like the bell's dot. */
+.profile-boxes .split-cols .dot { position: static; border: 0; }
+.user-profile-modal .pf-card-body > .login-box { margin-top: 8px; }
+.user-profile-modal .cert-list { gap: 0; }
+.user-profile-modal .cert-card { padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.user-profile-modal .cert-card:last-child { border-bottom: 0; }
 .user-profile-modal .profile-details { display: flex; flex-direction: column; gap: 0; padding: 0; }
 .user-profile-modal .profile-details > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .user-profile-modal .profile-details > div:last-child { border-bottom: 0; }
@@ -1804,7 +1844,9 @@ button.fp-avatar { border: 0; cursor: pointer; }
 .profile-total { color: var(--primary-ink); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .user-profile-modal .modalactions { flex: none; margin: 0; padding: 14px 28px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) {
-  .user-profile-modal .profile-scroll { columns: 1; padding: 18px 18px 0; }
+  .user-profile-modal .profile-scroll { padding: 14px; }
+  .profile-boxes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .profile-boxes .pf-stack { gap: 12px; }
   .user-profile-modal .profile-top { padding: 18px; }
   .user-profile-modal .profile-hero > .avatar { width: 54px; height: 54px; font-size: 17px; }
   .user-profile-modal .profile-hero h2 { font-size: 20px; }
@@ -1837,7 +1879,7 @@ button.fp-avatar { border: 0; cursor: pointer; }
 .po-table .po-row td { background: color-mix(in srgb, var(--primary) 4%, transparent); }
 .po-table .po-invoices > td { padding: 4px 14px 14px 40px; background: var(--surface-2, var(--surface)); }
 .invoice-subtable { width: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; border-collapse: separate; border-spacing: 0; background: var(--surface); }
-.invoice-subtable th { padding: 8px 12px; font-size: 11.5px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.invoice-subtable th { padding: 8px 12px; font-size: 12px; }
 .invoice-subtable td { padding: 9px 12px; font-size: 13px; }
 .invoice-subtable tbody tr:last-child td { border-bottom: 0; }
 .po-empty { margin: 6px 0 0; font-size: 13px; }
@@ -1890,8 +1932,6 @@ button.fp-avatar { border: 0; cursor: pointer; }
 /* Payments has nine columns, so its cells sit closer together on laptop widths. */
 @media (min-width: 1025px) and (max-width: 1400px) {
   .cw-pay :is(th, td) { padding-inline: 7px; }
-  .cw-pay :is(th, td):first-child { padding-inline-start: 20px; }
-  .cw-pay :is(th, td):last-child { padding-inline-end: 16px; }
   .cw-pay .cw-total { font-size: 13.5px; }
   .cw-pay td .badge { height: auto; white-space: normal; }
   .cw-pay .row-actions { gap: 4px; }
@@ -1909,7 +1949,7 @@ button.fp-avatar { border: 0; cursor: pointer; }
   .cw-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .cw-table tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
   .cw-table tbody tr:last-child { border-bottom: 0; }
-  .cw-table tbody td, .cw-table tbody td:first-child { min-width: 0; padding: 0; border: 0; }
+  .cw-table tbody td, .cw-table tbody td:first-child, .cw-table tbody td:last-child { min-width: 0; padding: 0; border: 0; }
   .cw-table tbody tr:hover td { background: none; }
   .cw-table tbody td:first-child { align-self: center; }
   .cw-table tbody td:last-child { grid-column: 2; grid-row: 1; justify-self: end; text-align: end; }
@@ -2265,3 +2305,53 @@ button.fp-avatar { border: 0; cursor: pointer; }
 .powered-by .cw-brand img { width: 26px; height: 26px; }
 .auth-card-powered { display: none; justify-content: center; margin: 6px 0 20px; }
 @media (max-width: 1024px) { .auth-card-powered { display: flex; } }
+
+/* ==================================================================
+   Admin dashboard: what needs action first (R, 2026-12-31)
+   ================================================================== */
+.todo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.todo-grid button { --tile: var(--primary); display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 12px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); font: inherit; text-align: start; transition: border-color .15s, background .15s; }
+.todo-grid button.due { --tile: var(--accent); }
+.todo-grid button.late { --tile: var(--danger); }
+.todo-grid button:is(.due, .late) { border-color: color-mix(in srgb, var(--tile) 45%, var(--line)); background: color-mix(in srgb, var(--tile) 8%, transparent); }
+.todo-grid button:hover, .todo-list button:hover { border-color: var(--primary); background: var(--primary-soft); }
+.todo-grid button:focus-visible, .todo-list button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.todo-icon { grid-row: 1 / 4; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--tile) 16%, transparent); color: var(--primary-ink); }
+.late .todo-icon { color: var(--danger); }
+.todo-label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.todo-value { margin: 2px 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.todo-hint { color: var(--muted); font-size: 12.5px; }
+.late .todo-hint { color: var(--danger); font-weight: 600; }
+.todo-list { display: grid; gap: 8px; }
+.todo-list button { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); font: inherit; text-align: start; }
+.todo-list-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.todo-list small { color: var(--muted); font-size: 12.5px; }
+.todo-list .todo-list-note { overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .todo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .todo-grid button { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .todo-icon { display: none; }
+  .todo-value { font-size: 18px; }
+}
+/* Totals in one row under the greeting, with the number as the main thing */
+.bento.modern .stat.stat-total { padding: 20px 24px; }
+.stat-total .stathead { font-size: 14px; }
+.stat-total .statvalue { --stat-size: 48px; margin: 6px 0 8px; font-weight: 700; }
+.stat-total .trend { font-size: 14px; }
+.bento.modern .stat-total .staticon { width: 48px; height: 48px; border-radius: 16px; }
+.stat-total .staticon svg { width: 22px; height: 22px; }
+@media (max-width: 1024px) { .bento .stat.stat-total { grid-column: span 4 !important; } } /* three across on phones too, over the general stat rules */
+@media (max-width: 760px) {
+  .bento.modern .stat.stat-total { padding: 14px 12px; }
+  .stat-total .trend, .bento.modern .stat-total .staticon { display: none; }
+  .stat-total .stathead { font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+  .stat-total .statvalue { --stat-size: 36px; margin: 6px 0 0; }
+}
+.bento.modern .incidents-open { border-top: 2px solid var(--danger); }
+
+/* Portal sign-in on a person's profile, and the page where they choose their password (R, 2026-12-31) */
+.login-box { display: grid; gap: 12px; }
+.login-box .formrow, .login-box .form-hint, .login-box .field-error { margin: 0; }
+.auth-page.set-password { grid-template-columns: minmax(0, 1fr); }
+.login-name { margin: 8px 0 18px; font-size: 20px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.login-go { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }

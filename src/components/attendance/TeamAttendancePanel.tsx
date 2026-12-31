@@ -21,16 +21,18 @@ type Props = { employees: Employee[]; projects: Project[]; crew: CrewAssignment[
   /** Tab for the monthly overtime approval (not for HR). */
   overtime?: { waiting: number; panel: ReactNode };
   /** Opens on Overtime, e.g. from the dashboard. */
-  startOnOvertime?: boolean };
+  startOnOvertime?: boolean;
+  /** Opens on Time corrections. */
+  startOnFixes?: boolean };
 
 /**
  * Attendance page: everyone (today, then the history), by site (check-ins per site against the 7:00 shift),
  * time corrections and the monthly overtime approval.
  * Admin and HR see everyone; a manager sees only their team (`employees` is already limited to it) and starts on By site.
  */
-export default function TeamAttendancePanel({ employees, projects, crew, notify, team = false, fixes, overtime, startOnOvertime = false }: Props) {
+export default function TeamAttendancePanel({ employees, projects, crew, notify, team = false, fixes, overtime, startOnOvertime = false, startOnFixes = false }: Props) {
   type Tab = "everyone" | "sites" | "fixes" | "overtime";
-  const [tab, setTab] = useState<Tab>(startOnOvertime && overtime ? "overtime" : team ? "sites" : "everyone");
+  const [tab, setTab] = useState<Tab>(startOnFixes ? "fixes" : startOnOvertime && overtime ? "overtime" : team ? "sites" : "everyone");
   const everyone: [Tab, string, LucideIcon, number] = ["everyone", team ? "My team" : "Everyone", Users, 0];
   const bySite: [Tab, string, LucideIcon, number] = ["sites", "By site", MapPinCheck, 0];
   const views: [Tab, string, LucideIcon, number][] = [...(team ? [bySite, everyone] : [everyone, bySite]), ["fixes", "Time corrections", History, fixes.waiting], ...(overtime ? [["overtime", "Overtime", Hourglass, overtime.waiting] as [Tab, string, LucideIcon, number]] : [])];

@@ -6,8 +6,10 @@ import { checkPassword, supabase } from "@/lib/supabase/client";
 
 const NO_DATABASE = "This works only when the portal is connected to the database.";
 const MIN_LENGTH = 8;
+/** What a new password needs, for the list under the two boxes. */
+export const passwordRules = (next: string, again: string) => [{ label: "At least 8 characters", ok: next.length >= MIN_LENGTH }, { label: "A letter and a number", ok: /\p{L}/u.test(next) && /\d/.test(next) }, { label: "Both new passwords match", ok: !!next && next === again }];
 
-function PasswordField({ id, label, value, autoComplete, onChange }: { id: string; label: string; value: string; autoComplete: string; onChange: (value: string) => void }) {
+export function PasswordField({ id, label, value, autoComplete, onChange }: { id: string; label: string; value: string; autoComplete: string; onChange: (value: string) => void }) {
   const [shown, setShown] = useState(false);
   return <label className="field" htmlFor={id}>
     <span>{label}</span>
@@ -35,7 +37,7 @@ export function ChangePasswordForm({ email, notify }: { email: string; notify: (
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const rules = [{ label: "At least 8 characters", ok: next.length >= MIN_LENGTH }, { label: "A letter and a number", ok: /\p{L}/u.test(next) && /\d/.test(next) }, { label: "Both new passwords match", ok: !!next && next === again }];
+  const rules = passwordRules(next, again);
 
   const save = async () => {
     if (!supabase) return NO_DATABASE;

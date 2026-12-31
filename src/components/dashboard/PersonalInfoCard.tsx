@@ -1,6 +1,7 @@
 import { ArrowRight, Building2, CalendarDays, Globe, Hash, Mail, MapPin, Phone, UserRound, type LucideIcon } from "lucide-react";
 import type { DemoUser, Employee } from "@/lib/types";
 import { adminFor, managerOf } from "@/lib/approvals";
+import { usesEmployeeId } from "@/lib/logins";
 import { formatDate } from "@/lib/documents";
 import { useProfilePhoto } from "@/lib/supabase/profilePhoto";
 import { Avatar } from "@/components/ui/Avatar";
@@ -31,7 +32,7 @@ export default function PersonalInfoCard({ user, employees, manager, onOpenProfi
   const reportsTo = user.role === "admin" ? undefined : boss?.name ?? (user.role !== "manager" && me?.managerId ? me.details?.manager : "Admin");
   const hired = me?.details?.hireDate;
   const facts: { icon: LucideIcon; label: string; value?: string }[] = [
-    { icon: Mail, label: "Email", value: user.email },
+    { icon: Mail, label: "Email", value: usesEmployeeId(user.email) ? undefined : user.email },
     { icon: Phone, label: "Mobile no", value: me?.phone },
     { icon: Hash, label: "Employee ID", value: user.employeeId },
     { icon: Building2, label: "Department", value: me?.department ?? user.department },

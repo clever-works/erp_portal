@@ -42,10 +42,16 @@ type Props = {
   managers?: Employee[];
   /** Everyone on the team: people added as Admin show up in the "Reports to (Admin)" list. */
   people?: Employee[];
+  /** Admin only: also create the person's sign-in when they are added. */
+  canCreateLogin?: boolean;
 };
 
 /** Add or edit an employee with every column of the client's Employee Detail sheet, grouped into sections. */
-export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true, managers = [], people = [] }: Props) {
+export default function AddEmployeeModal({ departments, skillCatalog = [], onCreate, employee, onSave, onClose, showPay = true, managers = [], people = [], canCreateLogin = false }: Props) {
+  // With an email address the invitation goes out by itself when the person is saved; without one, Admin gets a link (R, 2026-12-31).
+  const [email, setEmail] = useState("");
+  const [chosenLogin, setLogin] = useState<"email" | "link" | "" | null>(null);
+  const login = chosenLogin ?? (email.trim() ? "email" : "link");
   const [managerId, setManagerId] = useState(employee?.managerId ?? "");
   const admins = adminAccounts(people).filter((a) => a.id !== employee?.id);
   const [reportsToAdmin, setReportsToAdmin] = useState(employee?.reportsToAdmin ?? admins[0]?.id ?? "");
@@ -90,6 +96,11 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     if (showPay && salary.basic <= 0) next.basic = "Enter the basic salary.";
     const iban = (details.iban ?? "").replace(/\s/g, "").toUpperCase();
     if (showPay && iban && !/^SA[0-9]{22}$/.test(iban)) next.iban = "A Saudi IBAN is SA followed by 22 digits.";
+    const loginBy = canCreateLogin && !editing && accountType ? login : "";
+    const address = email.trim().toLowerCase();
+    const typedEmail = canCreateLogin && !editing && accountType ? address : "";
+    if ((loginBy === "email" || typedEmail) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) next.email = typedEmail ? "Enter a valid email address." : "Enter the person's email, or choose another way to sign in.";
+    else if (typedEmail && people.some((p) => p.email.toLowerCase() === address)) next.email = "Someone else already uses this email address.";
     setErrors(next);
     if (Object.keys(next).length || !phone) return;
     // HR can't see pay: keep whatever salary and bank details Admin entered.
@@ -97,7 +108,7 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
     const ids = [{ type: "Iqama", number: form.iqamaNo, expires: form.iqamaExpiry }, { type: "Passport", number: form.passportNo, expires: form.passportExpiry }];
     const common = { name: form.name.trim(), department: form.department, role: form.role.trim() || "Team member", phone, extension: form.extension || "—", workMode: form.workMode, salary: showPay ? salary : employee?.salary ?? salary, insurance: { provider: form.provider, insuredCompany: form.insuredCompany.trim() || company.name }, details: cleanDetails, managerId, accountType: accountType || undefined, reportsToAdmin: accountType === "Manager" ? reportsToAdmin : undefined };
     if (editing && employee && onSave) onSave(employee.id, { ...common, documents: mergeIdDocs(employee.documents ?? [], ids) });
-    else onCreate?.({ ...common, documents: mergeIdDocs([], ids), dependents: [], skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
+    else onCreate?.({ ...common, documents: mergeIdDocs([], ids), dependents: [], ...(loginBy ? { login: loginBy } : {}), ...(typedEmail ? { email: typedEmail } : {}), skills: skills.map((name, i) => ({ id: Date.now() + i, name, level: "Intermediate" })) });
   };
 
   const field = (id: string, label: string, input: ReactNode, error?: string, wide = false) => <div className={`formrow${wide ? " wide" : ""}`}><label htmlFor={id}>{label}</label>{input}{error && <p className="field-error" role="alert">{error}</p>}</div>;
@@ -123,8 +134,19 @@ export default function AddEmployeeModal({ departments, skillCatalog = [], onCre
         <p className="form-hint wide">{accountType === "Admin" ? "Opens the Admin portal with full access: employees, payroll, projects and the final approval of every request. Managers can be set to report to them."
           : accountType === "Manager" ? "Opens the Manager portal: their team, projects, crew, skills and tools, and first approval of the team's leave, letters and claims."
           : accountType === "Site worker" ? "Opens the site worker portal on their phone: check-in, leave, claims and payslips. Their requests go to the approving manager below first."
-          : "Pick Admin, Manager or Site worker to give this person a portal sign-in."}{!editing && accountType && " Saving adds their record; their sign-in still has to be created in the database."}</p>
+          : "Pick Admin, Manager or Site worker to give this person a portal sign-in."}</p>
       </fieldset>
+      {canCreateLogin && !editing && accountType && <fieldset><legend>Portal sign-in</legend>
+        {field("employee-email", "Their email (leave empty if they have none)", <input id="employee-email" type="email" dir="ltr" placeholder="name@company.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors(({ email: _, ...rest }) => rest); }} />, errors.email)}
+        {field("employee-login", "How they get their sign-in", <select id="employee-login" value={login} onChange={(e) => setLogin(e.target.value as typeof login)}>
+          <option value="email">Email them an invitation</option>
+          <option value="link">No email: give me a link to send them</option>
+          <option value="">Not now</option>
+        </select>)}
+        <p className="form-hint wide">{login === "email" ? "The invitation is emailed as soon as you add them. They choose their own password and sign in with this email or their Employee ID. If it can't be sent, you get a link to send them."
+          : login === "link" ? "You get a link to send them, for example on WhatsApp. They choose their own password and sign in with their Employee ID."
+          : "You can create their sign-in later: open the person in Employees."}</p>
+      </fieldset>}
       <fieldset><legend>Personal</legend>
         {field("employee-name", "Employee Name", <input id="employee-name" placeholder="e.g. Kamar" value={form.name} onChange={(e) => set("name")(e.target.value)} />, errors.name)}
         {dText("fatherName", "Father's Name")}

@@ -73,7 +73,11 @@ import EmployeeAttendancePanel from "@/components/attendance/EmployeeAttendanceP
 import SettingsPanel from "@/components/settings/SettingsPanel";
 import ModulePanel from "@/components/modules/ModulePanel";
 import { clearSavedBrowserData, supabase } from "@/lib/supabase/client";
+import { notePage, startKeeping, stopKeeping, takeKeptSignIn, watchActivity } from "@/lib/keepSignedIn";
 import { confirmAction } from "@/lib/i18n/lang";
+import { nextEmployeeId } from "@/lib/employeeId";
+import { changeLogin, loadStaffLogins, signInWith, type LoginAction, type StaffLogins } from "@/lib/logins";
+import StaffLoginSection, { LoginLinkModal } from "@/components/employees/StaffLoginSection";
 import { emptyPortalData, loadPortalData, renumber, savePortalData, type PortalData, type SyncUser } from "@/lib/supabase/sync";
 import { clearProfilePhoto, loadProfilePhoto } from "@/lib/supabase/profilePhoto";
 
@@ -89,6 +93,8 @@ const sameData = (a: PortalData, b: PortalData) => (Object.keys(a) as (keyof Por
 /** How often a portal that stays open looks for other people's changes, and how soon it does so when someone returns to its tab. */
 const REFRESH_EVERY = 5 * 60_000;
 const REFRESH_ON_RETURN = 30_000;
+const IDLE_MESSAGE = "You were signed out because there was no activity for 30 minutes.";
+const NO_CONNECTION = "Could not connect. Check your internet connection and refresh the page.";
 /** Nothing is shown before sign-in: every list starts empty and is filled from the database. */
 const empty = emptyPortalData();
 
@@ -106,6 +112,11 @@ export default function ERPPortal() {
   // Password accepted, but this person turned on two-factor: the sign-in page asks for the code from their app.
   const [codeFor, setCodeFor] = useState<{ userId: string; email: string } | null>(null);
   const [codeBusy, setCodeBusy] = useState(false);
+  // A second press on Sign in while the first is still being checked does nothing.
+  const signingIn = useRef(false);
+  const openedOnce = useRef(false);
+  // The Worker or Supervisor screen to open after a refresh.
+  const startView = useRef("home");
 
   const [page, setPage] = useState("Dashboard");
   const [menu, setMenu] = useState(false);
@@ -128,7 +139,7 @@ export default function ERPPortal() {
   // Monthly overtime decisions: the manager first, then Admin.
   const [overtimeApprovals, setOvertimeApprovals] = useState<OvertimeApproval[]>([]);
   // Set when Attendance should open on its Overtime tab (from the dashboard or a reminder), on that month when one is given.
-  const [openOvertime, setOpenOvertime] = useState<{ month?: string; at: number } | null>(null);
+  const [openOvertime, setOpenOvertime] = useState<{ month?: string; at: number; /** Open the Time corrections tab instead. */ fixes?: boolean } | null>(null);
   // Changes at midnight, so a portal left open still gets the month-end overtime reminder.
   const [today, setToday] = useState(() => new Date().toDateString());
   const [projects, setProjects] = useState<Project[]>(empty.projects);
@@ -163,6 +174,9 @@ export default function ERPPortal() {
   const [addingClient, setAddingClient] = useState(false);
 
   const [employees, setEmployees] = useState<Employee[]>(empty.employees);
+  // Who has a portal sign-in (Admin only), and a new "set your password" link to pass on.
+  const [staffLogins, setStaffLogins] = useState<StaffLogins>(null);
+  const [loginLink, setLoginLink] = useState<{ person: Employee; link: string; notSentTo?: string } | null>(null);
   // The signed-in person's manager (name and work contact), for people who can't read the manager's record.
   const [myManager, setMyManager] = useState<Employee | undefined>(undefined);
   const [leaves, setLeaves] = useState<Leave[]>(empty.leaves);
@@ -177,9 +191,14 @@ export default function ERPPortal() {
   /* ---------- opening the portal ---------- */
   useEffect(() => {
     // Only the theme and language are remembered in the browser; everything else is in the database (R, 2026-12-27).
-    try { setDark(localStorage.getItem("nexus-theme") === "dark"); } catch { /* storage is blocked: light theme */ } finally { setHydrated(true); }
-    // Opening the portal always starts at the sign-in page (R, 2026-12-26). Data that earlier versions saved here is deleted.
+    try { setDark(localStorage.getItem("nexus-theme") === "dark"); } catch { /* storage is blocked: light theme */ }
+    // Data that earlier versions saved here is deleted.
     clearSavedBrowserData();
+    // Opening the portal starts at the sign-in page (R, 2026-12-26); only a refresh keeps the person signed in (R, 2026-12-31).
+    if (openedOnce.current) return;
+    openedOnce.current = true;
+    void resumeAfterRefresh().catch(() => setLoginError(NO_CONNECTION)).finally(() => setHydrated(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /* ---------- Supabase database (R, 2026-12-13) ---------- */
@@ -202,14 +221,31 @@ export default function ERPPortal() {
     setServiceRequests(d.serviceRequests); setServiceOptions(d.serviceOptions); setTimeFixes(d.timeFixes); setOvertimeApprovals(d.overtimeApprovals); setCompanyInfo(d.company); setAttendanceDaysState(d.attendanceDays); setMyManager(d.myManager);
     setEmployeeAttendance(d.employeeAttendance); setEmployeeCheckedIn(!!d.employeeAttendance && !d.employeeAttendance.checkOutAt);
   };
+  /** After a refresh: opens the portal again for the same person, on the same page. The database checks the sign-in again. */
+  async function resumeAfterRefresh() {
+    const kept = takeKeptSignIn();
+    if (kept === "idle") { setLoginError(IDLE_MESSAGE); return; }
+    if (!kept || !supabase) return;
+    const { data, error } = await supabase.auth.setSession({ access_token: kept.accessToken, refresh_token: kept.refreshToken });
+    if (error || !data.user) {
+      // No internet: the sign-in is kept for the next refresh. Anything else means it is no longer valid.
+      if (error && (!error.status || error.status >= 500 || error.status === 429)) { setLoginError(NO_CONNECTION); return; }
+      stopKeeping();
+      if (error?.code === "user_banned") setLoginError("This sign-in is switched off. Please contact your Admin.");
+      return;
+    }
+    const problem = await connectSupabase(data.user.id, data.user.email ?? "", kept);
+    if (problem) setLoginError(problem);
+  }
   /** Signs in with the Supabase login: reads the person's role, then loads everything they are allowed to see. */
-  async function connectSupabase(userId: string, email: string): Promise<string | null> {
+  async function connectSupabase(userId: string, email: string, reopen?: { page: string; view: string }): Promise<string | null> {
     if (!supabase) return "Supabase is not set up.";
     const { data: level, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (levelError) return "The database is not responding yet. Wait a minute and try again.";
-    if (level.nextLevel === "aal2" && level.currentLevel !== "aal2") { setCodeFor({ userId, email }); return null; }
+    if (level.nextLevel === "aal2" && level.currentLevel !== "aal2") { stopKeeping(); setCodeFor({ userId, email }); return null; }
     const { data: profile, error } = await supabase.from("profiles").select("role, employee_id").eq("user_id", userId).maybeSingle();
-    if (error || !profile) { await supabase.auth.signOut(); return "This login has no portal access yet. Ask Admin to set it up."; }
+    if (error) return "The database is not responding yet. Wait a minute and try again.";
+    if (!profile) { stopKeeping(); await supabase.auth.signOut(); return "This login has no portal access yet. Ask Admin to set it up."; }
     const user: SyncUser = { userId, employeeId: profile.employee_id ?? undefined };
     let data: PortalData;
     try { data = await loadPortalData(supabase, user); } catch { return "Could not load data from the database. Check your connection and try again."; }
@@ -222,8 +258,12 @@ export default function ERPPortal() {
     };
     dbUser.current = user; dbSnapshot.current = data; latestData.current = data; lastLoad.current = Date.now();
     applyPortalData(data);
-    setAuthUser(account); setPage("Dashboard"); replacePage("Dashboard");
+    const first = reopen && roleCanOpen(account.role, currentPageName(reopen.page)) ? currentPageName(reopen.page) : "Dashboard";
+    startView.current = reopen?.view ?? "home";
+    startKeeping();
+    setAuthUser(account); setPage(first); replacePage(first);
     void loadProfilePhoto();
+    if (account.role === "admin") void loadStaffLogins().then(setStaffLogins);
     return null;
   }
   /** Second sign-in step: checks the code from the authenticator app, then opens the portal. */
@@ -293,6 +333,14 @@ export default function ERPPortal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser]);
 
+  // 30 minutes without activity signs the person out (R, 2026-12-31).
+  useEffect(() => {
+    if (!authUser) return;
+    return watchActivity(() => { setLoginError(IDLE_MESSAGE); void signOut(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser]);
+  useEffect(() => { notePage(page); }, [page]);
+
   /*
    * Iqama / passport / Qiwa / insurance reminders: when a document reaches 60 days, 30 days or its expiry date,
    * the employee gets a bell notice and HR gets one summary notice. Each stage is sent once (the notice `key`),
@@ -357,10 +405,11 @@ export default function ERPPortal() {
   // Manager portal: the admin layout with their team, first approvals and site work (managerNavLabels). No pay.
   const managerMode = authUser?.role === "manager";
   const canSeePay = !hrMode && !managerMode;
-  const canOpenPage = (value: string) => !disabledPages.includes(value) && (value === "My profile" || (employeeMode ? employeeNavLabels.includes(value)
-    : hrMode ? hrNavLabels.includes(value)
-    : managerMode ? managerNavLabels.includes(value)
+  const roleCanOpen = (role: DemoUser["role"] | undefined, value: string) => !disabledPages.includes(value) && (value === "My profile" || (role === "employee" ? employeeNavLabels.includes(value)
+    : role === "hr" ? hrNavLabels.includes(value)
+    : role === "manager" ? managerNavLabels.includes(value)
     : !nav.find((item) => item.label === value)?.employeeOnly && !nav.find((item) => item.label === value)?.managerOnly && !adminHiddenPages.includes(value)));
+  const canOpenPage = (value: string) => roleCanOpen(authUser?.role, value);
   /** A new request goes to the person's manager first (a notice only they see), or straight to Admin when they have none. */
   const firstApprover = (review?: ManagerReview): Pick<InboxNotice, "audience" | "managerId"> => (review ? { managerId: review.managerId } : { audience: "admin" });
   /** Who is on which site right now (the full `crew` list also keeps past assignments for timesheets). */
@@ -369,17 +418,19 @@ export default function ERPPortal() {
   const signIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase) { setLoginError("The portal is not connected to its database. Add the Supabase details to .env.local and restart the server."); return; }
-    const db = supabase;
+    if (signingIn.current) return;
+    signingIn.current = true;
+    stopKeeping();
     setLoginError("");
-    void db.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword }).then(async ({ data, error }) => {
-      // Only a 400 means the details were refused; anything else (database waking up, no internet) is not the person's mistake.
-      if (error && error.status !== 400) { setLoginError("The database is not responding yet. Wait a minute and try again."); return; }
-      if (error || !data.user) { setLoginError("Email or password is incorrect."); return; }
-      const problem = await connectSupabase(data.user.id, data.user.email ?? loginEmail.trim());
+    void signInWith(supabase, loginEmail, loginPassword).then(async ({ user, error }) => {
+      if (error || !user) { setLoginError(error ?? "Email or password is incorrect."); return; }
+      const problem = await connectSupabase(user.id, user.email ?? loginEmail.trim());
       if (problem) setLoginError(problem); else setLoginPassword("");
-    });
+    }).catch(() => setLoginError("The database is not responding yet. Wait a minute and try again.")).finally(() => { signingIn.current = false; });
   };
   const signOut = async () => {
+    // First of all, so refreshing the page while the last change is still being saved doesn't bring the person back.
+    stopKeeping();
     // A change made just before signing out is saved first (at most 8 seconds, so signing out also works without internet).
     await Promise.race([saveChanges(), new Promise((done) => setTimeout(done, 8000))]);
     dbSnapshot.current = null; dbUser.current = null;
@@ -387,7 +438,10 @@ export default function ERPPortal() {
     if (supabase) void supabase.auth.signOut({ scope: "local" });
     // Nothing of this person's data stays behind for the next one.
     applyPortalData(emptyPortalData());
-    clearProfilePhoto(); setCodeFor(null); setAuthUser(null); setProfileView(null); setPage("Dashboard"); setLoginPassword("");
+    clearProfilePhoto(); setStaffLogins(null); setLoginLink(null); setCodeFor(null); setAuthUser(null); setProfileView(null); setPage("Dashboard"); setLoginPassword("");
+    // Signing out after 30 minutes can happen with a window open: it must not open again for the next person.
+    setEditingEmployee(null); setDocumentTarget(null); setOpenOvertime(null); setMenu(false); returnFocusRef.current = null;
+    [setAddingEmployee, setAddingDepartment, setComposing, setAddingProject, setAddingCompanyDoc, setAddingContract, setAddingTool, setLoggingIncident, setAddingMaterial, setAddingClient].forEach((set) => set(false));
   };
 
   const saveTheme = (nextDark: boolean) => { try { localStorage.setItem("nexus-theme", nextDark ? "dark" : "light"); } catch { /* theme still changes for this session */ } setDark(nextDark); };
@@ -400,15 +454,50 @@ export default function ERPPortal() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(".content h1")?.focus());
   };
 
-  const createEmployee = (draft: NewEmployee) => {
-    const nextNumber = Math.max(1050, ...employees.map((e) => Number(e.id.replace(/\D/g, "")) || 0)) + 1;
+  /** Creates, sends again, switches off or on one person's sign-in. Returns what went wrong, or "". */
+  const updateLogin = async (person: Employee, change: LoginAction) => {
+    const result = await changeLogin(person.id, change);
+    setStaffLogins(await loadStaffLogins());
+    if (result.error) return result.error;
+    const email = "email" in change ? change.email : undefined;
+    // The database already has this email; without this the portal would save the old one over it.
+    if (email) {
+      const withEmail = (list: Employee[]) => list.map((e) => (e.id === person.id ? { ...e, email } : e));
+      if (dbSnapshot.current) dbSnapshot.current = { ...dbSnapshot.current, employees: withEmail(dbSnapshot.current.employees) };
+      setEmployees(withEmail);
+      setProfileView((view) => (view && view !== "admin" && view.id === person.id ? { ...view, email } : view));
+    }
+    if (result.link) setLoginLink({ person, link: result.link });
+    if (result.emailed === false) {
+      // The sign-in is there, only the email failed: Admin gets a link to send instead.
+      const instead = await changeLogin(person.id, { action: "link" });
+      if (instead.link) { setLoginLink({ person, link: instead.link, notSentTo: email ?? staffLogins?.find((l) => l.employeeId === person.id)?.email ?? person.email }); return ""; }
+      return "The sign-in is ready, but the email could not be sent. Wait a few minutes and send it again.";
+    }
+    if (result.emailed) notify(change.action === "create" ? "Invitation sent by email" : "Email sent");
+    if (change.action === "off") notify("Sign-in switched off");
+    if (change.action === "on") notify("Sign-in switched on");
+    return "";
+  };
+  const createEmployee = ({ login, email: ownEmail, ...draft }: NewEmployee) => {
     // Two people can have the same name, but not the same email: the second one gets a 2, and so on.
     const mailName = `clever${draft.name.trim().toLowerCase().replace(/\s+/g, ".")}`;
     const taken = new Set(employees.map((e) => e.email.toLowerCase()));
-    let email = `${mailName}@acme.co`;
-    for (let n = 2; taken.has(email); n++) email = `${mailName}${n}@acme.co`;
-    setEmployees([{ ...draft, id: `EMP-${nextNumber}`, email, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] }, ...employees]);
-    setAddingEmployee(false); notify("Employee added successfully");
+    let email = ownEmail ?? `${mailName}@acme.co`;
+    for (let n = 2; !ownEmail && taken.has(email); n++) email = `${mailName}${n}@acme.co`;
+    const added: Employee = { ...draft, id: nextEmployeeId(employees.map((e) => e.id)), email, status: "Active", initials: initialsOf(draft.name), color: avatarTints[employees.length % avatarTints.length], skills: draft.skills ?? [], certificates: [], documents: draft.documents ?? [], details: draft.details ?? {}, dependents: draft.dependents ?? [] };
+    setEmployees([added, ...employees]);
+    setAddingEmployee(false); notify(login ? "Employee added. Creating their sign-in…" : "Employee added successfully");
+    if (!login) return;
+    // The record must be in the database first. It can get another number there, so it is found again by its email.
+    latestData.current = { ...latestData.current, employees: [added, ...employees] };
+    void saveChanges().then(async () => {
+      const saved = dbSnapshot.current?.employees.find((e) => e.email === email);
+      if (!saved) return;
+      const problem = await updateLogin(saved, { action: "create", accountType: saved.accountType ?? "", ...(login === "email" ? { email } : {}) });
+      // Show the person, so Admin sees what is missing and can try again there.
+      if (problem) { setProfileView(saved); notify(problem); }
+    });
   };
   const createDepartment = (department: Department) => {
     setDepartments([...departments, department]); setAddingDepartment(false);
@@ -800,7 +889,7 @@ export default function ERPPortal() {
   if (authUser.role === "supervisor" || authUser.role === "worker") {
     const me = employees.find((person) => person.id === authUser.employeeId) ?? blankEmployee({ id: authUser.employeeId, name: authUser.name, email: authUser.email, initials: authUser.initials });
     return <>
-      <FieldPortal user={authUser} me={me} employees={employees} projects={projects} crew={activeCrew} marks={fieldMarks} onSaveMarks={saveFieldMarks}
+      <FieldPortal startView={startView.current} user={authUser} me={me} employees={employees} projects={projects} crew={activeCrew} marks={fieldMarks} onSaveMarks={saveFieldMarks}
         crewHistory={crew} timeFixes={timeFixes} overtime={overtimeApprovals} onFixTime={requestTimeFix}
         leaves={leaves} onRequestLeave={requestFieldLeave} announcements={announcements} tools={tools} vehicles={vehicles} incidents={incidents} onReport={reportFieldIssue}
         claims={claims} payroll={payroll} onClaim={submitClaim} serviceOptions={serviceOptions} serviceRequests={[...serviceRequests, ...letterRequests]} onRequestService={submitService} onRequestLetter={submitLetter} reportsTo={managerOf(employees, me.id) ?? myManager}
@@ -842,7 +931,7 @@ export default function ERPPortal() {
   const canDecideOvertime = (l: OvertimeLine) => overtimeIsOpen(l.month) && canDecideTime(l.request);
   const waitingOvertime = shownOvertime.filter(canDecideOvertime);
   const timeTabs = {
-    startOnOvertime: !!openOvertime,
+    startOnOvertime: !!openOvertime && !openOvertime.fixes, startOnFixes: !!openOvertime?.fixes,
     overtime: managerMode || authUser.role === "admin" ? { waiting: waitingOvertime.length, panel: <OvertimePanel startMonth={openOvertime?.month} lines={shownOvertime} fixes={shownFixes} manager={managerMode} canDecide={canDecideOvertime} onDecide={decideOvertime} canReopen={canReopenOvertime} onReopen={reopenOvertime} /> } : undefined,
     fixes: { waiting: fixesWaiting, panel: <TimeFixesPanel fixes={shownFixes} employees={employees} crew={crew} waitingFor={timeWaitingFor} canDecide={canDecideTime} onDecide={decideTimeFix} onCorrect={authUser.role === "admin" ? correctTime : undefined} /> },
   };
@@ -928,7 +1017,8 @@ export default function ERPPortal() {
         ? <MyServicesPanel me={myRecord} options={serviceOptions} requests={myServices} onSubmit={submitService} onSubmitLetter={submitLetter} />
         : <ServiceRequestsPanel requests={allServices} employees={employees} onDecide={decideRequest} options={serviceOptions} onOptionsChange={authUser.role === "admin" ? setServiceOptions : undefined} />;
       case "Announcements": return <AnnouncementFeed announcements={myAnnouncements} showAudience={!employeeMode} emptyText={employeeMode ? "No announcements for your department yet." : "No announcements yet. Publish one with New announcement."} />;
-      case "My profile": return <MyProfilePage me={myRecord} account={authUser} notify={notify} onAddDocument={addMyDocument} leaves={leaves} tools={tools} vehicles={vehicles} adminAccount={myProfile === "admin"} people={employees} reportsTo={managerOf(employees, myRecord.id) ?? myManager}
+      case "My profile": return <MyProfilePage me={myRecord} account={authUser} notify={notify} onAddDocument={addMyDocument}
+        onChangeCertificates={authUser.role === "admin" ? (certificates) => setEmployees(employees.map((e) => (e.id === myRecord.id ? { ...e, certificates } : e))) : undefined} leaves={leaves} tools={tools} vehicles={vehicles} adminAccount={myProfile === "admin"} people={employees} reportsTo={managerOf(employees, myRecord.id) ?? myManager}
         team={myProfile === "admin" ? employees.filter((e) => e.status !== "Inactive" && (isManager(e) || !managerOf(employees, e.id))) : employees.filter((e) => e.managerId === myRecord.id)} />;
       case "Settings": return <SettingsPanel holidaysOnly={hrMode} dark={dark} notify={notify} calendar={holidayCal} onCalendarChange={setHolidayCal} workHours={workHours} onWorkHoursChange={setWorkHoursState} company={companyInfo} onCompanyChange={setCompanyInfo} onThemeChange={(mode) => saveTheme(mode === "Dark" || (mode === "System default" && window.matchMedia("(prefers-color-scheme: dark)").matches))} />;
       default: return nothingYet;
@@ -940,7 +1030,8 @@ export default function ERPPortal() {
       waitingLeave={teamLeaves.filter(forMe)} waitingServices={teamServices.filter(forMe)} waitingClaims={teamClaims.filter(forMe)} waitingOvertime={waitingOvertime} onReviewOvertime={() => { switchPage("Attendance"); setOpenOvertime({ at: Date.now() }); }} onNavigate={switchPage} onSelectEmployee={setProfileView} />;
     if (page === "Dashboard") return employeeMode
       ? <EmployeeDashboard user={authUser} me={myRecord} docAlerts={documentAlertsFor(myRecord)} checkedIn={employeeCheckedIn} attendance={todayAttendance} onToggleAttendance={toggleEmployeeAttendance} leaves={leaves} announcements={myAnnouncements} onNavigate={switchPage} />
-      : <AdminDashboard user={authUser} departments={departments} employees={employees} leaves={leaves} pendingCount={pendingCount} requests={allServices} projects={projects} crew={activeCrew} onUpdateLeave={updateLeave} onNavigate={switchPage} onSelectEmployee={setProfileView} canOpen={canOpenPage} />;
+      : <AdminDashboard user={authUser} departments={departments} employees={employees} leaves={leaves} pendingCount={pendingCount} requests={allServices} projects={projects} crew={activeCrew} incidents={incidents} finance={{ claims, payroll, overtime: overtimeApprovals, clientBook, contractPayments }}
+        timeWaiting={{ fixes: fixesWaiting, overtime: timeTabs.overtime?.waiting }} onReviewTime={(tab) => { switchPage("Attendance"); setOpenOvertime({ at: Date.now(), fixes: tab === "fixes" }); }} onUpdateLeave={updateLeave} onNavigate={switchPage} onSelectEmployee={setProfileView} canOpen={canOpenPage} />;
     if (page === "Attendance" && employeeMode) return <EmployeeAttendancePanel user={authUser} employee={myRecord} checkedIn={employeeCheckedIn} attendance={todayAttendance} onToggle={toggleEmployeeAttendance} />;
     // My profile has its own banner with the person's name, so it needs no page header.
     if (page === "My profile") return renderPageBody();
@@ -986,7 +1077,7 @@ export default function ERPPortal() {
       </div>
     </main>
     <Toast message={toast} />
-    {addingEmployee && <AddEmployeeModal managers={managerAccounts} people={employees} showPay={canSeePay} departments={departmentNames} skillCatalog={skillCatalog} onCreate={createEmployee} onClose={() => setAddingEmployee(false)} />}
+    {addingEmployee && <AddEmployeeModal managers={managerAccounts} people={employees} showPay={canSeePay} canCreateLogin={authUser.role === "admin" && staffLogins !== null} departments={departmentNames} skillCatalog={skillCatalog} onCreate={createEmployee} onClose={() => setAddingEmployee(false)} />}
     {addingDepartment && <AddDepartmentModal existing={departments} people={[authUser.name, ...employees.map((e) => e.name)]} onCreate={createDepartment} onClose={() => setAddingDepartment(false)} />}
     {addingProject && <AddProjectModal employees={employees} onCreate={createProject} onClose={() => setAddingProject(false)} />}
     {documentTarget && <DocumentModal target={documentTarget} employees={employees} onSave={saveDocument} onClose={() => setDocumentTarget(null)} />}
@@ -998,12 +1089,16 @@ export default function ERPPortal() {
         setEditingEmployee(null);
         notify("Employee details saved");
       }} />}
-    {profileView && !editingEmployee && <ProfileModal profile={profileView} account={authUser} showSalary={canSeePay} onClose={() => setProfileView(null)} onOpenSettings={goToSettings && (() => { setProfileView(null); goToSettings(); })}
+    {profileView && !editingEmployee && <ProfileModal profile={profileView} account={authUser} showSalary={canSeePay} onClose={() => setProfileView(null)}
+      login={authUser.role === "admin" && profileView !== "admin" ? <StaffLoginSection key={profileView.id} person={profileView} logins={staffLogins} isMe={profileView.id === authUser.employeeId} onChange={(change) => updateLogin(profileView, change)} /> : undefined}
+      onOpenSettings={goToSettings && (() => { setProfileView(null); goToSettings(); })}
       onEdit={employeeMode || managerMode || profileView === "admin" ? undefined : () => setEditingEmployee(profileView)}
       onSetStatus={employeeMode || managerMode ? undefined : (id, status) => {
         setEmployees(employees.map((e) => (e.id === id ? { ...e, status } : e)));
         setProfileView(profileView === "admin" ? profileView : { ...profileView, status });
-        notify(status === "Inactive" ? "Employee marked as inactive" : "Employee reactivated");
+        const stillOpen = status === "Inactive" && staffLogins?.some((l) => l.employeeId === id && l.status !== "off");
+        notify(stillOpen ? "Employee marked as inactive. Their sign-in still works: switch it off here too." : status === "Inactive" ? "Employee marked as inactive" : "Employee reactivated");
       }} />}
+    {loginLink && <LoginLinkModal {...loginLink} onClose={() => setLoginLink(null)} />}
   </div>;
 }

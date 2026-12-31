@@ -275,7 +275,7 @@ async function addNumbered(db: SupabaseClient, table: string, row: Row, inUse: S
   return null;
 }
 
-/** Puts a record's new number everywhere the portal's state uses the old one, also inside keys such as "2026-12|EMP-1072". */
+/** Puts a record's new number everywhere the portal's state uses the old one, also inside keys such as "2026-12|BCEMP0001". */
 export function renumber<T>(data: T, [from, to]: Renumbered): T {
   const swap = (text: string) => (text === from ? to : text.length < 200 && text.includes(from) ? text.split(/([|:])/).map((part) => (part === from ? to : part)).join("") : text);
   const walk = (value: unknown): unknown => {

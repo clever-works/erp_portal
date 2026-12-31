@@ -58,10 +58,10 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
         <Brand variant="logo" className="auth-card-brand" />
         <p className="powered-by auth-card-powered"><span>Powered by</span> <CleverWorks /></p>
         <h2 id="sign-in-title">Welcome back</h2>
-        {twoFactor ? <TwoFactorStep error={error} {...twoFactor} /> : <><form onSubmit={onSubmit}>
+        {twoFactor ? <TwoFactorStep error={error} {...twoFactor} /> : <form onSubmit={onSubmit}>
           <label className="field">
-            <span>Work email</span>
-            <span className="field-box"><Mail size={16} aria-hidden="true" /><input id="login-email" type="email" autoComplete="username" placeholder="you@company.com" required value={email} onChange={(event) => onEmailChange(event.target.value)} /></span>
+            <span>Work email or Employee ID</span>
+            <span className="field-box"><Mail size={16} aria-hidden="true" /><input id="login-email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" placeholder="you@company.com or BCEMP0001" required value={email} onChange={(event) => onEmailChange(event.target.value)} /></span>
           </label>
           <label className="field">
             <span>Password</span>
@@ -72,8 +72,7 @@ export default function LoginScreen({ dark = false, email, password, error, onEm
           </label>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="primary auth-submit" type="submit">Sign in <ArrowRight size={16} aria-hidden="true" /></button>
-        </form>
-        <p className="auth-note">Everything you see and change is kept in the company database.</p></>}
+        </form>}
       </div>
     </section>
   </main>;

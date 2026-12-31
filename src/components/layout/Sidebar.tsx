@@ -8,7 +8,7 @@ import NavGroups, { type NavBadges } from "./NavGroups";
 export default function Sidebar({ groups, page, onNavigate, badges, user, onSignOut }: { groups: NavGroup[]; page: string; onNavigate: (page: string) => void; badges: NavBadges; user: DemoUser; onSignOut: () => void }) {
   return <aside className="sidebar">
     <Brand />
-    <nav className="nav" aria-label="Workspace navigation"><NavGroups groups={groups} page={page} onNavigate={onNavigate} badges={badges} /></nav>
+    <nav className="nav" aria-label="Workspace navigation"><NavGroups groups={groups} page={page} onNavigate={onNavigate} badges={badges} collapsible /></nav>
     <div className="sidebarbottom">
       <div className="sidebar-user">
         <Avatar initials={user.initials} />

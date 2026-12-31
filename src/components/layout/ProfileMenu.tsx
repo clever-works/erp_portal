@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { ChevronDown, LogOut, Settings, Users, X } from "lucide-react";
 import type { DemoUser } from "@/lib/types";
+import { loginName } from "@/lib/logins";
 import { Avatar } from "@/components/ui/Avatar";
 
 /** Avatar button in the top bar with the account dropdown. */
@@ -13,7 +14,7 @@ export default function ProfileMenu({ user, open, onToggle, onClose, onViewProfi
       <ChevronDown size={14} aria-hidden="true" />
     </button>
     {open && <section id="profile-menu" className="dropdown-panel profile-panel" aria-label="User profile menu" onKeyDown={closeOnEscape}>
-      <div className="profile-summary"><Avatar initials={user.initials} /><div><strong>{user.name}</strong><small>{user.email}</small></div><button className="profile-close" aria-label="Close profile menu" onClick={onClose}><X size={16} aria-hidden="true" /></button></div>
+      <div className="profile-summary"><Avatar initials={user.initials} /><div><strong>{user.name}</strong><small>{loginName(user.email)}</small></div><button className="profile-close" aria-label="Close profile menu" onClick={onClose}><X size={16} aria-hidden="true" /></button></div>
       <button onClick={onViewProfile}><Users size={15} aria-hidden="true" /> View full profile</button>
       {onOpenSettings && <button onClick={onOpenSettings}><Settings size={15} aria-hidden="true" /> Account settings</button>}
       <button className="danger-item" onClick={onSignOut}><LogOut size={15} aria-hidden="true" /> Sign out</button>

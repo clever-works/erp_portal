@@ -542,8 +542,6 @@ export const AR: Record<string, string> = {
   "No shared documents yet.": "لا توجد مستندات مشتركة بعد.",
   "Nothing here yet.": "لا يوجد شيء هنا بعد.",
   "Your leave, letter requests and claims go to your manager first, then to Admin.": "تُرسل إجازاتك وطلبات الخطابات والمطالبات إلى مديرك أولاً ثم إلى المسؤول.",
-  "Saving adds their record; their sign-in still has to be created in the database.": "الحفظ يضيف سجل الموظف، ويجب إنشاء حساب دخوله في قاعدة البيانات بشكل منفصل.",
-  "Everything you see and change is kept in the company database.": "كل ما تراه وتغيّره محفوظ في قاعدة بيانات الشركة.",
   "The portal is not connected to its database. Add the Supabase details to .env.local and restart the server.": "البوابة غير متصلة بقاعدة البيانات. أضف بيانات Supabase إلى ملف ‎.env.local ثم أعد تشغيل الخادم.",
   "1 employee has no joining date, so they are not in this chart.": "موظف واحد ليس له تاريخ انضمام، لذلك لا يظهر في هذا الرسم.",
   "Records and documents": "السجلات والمستندات",
@@ -625,6 +623,7 @@ const timeLeft = (text: string) => {
 
 /** Text with a number in it ("12 days", "3 pending") is matched by these patterns. */
 export const AR_PATTERNS: Pattern[] = [
+  [/^(\d+) waiting in this section$/, (n) => `${n} قيد الانتظار في هذا القسم`],
   ...DATE_PATTERNS,
   // Texts that were still English (2026-12-29)
   [/^(Expired \d+ days? ago)$/, timeLeft],
@@ -726,6 +725,16 @@ export const AR_PATTERNS: Pattern[] = [
   [/^(\d+) invoices?$/, (n) => `${n} فواتير`],
   [/^(\d+) POs · (\d+) invoices$/, (p, i) => `${p} أوامر شراء · ${i} فواتير`],
   [/^(SAR [\d,.]+) invoiced$/, (a) => `${a} مفوتر`],
+  [/^(SAR [\d,.]+) overdue since (.+)$/, (a, d) => `${a} متأخر منذ ${date(d)}`],
+  [/^(\d+) open$/, (n) => `${n} مفتوحة`],
+  [/^(\d+) high severity$/, (n) => `${n} عالية الخطورة`],
+  [/^(\d+) awaiting your review$/, (n) => `${n} بانتظار مراجعتك`],
+  [/^(\d+) expired$/, (n) => `${n} منتهية`],
+  [/^(\d+) within (\d+) days$/, (n, d) => `${n} خلال ${d} يومًا`],
+  [/^(\d+) projects$/, (n) => `${n} مشاريع`],
+  [/^(\d+) workers on site$/, (n) => `${n} عمال في الموقع`],
+  [/^expired (.+)$/, (d) => `انتهى ${date(d)}`],
+  [/^(\d+) new today$/, (n) => `${n} جديدة اليوم`],
   [/^(SAR [\d,.]+) overdue$/, (a) => `${a} متأخر`],
   [/^(SAR [\d,.]+) not invoiced$/, (a) => `${a} غير مفوتر`],
   [/^(SAR [\d,.]+) left to invoice$/, (a) => `${a} متبقٍ للفوترة`],
@@ -782,6 +791,10 @@ const sites = (n?: string, today = false) => (n ? ` ${n} مواقع نشطة${to
  * Matched against an element's full text; the Arabic replaces the sentence as one piece.
  */
 export const AR_BLOCKS: [RegExp, (...groups: string[]) => string][] = [
+  [/^(\d+) open safety incidents? and (\d+) approvals? needs? your attention today\.(?: (\d+) sites are active\.)?$/,
+    (i, a, n) => `${i} من حوادث السلامة المفتوحة و${a} من الموافقات تحتاج إلى متابعتك اليوم.${sites(n)}`],
+  [/^(\d+) open safety incidents? needs? your attention today\.(?: (\d+) sites are active\.)?$/, (i, n) => `${i} من حوادث السلامة المفتوحة تحتاج إلى متابعتك اليوم.${sites(n)}`],
+  [/^(\d+) approvals? needs? your attention today\.(?: (\d+) sites are active\.)?$/, (a, n) => `${a} من الموافقات تحتاج إلى متابعتك اليوم.${sites(n)}`],
   [/^(\d+) leave requests? and (\d+) employee documents? needs? your attention today\.(?: (\d+) sites are active\.)?$/,
     (l, d, n) => `${l} طلبات إجازة و${d} من مستندات الموظفين تحتاج إلى متابعتك اليوم.${sites(n)}`],
   [/^(\d+) leave requests? needs? your attention today\.(?: (\d+) sites are active\.)?$/, (l, n) => `${l} طلبات إجازة تحتاج إلى متابعتك اليوم.${sites(n)}`],

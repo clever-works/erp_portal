@@ -107,7 +107,9 @@ export type Incident = {
   employeeIds: string[]; description: string; action: string; status: "Open" | "Closed"; reportedBy: string; closedOn?: string;
 };
 /** Fields an admin fills in when adding a team member. */
-export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance" | "managerId" | "accountType" | "reportsToAdmin"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[] };
+export type NewEmployee = Pick<Employee, "name" | "department" | "role" | "phone" | "extension" | "workMode" | "salary" | "insurance" | "managerId" | "accountType" | "reportsToAdmin"> & { skills?: Skill[]; details?: EmployeeDetails; dependents?: Dependent[]; documents?: WorkerDocument[];
+  /** Set when Admin also creates their sign-in: by an email invitation (sent to `email`), or by a link to pass on. `email` is also kept on their record. */
+  login?: "email" | "link"; email?: string };
 /** A group of skills on Skills and in the Add employee form (admins can add skills). */
 /** A skill group and its skills. `id` and `skillIds` (by skill name) are their database ids. */
 export type SkillCategory = { id: number; name: string; skills: string[]; skillIds: Record<string, number> };

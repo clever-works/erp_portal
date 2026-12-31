@@ -8,8 +8,8 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 /**
- * The sign-in is kept in memory only (R, 2026-12-26): everyone enters their email and password each time
- * the portal is opened or refreshed. While it stays open, the sign-in renews itself as usual.
+ * The sign-in is kept in memory only (R, 2026-12-26): everyone signs in each time the portal is opened, also in a
+ * new tab. Only a refresh carries it over (R, 2026-12-31, see lib/keepSignedIn.ts). While it stays open, it renews itself.
  */
 export const supabase: SupabaseClient | null = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
 
